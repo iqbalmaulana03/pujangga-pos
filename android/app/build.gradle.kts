@@ -48,6 +48,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = if (
+                providers.environmentVariable("PUJANGGA_CACHE_REVISIONS_E2E").orNull == "1"
+            ) ".issue77e2e" else if (
                 providers.environmentVariable("PUJANGGA_NEGATIVE_STOCK_E2E").orNull == "1"
             ) ".pr74e2e" else if (
                 providers.environmentVariable("PUJANGGA_CURRENCY_LOCK_E2E").orNull == "1"
