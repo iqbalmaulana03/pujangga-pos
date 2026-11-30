@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../../transaksi/presentation/controllers/transaksi_controller.dart';
@@ -578,33 +579,39 @@ class DetailTransaksiPage extends ConsumerWidget {
                                           child: const Text('Tutup'),
                                         ),
                                         FilledButton(
-                                          onPressed: () {
+                                          onPressed: () async {
                                             Navigator.pop(ctx);
-                                            ref
-                                                .read(
-                                                  riwayatControllerProvider
-                                                      .notifier,
-                                                )
-                                                .voidTransaction(
-                                                  receipt.invoiceNumber,
-                                                )
-                                                .then((_) {
-                                                  if (!context.mounted) return;
-                                                  ref.invalidate(
-                                                    transaksiReceiptProvider(
-                                                      transactionId,
-                                                    ),
+                                            final messenger =
+                                                ScaffoldMessenger.of(context);
+                                            try {
+                                              await ref
+                                                  .read(
+                                                    riwayatControllerProvider
+                                                        .notifier,
+                                                  )
+                                                  .voidTransaction(
+                                                    receipt.invoiceNumber,
                                                   );
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    const SnackBar(
-                                                      content: Text(
-                                                        'Transaksi berhasil dibatalkan.',
-                                                      ),
-                                                    ),
-                                                  );
-                                                });
+                                              if (!context.mounted) return;
+                                              messenger.showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    'Transaksi berhasil dibatalkan.',
+                                                  ),
+                                                ),
+                                              );
+                                            } catch (error) {
+                                              if (!context.mounted) return;
+                                              messenger.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    error is AppException
+                                                        ? error.message
+                                                        : 'Transaksi gagal dibatalkan. Coba lagi.',
+                                                  ),
+                                                ),
+                                              );
+                                            }
                                           },
                                           style: FilledButton.styleFrom(
                                             backgroundColor: const Color(

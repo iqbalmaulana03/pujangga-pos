@@ -1,0 +1,50 @@
+{
+  "source_revision": "12bbd9f8f6b5d13ab5a5c003b35bacb306ee5174",
+  "started_utc": "2026-11-30T09:07:58.937962+00:00",
+  "test_sha256": "4afdae1fede8d7421a24cd688c07db14f1b7585485f507ff47b57a2c9bff0f5a",
+  "controller_sha256": "5813a03c1f43d37eb07e7228cd2ac693870f7b6b2230f6e781618fb2eb601e50",
+  "before": [
+    "package:com.pujangga.pujangga_household_finance",
+    "package:com.pujanggapos.pujangga_pos",
+    "package:com.pujanggapos.pujangga_pos.pr65e2e"
+  ],
+  "package": "com.pujanggapos.pujangga_pos.pr87e2e",
+  "device_android": "13",
+  "apk_sha256": "f5c322140aecea6004ec6eafaf4f4e38e176249f924112069850c522a32572af",
+  "tested_apk_sha256": "4c925cf75a816b189acc4a6bf4867b031f73a76b10f11bf6e5b827acddb2f459",
+  "evidence": [
+    "E2E87_ISOLATED: IDR temporary SQLite verified",
+    "E2E87_PASS: IDR card UI checkout SQLite discount=40 tax=0.0 stock=98",
+    "E2E87_PASS: IDR plus UI checkout SQLite discount=40 tax=0.0 stock=96",
+    "E2E87_PASS: IDR direct UI checkout SQLite discount=40 tax=0.0 stock=94",
+    "E2E87_PASS: IDR scanner UI checkout SQLite discount=40 tax=0.0 stock=92",
+    "E2E87_PASS: IDR manual-zero UI checkout SQLite discount=40 tax=0.0 stock=90",
+    "E2E87_PASS: IDR manual-seven UI checkout SQLite discount=40 tax=7.0 stock=88",
+    "E2E87_DURABLE: IDR 6 sales, 6 details, 6 stock movements, balance=88 integrity=ok",
+    "E2E87_ISOLATED: USD temporary SQLite verified",
+    "E2E87_PASS: USD card UI checkout SQLite discount=40 tax=0.0 stock=98",
+    "E2E87_PASS: USD plus UI checkout SQLite discount=40 tax=0.0 stock=96",
+    "E2E87_PASS: USD direct UI checkout SQLite discount=40 tax=0.0 stock=94",
+    "E2E87_PASS: USD scanner UI checkout SQLite discount=40 tax=0.0 stock=92",
+    "E2E87_PASS: USD manual-zero UI checkout SQLite discount=40 tax=0.0 stock=90",
+    "E2E87_PASS: USD manual-seven UI checkout SQLite discount=40 tax=7.0 stock=88",
+    "E2E87_DURABLE: USD 6 sales, 6 details, 6 stock movements, balance=88 integrity=ok",
+    "E2E87_ISOLATED: SGD temporary SQLite verified",
+    "E2E87_PASS: SGD card UI checkout SQLite discount=40 tax=0.0 stock=98",
+    "E2E87_PASS: SGD plus UI checkout SQLite discount=40 tax=0.0 stock=96",
+    "E2E87_PASS: SGD direct UI checkout SQLite discount=40 tax=0.0 stock=94",
+    "E2E87_PASS: SGD scanner UI checkout SQLite discount=40 tax=0.0 stock=92",
+    "E2E87_PASS: SGD manual-zero UI checkout SQLite discount=40 tax=0.0 stock=90",
+    "E2E87_PASS: SGD manual-seven UI checkout SQLite discount=40 tax=7.0 stock=88",
+    "E2E87_DURABLE: SGD 6 sales, 6 details, 6 stock movements, balance=88 integrity=ok"
+  ],
+  "exit_code": 0,
+  "status": "passed",
+  "after": [
+    "package:com.pujangga.pujangga_household_finance",
+    "package:com.pujanggapos.pujangga_pos",
+    "package:com.pujanggapos.pujangga_pos.pr65e2e"
+  ],
+  "package_inventory_preserved": true,
+  "finished_utc": "2026-11-30T09:11:16.959784+00:00"
+}
