@@ -579,44 +579,39 @@ class DetailTransaksiPage extends ConsumerWidget {
                                           child: const Text('Tutup'),
                                         ),
                                         FilledButton(
-                                          onPressed: () {
+                                          onPressed: () async {
                                             Navigator.pop(ctx);
-                                            ref
-                                                .read(
-                                                  riwayatControllerProvider
-                                                      .notifier,
-                                                )
-                                                .voidTransaction(
-                                                  receipt.invoiceNumber,
-                                                )
-                                                .then((_) {
-                                                  if (!context.mounted) return;
-                                                  final result = ref.read(
-                                                    riwayatControllerProvider,
+                                            final messenger =
+                                                ScaffoldMessenger.of(context);
+                                            try {
+                                              await ref
+                                                  .read(
+                                                    riwayatControllerProvider
+                                                        .notifier,
+                                                  )
+                                                  .voidTransaction(
+                                                    receipt.invoiceNumber,
                                                   );
-                                                  final error = result.error;
-                                                  final message =
-                                                      switch (error) {
-                                                        AppException(
-                                                          :final message,
-                                                        ) =>
-                                                          message,
-                                                        null => 'Transaksi berhasil dibatalkan.',
-                                                        _ => 'Transaksi gagal dibatalkan. Coba lagi.',
-                                                      };
-                                                  ref.invalidate(
-                                                    transaksiReceiptProvider(
-                                                      transactionId,
-                                                    ),
-                                                  );
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    SnackBar(
-                                                      content: Text(message),
-                                                    ),
-                                                  );
-                                                });
+                                              if (!context.mounted) return;
+                                              messenger.showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                    'Transaksi berhasil dibatalkan.',
+                                                  ),
+                                                ),
+                                              );
+                                            } catch (error) {
+                                              if (!context.mounted) return;
+                                              messenger.showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    error is AppException
+                                                        ? error.message
+                                                        : 'Transaksi gagal dibatalkan. Coba lagi.',
+                                                  ),
+                                                ),
+                                              );
+                                            }
                                           },
                                           style: FilledButton.styleFrom(
                                             backgroundColor: const Color(
