@@ -79,7 +79,9 @@ android {
                 providers.environmentVariable("PUJANGGA_DATASET_E2E").orNull == "1"
             ) ".pr61e2e" else if (
                 providers.environmentVariable("PUJANGGA_BACKUP_E2E").orNull == "1"
-            ) ".pr60e2e" else ".debug"
+            ) ".pr60e2e" else if (
+                providers.environmentVariable("PUJANGGA_CACHE_REVISIONS_E2E").orNull == "1"
+            ) ".issue77e2e" else ".debug"
             versionNameSuffix = "-debug"
         }
         release {
