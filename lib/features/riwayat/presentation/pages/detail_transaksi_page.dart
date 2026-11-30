@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../../transaksi/presentation/controllers/transaksi_controller.dart';
@@ -599,12 +600,14 @@ class DetailTransaksiPage extends ConsumerWidget {
                                                   ),
                                                 ),
                                               );
-                                            } catch (_) {
+                                            } catch (error) {
                                               if (!context.mounted) return;
                                               messenger.showSnackBar(
-                                                const SnackBar(
+                                                SnackBar(
                                                   content: Text(
-                                                    'Transaksi gagal dibatalkan. Coba lagi.',
+                                                    error is AppException
+                                                        ? error.message
+                                                        : 'Transaksi gagal dibatalkan. Coba lagi.',
                                                   ),
                                                 ),
                                               );
