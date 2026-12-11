@@ -416,6 +416,60 @@ void main() {
     },
   );
 
+  for (final (target, delta, allowNegative) in [
+    (7.0, 4, false),
+    (1.0, -2, false),
+    (0.0, -3, false),
+    (3.0, 0, false),
+    (-2.0, -5, true),
+    (-2.0, -5, false),
+  ]) {
+    test('set balance to $target with negative stock $allowNegative', () async {
+      final item = await line(stock: 3);
+      expect(
+        await db.update('app_settings', {
+          'stock_allow_negative': allowNegative ? 1 : 0,
+        }),
+        1,
+      );
+      final stock = StockLocalDataSource(database: source);
+      final notes = target == 0 ? 'Hasil stok opname' : null;
+      final save = stock.adjustStock(
+        StockAdjustmentRequest(
+          itemId: item.item.id,
+          adjustmentType: 'set_balance',
+          quantity: target,
+          notes: notes,
+        ),
+      );
+      if (!allowNegative && target < 0) {
+        await expectLater(
+          save,
+          throwsA(
+            isA<AppException>().having(
+              (e) => e.code,
+              'code',
+              'validation_error',
+            ),
+          ),
+        );
+        expect((await db.query('items')).single['stock_qty'], 3);
+        expect(await db.query('stock_movements'), isEmpty);
+        return;
+      }
+
+      await save;
+      expect((await db.query('items')).single['stock_qty'], target);
+      final movement = (await db.query('stock_movements')).single;
+      expect(movement['item_id'], int.parse(item.item.id));
+      expect(movement['movement_type'], 'set_balance');
+      expect(movement['qty_before'], 3);
+      expect(movement['qty_after'], target);
+      expect(movement['qty_change'], delta);
+      expect(movement['notes'], notes);
+    });
+  }
+
   test('adjustments apply the policy to the resulting balance', () async {
     final item = await line(stock: 0);
     final stock = StockLocalDataSource(database: source);

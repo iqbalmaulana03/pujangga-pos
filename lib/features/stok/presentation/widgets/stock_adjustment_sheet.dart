@@ -167,6 +167,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                     onChanged: _isSubmitting
                         ? null
                         : (value) => setState(() {
+                            if (isSetBalance != (value == 'set_balance')) {
+                              _quantityController.clear();
+                              _quantityEdited = false;
+                            }
                             _adjustmentType = value!;
                             _saveError = null;
                           }),
@@ -218,7 +222,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                       ),
                     ],
                   ),
-                  if (nextStock != null) ...[
+                  if (isSetBalance || nextStock != null) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -244,7 +248,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                               ),
                               child: Text(
                                 '${QuantityFormatter.format(item.currentStock)} → '
-                                '${stockQuantityWithUnit(nextStock, item.unitLabel)}',
+                                '${nextStock == null ? '—' : stockQuantityWithUnit(nextStock, item.unitLabel)}',
                                 textAlign: TextAlign.end,
                                 style: StockStyle.title.copyWith(
                                   fontFeatures: StockStyle.numbers,
@@ -329,15 +333,14 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
         error: 'Jumlah harus lebih dari 0.',
       );
     }
-    if (_adjustmentType != 'manual_add') {
+    if (_adjustmentType == 'manual_reduce') {
       return (quantity: quantity, nextStock: null, error: null);
     }
     try {
       final normalized = ScaledArithmetic.inputQuantity(quantity);
-      final nextStock = ScaledArithmetic.addQuantity(
-        widget.item.currentStock,
-        normalized,
-      );
+      final nextStock = isSetBalance
+          ? normalized
+          : ScaledArithmetic.addQuantity(widget.item.currentStock, normalized);
       return (quantity: normalized, nextStock: nextStock, error: null);
     } on FormatException catch (error) {
       return (quantity: null, nextStock: null, error: error.message);

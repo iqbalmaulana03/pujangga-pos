@@ -328,6 +328,114 @@ void main() {
     expect(repository.requests, hasLength(2));
     expect(repository.movements, hasLength(1));
   });
+
+  testWidgets(
+    'Set stok akhir menampilkan saldo tujuan dan menyimpan nol sekali',
+    (tester) async {
+      final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+      final write = Completer<void>();
+      addTearDown(() {
+        if (!write.isCompleted) write.complete();
+      });
+      repository.pendingWrite = write.future;
+      await _openAdjustment(tester, repository);
+      final fields = find.descendant(
+        of: find.byType(StockAdjustmentSheet),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.first, '4');
+      await _selectSetBalance(tester);
+
+      final save = find.widgetWithText(FilledButton, 'Simpan Penyesuaian');
+      expect(find.text('Stok akhir'), findsOneWidget);
+      expect(find.text('pak'), findsOneWidget);
+      expect(find.text('Catatan (opsional)'), findsOneWidget);
+      expect(find.text('Stok setelah penyesuaian'), findsOneWidget);
+      expect(find.text('3 → —'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+      await tester.enterText(fields.first, '1,2345');
+      await tester.pumpAndSettle();
+      expect(find.text('Masukkan angka yang valid.'), findsOneWidget);
+      expect(find.text('3 → —'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(repository.requests, isEmpty);
+
+      await tester.enterText(fields.first, '1,25');
+      await tester.pumpAndSettle();
+      expect(find.text('3 → 1,25 pak'), findsOneWidget);
+      await tester.enterText(fields.first, '0');
+      await tester.enterText(fields.last, '  Hasil stok opname  ');
+      await tester.pumpAndSettle();
+      expect(find.text('3 → 0 pak'), findsOneWidget);
+
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('Menyimpan...'), findsOneWidget);
+      expect(repository.requests, hasLength(1));
+      final request = repository.requests.single;
+      expect(request.itemId, '1');
+      expect(request.adjustmentType, 'set_balance');
+      expect(request.quantity, 0);
+      expect(request.notes, 'Hasil stok opname');
+
+      write.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(StockAdjustmentSheet), findsNothing);
+      expect(find.text('0 pak'), findsOneWidget);
+      expect(find.text('Set stok akhir'), findsOneWidget);
+      expect(find.text('3 → 0 pak'), findsOneWidget);
+      expect(find.text('Hasil stok opname'), findsOneWidget);
+    },
+  );
+
+  testWidgets('penolakan stok akhir negatif mempertahankan isian', (
+    tester,
+  ) async {
+    final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+    final write = Completer<void>();
+    addTearDown(() {
+      if (!write.isCompleted) write.complete();
+    });
+    repository.pendingWrite = write.future;
+    await _openAdjustment(tester, repository);
+    await _selectSetBalance(tester);
+    final fields = find.descendant(
+      of: find.byType(StockAdjustmentSheet),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.first, '-2');
+    await tester.enterText(fields.last, '  ');
+    await tester.pumpAndSettle();
+    expect(find.text('3 → -2 pak'), findsOneWidget);
+
+    final save = find.widgetWithText(FilledButton, 'Simpan Penyesuaian');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump();
+    write.completeError(
+      const AppException('validation_error', 'Stok akhir tidak boleh negatif.'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.requests.single.quantity, -2);
+    expect(repository.requests.single.notes, isNull);
+    expect(repository.movements, isEmpty);
+    expect(find.text('Stok akhir tidak boleh negatif.'), findsOneWidget);
+    expect(tester.widget<TextField>(fields.first).controller!.text, '-2');
+    expect(tester.widget<TextField>(fields.last).controller!.text, '  ');
+    expect(find.text('3 → -2 pak'), findsOneWidget);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+  });
+}
+
+Future<void> _selectSetBalance(WidgetTester tester) async {
+  await tester.tap(find.byType(DropdownButtonFormField<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Set stok akhir').last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _openAdjustment(
@@ -473,7 +581,9 @@ class _AdjustmentRepository extends _StockRepository {
     requests.add(request);
     await pendingWrite;
     final item = items.single;
-    final after = item.currentStock + request.quantity;
+    final after = request.adjustmentType == 'set_balance'
+        ? request.quantity
+        : item.currentStock + request.quantity;
     items[0] = _item(item.id, item.name, after);
     movements.add(
       _movement(
