@@ -256,8 +256,10 @@ void main() {
         expect(draft.taxAmount, 500);
         expect(draft.cashPaidAmount, 20000);
 
-        await catalog.toggleItemStatus(
-          (await container.read(itemDetail.future))!,
+        await container.read(katalogControllerProvider.future);
+        expect(
+          await catalog.updateItemStatus(itemId: item.id, isActive: false),
+          isTrue,
         );
         expect((await container.read(daily.future)).topMarginItems, isEmpty);
         expect((await container.read(itemDetail.future))!.isActive, isFalse);
@@ -266,6 +268,26 @@ void main() {
         );
         expect(deactivated.catalogItems, isEmpty);
         expect(deactivated.cartItems, isEmpty);
+
+        await container.read(katalogControllerProvider.future);
+        expect(
+          await catalog.updateItemStatus(itemId: item.id, isActive: true),
+          isTrue,
+        );
+        final reactivated = await checkoutWhen(
+          (state) =>
+              state.catalogItems.singleOrNull?.id == item.id &&
+              !state.isRefreshingCatalog,
+        );
+        expect(reactivated.catalogItems.single.stockQuantity, 7);
+        final savedItem = (await container.read(itemDetail.future))!;
+        expect(savedItem.isActive, isTrue);
+        expect(savedItem.name, 'Kopi Susu');
+        expect(savedItem.costPrice, 4000);
+        container.invalidate(movements);
+        expect(await container.read(movements.future), hasLength(4));
+        container.invalidate(receipt);
+        expect((await container.read(receipt.future))!.status, 'voided');
       },
     );
 

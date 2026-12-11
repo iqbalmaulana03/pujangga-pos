@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,15 +54,27 @@ class _CatalogRepository implements CatalogRepository {
   _CatalogRepository(List<CatalogItem> items) : items = [...items];
 
   final List<CatalogItem> items;
+  final statusWrites = <(String, bool)>[];
+  Completer<void>? pendingWrite;
+  bool failWrite = false;
+  bool failReadAfterWrite = false;
 
   @override
-  Future<List<CatalogItem>> getItems() async => [...items];
+  Future<List<CatalogItem>> getItems() async {
+    if (failReadAfterWrite && statusWrites.isNotEmpty) {
+      throw StateError('Catalog read failed');
+    }
+    return [...items];
+  }
 
   @override
   Future<void> updateItemStatus({
     required String itemId,
     required bool isActive,
   }) async {
+    statusWrites.add((itemId, isActive));
+    await pendingWrite?.future;
+    if (failWrite) throw Exception('Status write failed');
     final index = items.indexWhere((item) => item.id == itemId);
     final item = items[index];
     items[index] = CatalogItem(
@@ -85,7 +99,10 @@ class _CatalogRepository implements CatalogRepository {
       throw UnimplementedError();
 }
 
-Future<void> _openCatalog(WidgetTester tester, List<CatalogItem> items) async {
+Future<_CatalogRepository> _openCatalog(
+  WidgetTester tester,
+  List<CatalogItem> items,
+) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 800);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -113,6 +130,18 @@ Future<void> _openCatalog(WidgetTester tester, List<CatalogItem> items) async {
       child: MaterialApp.router(routerConfig: router),
     ),
   );
+  await tester.pumpAndSettle();
+  return repository;
+}
+
+Future<void> _chooseItemAction(
+  WidgetTester tester,
+  String item,
+  String action,
+) async {
+  await tester.tap(find.byTooltip('Aksi $item'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(action));
   await tester.pumpAndSettle();
 }
 
@@ -191,7 +220,7 @@ void main() {
   testWidgets('perubahan status mempertahankan pilihan pada daftar', (
     tester,
   ) async {
-    await _openCatalog(tester, _items);
+    final repository = await _openCatalog(tester, _items);
     await tester.tap(find.text('Filter'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aktif'));
@@ -199,13 +228,149 @@ void main() {
     await tester.enterText(find.byType(TextField), 'susu');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Aksi Susu Oat'));
+    await tester.tap(find.text('Stok Menipis'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nonaktifkan item'));
+    await _chooseItemAction(tester, 'Susu Oat', 'Nonaktifkan item');
+    expect(find.text('Nonaktifkan item?'), findsOneWidget);
+    expect(
+      find.textContaining('Susu Oat tidak akan tersedia', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
+    expect(repository.statusWrites, isEmpty);
+    expect(find.text('Susu Oat'), findsOneWidget);
+    await _chooseItemAction(tester, 'Susu Oat', 'Nonaktifkan item');
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(repository.statusWrites, isEmpty);
+    await _chooseItemAction(tester, 'Susu Oat', 'Nonaktifkan item');
+    await tester.tap(find.text('Nonaktifkan'));
+    await tester.pumpAndSettle();
+    expect(repository.statusWrites, [('2', false)]);
+    expect(find.text('Item dinonaktifkan.'), findsOneWidget);
     expect(find.text('Status: Aktif'), findsOneWidget);
     expect(find.text('susu'), findsOneWidget);
+    expect(
+      tester
+          .widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.text('Stok Menipis'),
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is Semantics &&
+                        widget.properties.selected != null,
+                  ),
+                )
+                .first,
+          )
+          .properties
+          .selected,
+      isTrue,
+    );
     expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+  });
+
+  testWidgets(
+    'layanan dinonaktifkan dan keluar dari hasil Nonaktif setelah aktif kembali',
+    (tester) async {
+      final repository = await _openCatalog(tester, _items);
+      await tester.tap(find.text('Layanan'));
+      await tester.pumpAndSettle();
+      await _chooseItemAction(tester, 'Kalibrasi Mesin', 'Nonaktifkan item');
+      await tester.tap(find.text('Nonaktifkan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Item dinonaktifkan.'), findsOneWidget);
+      expect(find.text('Kalibrasi Mesin'), findsOneWidget);
+      expect(find.text('Nonaktif'), findsOneWidget);
+
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Nonaktif'));
+      await tester.pumpAndSettle();
+      await _chooseItemAction(tester, 'Kalibrasi Mesin', 'Aktifkan item');
+      expect(repository.statusWrites, [('4', false), ('4', true)]);
+      expect(find.text('Item diaktifkan kembali.'), findsOneWidget);
+      expect(find.text('Status: Nonaktif'), findsOneWidget);
+      expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'kegagalan kedua aksi mempertahankan item dan memungkinkan ulang',
+    (tester) async {
+      final repository = await _openCatalog(tester, _items);
+      repository.failWrite = true;
+      await _chooseItemAction(tester, 'Susu Oat', 'Nonaktifkan item');
+      await tester.tap(find.text('Nonaktifkan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Item gagal dinonaktifkan. Coba lagi.'), findsOneWidget);
+      expect(find.text('Stok menipis · 5'), findsOneWidget);
+
+      await tester.tap(find.text('Filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, 'Nonaktif'));
+      await tester.pumpAndSettle();
+      await _chooseItemAction(tester, 'Sirup Vanila', 'Aktifkan item');
+      expect(
+        find.text('Item gagal diaktifkan kembali. Coba lagi.'),
+        findsOneWidget,
+      );
+      expect(find.text('Nonaktif'), findsOneWidget);
+
+      repository.failWrite = false;
+      await _chooseItemAction(tester, 'Sirup Vanila', 'Aktifkan item');
+      expect(repository.statusWrites, [('2', false), ('3', true), ('3', true)]);
+      expect(find.text('Item diaktifkan kembali.'), findsOneWidget);
+      expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+    },
+  );
+
+  testWidgets('mutasi status item yang sama diblokir saat penulisan aktif', (
+    tester,
+  ) async {
+    final repository = await _openCatalog(tester, _items);
+    final write = Completer<void>();
+    repository.pendingWrite = write;
+    final context = tester.element(find.byType(KatalogPage));
+    final controller = ProviderScope.containerOf(context)
+        .read(katalogControllerProvider.notifier);
+    await _chooseItemAction(tester, 'Sirup Vanila', 'Aktifkan item');
+    expect(repository.statusWrites, [('3', true)]);
+    final menu = find.byWidgetPredicate(
+      (widget) =>
+          widget is PopupMenuButton && widget.tooltip == 'Aksi Sirup Vanila',
+    );
+    expect(tester.widget<PopupMenuButton>(menu).enabled, isFalse);
+    expect(
+      await controller.updateItemStatus(itemId: '3', isActive: true),
+      isFalse,
+    );
+    expect(find.text('Nonaktif'), findsOneWidget);
+
+    write.complete();
+    await tester.pumpAndSettle();
+    expect(repository.statusWrites, [('3', true)]);
+    expect(tester.widget<PopupMenuButton>(menu).enabled, isTrue);
+    expect(find.text('Item diaktifkan kembali.'), findsOneWidget);
+  });
+
+  testWidgets('gagal memuat setelah simpan tidak dianggap gagal menyimpan', (
+    tester,
+  ) async {
+    final repository = await _openCatalog(tester, _items);
+    repository.failReadAfterWrite = true;
+    await _chooseItemAction(tester, 'Sirup Vanila', 'Aktifkan item');
+    expect(find.text('Item diaktifkan kembali.'), findsOneWidget);
+    expect(find.text('Gagal memuat katalog'), findsOneWidget);
+
+    repository.failReadAfterWrite = false;
+    await tester.tap(find.text('Muat Ulang'));
+    await tester.pumpAndSettle();
+    expect(repository.statusWrites, [('3', true)]);
+    expect(find.text('Sirup Vanila'), findsOneWidget);
+    expect(find.text('Nonaktif'), findsNothing);
   });
 
   testWidgets('CTA katalog kosong membuka rute tambah yang tersedia', (

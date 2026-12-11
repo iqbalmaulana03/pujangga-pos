@@ -7,6 +7,7 @@ class CatalogTheme {
   static const ink = Color(0xFF142B3A);
   static const secondary = Color(0xFF526779);
   static const accent = Color(0xFF2157D5);
+  static const danger = Color(0xFF962A36);
   static const selection = Color(0xFFEAF0FE);
   static const divider = Color(0xFFE1E3DF);
   static const searchBorder = Color(0xFFC8D0D4);

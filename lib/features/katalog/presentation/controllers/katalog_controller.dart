@@ -35,6 +35,7 @@ final catalogItemProvider = FutureProvider.autoDispose
 class KatalogController extends AsyncNotifier<KatalogState> {
   int? _datasetGeneration;
   CatalogTab? _tabAfterReload;
+  final _updatingStatus = <String>{};
 
   @override
   Future<KatalogState> build() async {
@@ -86,9 +87,10 @@ class KatalogController extends AsyncNotifier<KatalogState> {
     (current) => KatalogState(allItems: current.allItems, tab: current.tab),
   );
 
-  Future<void> refresh() => ref
-      .refresh(katalogControllerProvider.future)
-      .then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  Future<void> refresh() {
+    ref.invalidateSelf();
+    return future.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  }
 
   Future<void> saveItem(CatalogItemDraft draft, {String? itemId}) {
     final repository = ref.read(catalogRepositoryProvider);
@@ -100,15 +102,34 @@ class KatalogController extends AsyncNotifier<KatalogState> {
     );
   }
 
-  Future<void> toggleItemStatus(CatalogItem item) async {
-    final repository = ref.read(catalogRepositoryProvider);
-    await ref.read(mutationRevisionProvider.notifier).commit(
-      {MutationDomain.catalog},
-      () => repository.updateItemStatus(
-        itemId: item.id,
-        isActive: !item.isActive,
-      ),
-    );
+  bool isUpdatingItemStatus(String itemId) => _updatingStatus.contains(itemId);
+
+  Future<bool> updateItemStatus({
+    required String itemId,
+    required bool isActive,
+  }) async {
+    final catalog = state;
+    if (catalog.isLoading ||
+        catalog.hasError ||
+        catalog.value?.allItems.any(
+              (item) => item.id == itemId && item.isActive != isActive,
+            ) !=
+            true ||
+        !_updatingStatus.add(itemId)) {
+      return false;
+    }
+    final keepAlive = ref.keepAlive();
+    try {
+      final repository = ref.read(catalogRepositoryProvider);
+      final revisions = ref.read(mutationRevisionProvider.notifier);
+      await revisions.commit({
+        MutationDomain.catalog,
+      }, () => repository.updateItemStatus(itemId: itemId, isActive: isActive));
+      return true;
+    } finally {
+      _updatingStatus.remove(itemId);
+      keepAlive.close();
+    }
   }
 
   void _updateView(KatalogState Function(KatalogState) update) {
