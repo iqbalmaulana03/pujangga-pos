@@ -105,10 +105,13 @@ Tab Stok memakai komponen header Beranda (logo toko, nama usaha, dan tombol Peng
 
 ### Alur Laporan
 
-- `Laporan (Margin Refined)`
-  - Screen ID: `0b87761dc37d4db3a89f40a1fdca0232`
-  - Fungsi: laporan operasional utama dengan ringkasan margin kotor
-  - Terkait issue: `#6`
+- `Laporan — Fokus Transaksi (Ringkas)`
+  - Screen ID: `f7a19b1b62bd444c93b8cb8598d854ab`
+  - [Proyek Stitch](https://stitch.withgoogle.com/projects/11724726635590005418)
+  - Fungsi: ringkasan transaksi dan keuangan berdasarkan periode, dengan rincian laba dan topik yang dapat dibuka
+  - Terkait issue: `#102` (meneruskan `#6`)
+
+Gunakan Geist, latar `#F7F6F2`, kartu transaksi `#1D3243`, dan aksen `#003FB0`. Judul dan navigasi utama tetap terlihat saat isi laporan bergulir.
 
 ### Alur Riwayat Transaksi
 
@@ -181,6 +184,7 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Beranda (Refined)` - `78fea7bf17994ea1bbcf5ca3de51c0b6`
 - `Laporan` - `c24c1bf5bdfc4d04b3434a5e5f444f1b`
 - `Laporan (Refined)` - `62e0feb2c1cd431da53b60664d970555`
+- `Laporan (Margin Refined)` - `0b87761dc37d4db3a89f40a1fdca0232`
 - `Riwayat Transaksi` - `83445c138f0945a8a8c4b20154fa48e7`
 - `Riwayat Transaksi (Refined)` - `bc9d71eefe764dabbb279f9f8cadb250`
 - `Riwayat Transaksi (Kosong)` - `fe7da2c17da346fd929e40456b61eae1`
@@ -198,5 +202,5 @@ Untuk scope MVP saat ini, canonical screen set di atas dianggap final dan siap d
 Artinya:
 
 - tidak ada refinement desain yang masih wajib dikerjakan sebelum implementasi
-- `Laporan (Margin Refined)` sudah dianggap final untuk MVP
+- `Laporan — Fokus Transaksi (Ringkas)` menjadi acuan Laporan untuk issue `#102`
 - refinement tambahan hanya dilakukan jika nanti ada keputusan produk baru, temuan QA, atau kebutuhan implementasi yang benar-benar memaksa perubahan
