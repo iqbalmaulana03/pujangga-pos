@@ -59,21 +59,18 @@ Memastikan pengguna dapat menyelesaikan setup awal dan langsung mulai memakai ap
 
 1. Pengguna membuka aplikasi.
 2. Sistem mengecek apakah profil usaha sudah ada di SQLite.
-3. Jika belum ada, sistem menampilkan layar welcome/setup awal.
-4. Pengguna menekan tombol `Mulai`.
-5. Pengguna mengisi form profil usaha.
-6. Pengguna memilih jenis usaha.
-7. Pengguna menekan tombol `Simpan dan Lanjutkan`.
-8. Sistem memvalidasi input wajib.
-9. Jika valid, sistem menyimpan profil usaha ke SQLite.
-10. Sistem mengarahkan pengguna ke beranda kosong dengan prompt untuk menambah katalog.
+3. Jika belum ada, sistem menampilkan layar `Siapkan Bisnis`.
+4. Pengguna mengisi nama usaha, memilih kategori bisnis, dan memeriksa mata uang. Rupiah (IDR) dipilih secara awal.
+5. Pengguna menekan tombol `Mulai Bisnis Saya`.
+6. Sistem memvalidasi nama usaha dan kategori bisnis, lalu menyimpan mata uang serta profil usaha ke SQLite.
+7. Sistem mengarahkan pengguna ke beranda kosong dengan prompt untuk menambah katalog.
 
 ### Field Wajib
 
 - Nama usaha
 - Jenis usaha
 
-### Field Opsional
+### Field Opsional di Pengaturan
 
 - Alamat
 - Nomor kontak

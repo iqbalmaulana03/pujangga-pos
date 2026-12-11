@@ -27,10 +27,6 @@ class SetupUsahaController extends AsyncNotifier<void> {
 
     state = const AsyncLoading();
     try {
-      await ref
-          .read(businessProfileRepositoryProvider)
-          .saveProfile(businessProfile);
-
       if (currencyCode != null) {
         String symbol = 'Rp';
         if (currencyCode == 'USD') {
@@ -46,12 +42,18 @@ class SetupUsahaController extends AsyncNotifier<void> {
           currencySymbol: symbol,
           defaultTaxPercent: existingSettings?.defaultTaxPercent ?? 0.0,
           stockAllowNegative: existingSettings?.stockAllowNegative ?? false,
+          autoPrintReceipt: existingSettings?.autoPrintReceipt ?? true,
           receiptHeader: existingSettings?.receiptHeader,
           receiptFooter: existingSettings?.receiptFooter,
         );
         await settingsRepository.saveSettings(newSettings);
         ref.invalidate(appSettingsProvider);
       }
+
+      // Startup considers setup complete as soon as a profile exists.
+      await ref
+          .read(businessProfileRepositoryProvider)
+          .saveProfile(businessProfile);
 
       ref.invalidate(appStartupProvider);
       ref.invalidate(businessProfileProvider);

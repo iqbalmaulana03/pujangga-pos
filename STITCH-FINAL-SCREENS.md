@@ -24,10 +24,10 @@ Design system utama:
 
 ### Alur Setup
 
-- `Siapkan Bisnis`
-  - Screen ID: `3a95eeb4db5c4eaba51876c6c11b6f9c`
-  - Fungsi: onboarding awal usaha
-  - Terkait issue: `#2`
+- `Siapkan Bisnis — Redesign`
+  - Screen ID: `45e1bcdc20f64115ba5677d33a6998f6`
+  - Fungsi: formulir satu layar untuk menyiapkan profil usaha dan mata uang saat pertama kali membuka aplikasi
+  - Terkait issue: `#2`, `#113`
 
 ### Alur Beranda dan Ringkasan
 
