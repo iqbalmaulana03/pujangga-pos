@@ -465,6 +465,35 @@ void main() {
   });
 
   test(
+    'manual reduction records the note and rejects an overdraw atomically',
+    () async {
+      final item = await line(stock: 3);
+      final stock = StockLocalDataSource(database: source);
+      StockAdjustmentRequest reduction(double quantity, {String? notes}) =>
+          StockAdjustmentRequest(
+            itemId: item.item.id,
+            adjustmentType: 'manual_reduce',
+            quantity: quantity,
+            notes: notes,
+          );
+
+      await stock.adjustStock(reduction(1, notes: 'Kemasan rusak'));
+      await expectLater(
+        stock.adjustStock(reduction(4)),
+        throwsA(isA<AppException>()),
+      );
+
+      expect((await stock.getStockItemById(item.item.id))?.currentStock, 2);
+      final movement = (await db.query('stock_movements')).single;
+      expect(movement, containsPair('movement_type', 'manual_reduce'));
+      expect(movement, containsPair('qty_before', 3));
+      expect(movement, containsPair('qty_after', 2));
+      expect(movement, containsPair('qty_change', -1));
+      expect(movement, containsPair('notes', 'Kemasan rusak'));
+    },
+  );
+
+  test(
     'catalog edits preserve the latest balance unless explicitly changed',
     () async {
       final item = await line(stock: 0);
