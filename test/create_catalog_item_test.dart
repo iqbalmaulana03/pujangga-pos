@@ -205,6 +205,13 @@ void main() {
         expect(find.text('Layanan Uji'), findsOneWidget);
         expect(find.text('Item baru berhasil disimpan.'), findsOneWidget);
         expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isFalse,
+        );
+        expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
           isEmpty,
         );

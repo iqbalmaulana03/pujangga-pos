@@ -22,6 +22,7 @@ class KatalogPage extends ConsumerStatefulWidget {
 
 class _KatalogPageState extends ConsumerState<KatalogPage> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   final _scroll = ScrollController();
 
   KatalogController get _controller =>
@@ -39,6 +40,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -182,6 +184,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     );
     return TextField(
       controller: _search,
+      focusNode: _searchFocus,
       onChanged: _controller.updateSearch,
       textInputAction: TextInputAction.search,
       style: const TextStyle(fontSize: 13),
@@ -328,6 +331,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   );
 
   Future<void> _openCreateItem() async {
+    _searchFocus.unfocus();
     final type = await context.push<CreatedCatalogItemType>(
       AppRoutes.catalogCreate,
     );
