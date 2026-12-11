@@ -307,6 +307,7 @@ class _StokPageState extends ConsumerState<StokPage> {
   }
 
   void _openDetail(StockItem item) {
+    FocusScope.of(context).unfocus();
     context.push('${AppRoutes.stock}/${item.id}');
   }
 }
@@ -327,31 +328,33 @@ class _StockSummary extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Column(
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Expanded(
-                child: _Metric(
-                  label: 'Barang Dipantau',
-                  value: '${state.totalItems}',
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: _Metric(
+                    label: 'Barang Dipantau',
+                    value: '${state.totalItems}',
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _Metric(
-                  label: 'Stok Menipis',
-                  value: '$lowCount',
-                  color: StockLevel.low.foreground,
+                Expanded(
+                  child: _Metric(
+                    label: 'Stok Menipis',
+                    value: '$lowCount',
+                    color: StockLevel.low.foreground,
+                  ),
                 ),
-              ),
-              Expanded(
-                child: _Metric(
-                  label: 'Stok Habis',
-                  value: '$emptyCount',
-                  color: StockLevel.empty.foreground,
+                Expanded(
+                  child: _Metric(
+                    label: 'Stok Habis',
+                    value: '$emptyCount',
+                    color: StockLevel.empty.foreground,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
@@ -395,8 +398,10 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    spacing: 2,
     children: [
-      Text(label, style: StockStyle.secondaryText),
+      Text(label, style: StockStyle.secondaryText.copyWith(fontSize: 11)),
       Text(
         value,
         style: StockStyle.title.copyWith(

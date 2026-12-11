@@ -46,6 +46,9 @@ void main() {
     expect(find.text('Pindai Barcode untuk Tambah Stok'), findsOneWidget);
     expect(find.text('1 item'), findsOneWidget);
     expect(find.text('4 barang'), findsOneWidget);
+    final metricTop = tester.getTopLeft(find.text('4')).dy;
+    expect(tester.getTopLeft(find.text('1')).dy, metricTop);
+    expect(tester.getTopLeft(find.text('2')).dy, metricTop);
     expect(find.text('Sisa stok: 5 pak • Bahan Baku'), findsOneWidget);
     expect(find.text('Sisa stok: 0 pak • Bahan Baku'), findsNothing);
     expect(find.text('-1 pak'), findsOneWidget);
@@ -167,6 +170,7 @@ void main() {
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'SKU-014',
       );
+      expect(tester.testTextInput.isVisible, isFalse);
       expect(find.text('Susu UHT'), findsNothing);
       expect(tester.takeException(), isNull);
     },
