@@ -38,10 +38,21 @@ Design system utama:
 
 ### Alur Katalog
 
-- `Katalog`
-  - Screen ID: `143f9b18db9d4fcca87cf6f9beac08e5`
-  - Fungsi: daftar barang dan jasa
-  - Terkait issue: `#3`
+- `Lihat Katalog`
+  - Proyek Stitch: [Pujangga-POS — Eksplorasi Katalog](https://stitch.withgoogle.com/projects/10109413705312535645)
+  - Fungsi: daftar produk, layanan, dan kategori dengan pencarian serta filter di layar Android 360 × 800 dp
+  - Terkait issue: [#90](https://github.com/iqbalmaulana03/pujangga-pos/issues/90), lanjutan `#3`
+
+| Frame final Lihat Katalog | ID Stitch |
+| --- | --- |
+| Produk | `3c08edca26184ca2997677dbfdd76a0f` |
+| Layanan | `6eab82fb29384e5dbb58940e9f07ed11` |
+| Kategori | `e24bd4223f2c47beae2c944c1dfbb964` |
+| Filter Status | `227987e42b25447f967aee92bf127729` |
+| Katalog Kosong | `234c86e9e3364d039ddbfc546ee4ef7f` |
+| Pencarian Tanpa Hasil | `d423fdc6da07402c9c01298d9e1dc1cc` |
+
+Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp untuk frame yang metadata Stitch-nya tercatat sebagai Desktop. Gunakan Geist, margin horizontal 16 dp, latar `#F7F6F2`, permukaan putih, dan aksen `#2157D5`. Tampilkan tab Produk, Layanan, dan Kategori, daftar satu kolom, serta lima tujuan navigasi bawah. Form Tambah/Edit dan alur Nonaktifkan memakai tampilan yang berlaku untuk masing-masing alur.
 
 - `Tambah Barang (Margin Integration)`
   - Screen ID: `b0e520e7ed2d4d7481c7b29017fa4e57`
@@ -123,6 +134,7 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Business Setup` - `fddc9b922cfe470799df2b00de130cdf`
 - `Dashboard` - `83e192048f794f6681c8c7b2d8d8a34d`
 - `Catalog` - `a3fa1349fd3947578dd2bdaa195e04e0`
+- `Katalog` - `143f9b18db9d4fcca87cf6f9beac08e5`
 - `Add/Edit Item` - `6f3d7a788bd547e18b65b2289e70dfb7`
 - `New Sale` - `405698dbea0844b3839fa27ef21c54b6`
 - `Transaction Success` - `5c9a8866a8a040a9a1e36d615e885234`

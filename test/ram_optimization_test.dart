@@ -4,15 +4,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item.dart';
 import 'package:pujangga_pos/features/katalog/presentation/controllers/katalog_controller.dart';
 import 'package:pujangga_pos/features/katalog/presentation/models/katalog_state.dart';
 import 'package:pujangga_pos/features/katalog/presentation/pages/katalog_page.dart';
 import 'package:pujangga_pos/shared/widgets/catalog_thumbnail.dart';
 import 'package:pujangga_pos/shared/widgets/scanner_session.dart';
-import 'package:pujangga_pos/shared/widgets/business_logo.dart';
-import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profile.dart';
 
 class _CoffeeCatalog extends KatalogController {
   @override
@@ -29,7 +26,7 @@ class _CoffeeCatalog extends KatalogController {
           ),
         )
         .toList();
-    return KatalogState(allItems: items, filteredItems: items);
+    return KatalogState(allItems: items);
   }
 }
 
@@ -47,39 +44,25 @@ class _Catalog extends KatalogController {
         isActive: true,
       ),
     );
-    return KatalogState(allItems: items, filteredItems: items);
+    return KatalogState(allItems: items);
   }
 }
 
 void main() {
-  testWidgets(
-    'coffee names use the local business logo without network images',
-    (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            katalogControllerProvider.overrideWith(_CoffeeCatalog.new),
-            businessProfileProvider.overrideWith(
-              (ref) async => const BusinessProfile(
-                businessName: 'Offline QA',
-                businessType: 'retail',
-                logoPath: 'missing-qa-logo.png',
-              ),
-            ),
-          ],
-          child: const MaterialApp(home: Scaffold(body: KatalogPage())),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(BusinessLogo), findsWidgets);
-      for (final image in tester.widgetList<Image>(find.byType(Image))) {
-        final provider = image.image as ResizeImage;
-        expect(provider.imageProvider, isA<LocalLogoImage>());
-        expect(image.fit, BoxFit.contain);
-      }
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+  testWidgets('catalog rows use local icons without loading images', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [katalogControllerProvider.overrideWith(_CoffeeCatalog.new)],
+        child: const MaterialApp(home: Scaffold(body: KatalogPage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.inventory_2_outlined), findsNWidgets(3));
+    expect(find.byType(Image), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   test(
     'camera release waits for an in-flight start and survives errors',
     () async {
@@ -173,10 +156,7 @@ void main() {
   ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          katalogControllerProvider.overrideWith(_Catalog.new),
-          businessProfileProvider.overrideWith((ref) async => null),
-        ],
+        overrides: [katalogControllerProvider.overrideWith(_Catalog.new)],
         child: const MaterialApp(home: Scaffold(body: KatalogPage())),
       ),
     );
@@ -191,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kategori').first);
     await tester.pumpAndSettle();
-    expect(find.byType(SliverGrid), findsOneWidget);
+    expect(find.byType(SliverList), findsOneWidget);
     expect(find.text('Kategori 999'), findsNothing);
     expect(tester.takeException(), isNull);
   });
