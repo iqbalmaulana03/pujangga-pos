@@ -40,7 +40,7 @@ Before implementing or editing any UI screen:
 
 Use these locked Stitch screens as the implementation baseline:
 
-- Setup: `Siapkan Bisnis` - `3a95eeb4db5c4eaba51876c6c11b6f9c`
+- Setup: `Siapkan Bisnis — Redesign` - `45e1bcdc20f64115ba5677d33a6998f6`
 - Dashboard: `Beranda (Margin Insights)` - `3e1e0f8b40a642d7a78dd71a77bc45e1`
 - Catalog: `Katalog` - `143f9b18db9d4fcca87cf6f9beac08e5`
 - Add/Edit Item: `Tambah Barang (Margin Integration)` - `b0e520e7ed2d4d7481c7b29017fa4e57`
