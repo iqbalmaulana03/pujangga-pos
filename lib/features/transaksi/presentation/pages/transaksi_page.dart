@@ -1093,7 +1093,10 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     GestureDetector(
                       onTap: () => _editItemDiscount(context, cartItem),
@@ -1119,36 +1122,35 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                                   : CatalogTheme.accent,
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              cartItem.itemDiscountAmount > 0
-                                  ? '-${_formatAmount(cartItem.itemDiscountAmount)}'
-                                  : 'Diskon Item',
-                              style: TextStyle(
-                                fontFamily: 'Geist',
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: cartItem.itemDiscountAmount > 0
-                                    ? CatalogTheme.danger
-                                    : CatalogTheme.accent,
+                            Flexible(
+                              child: Text(
+                                cartItem.itemDiscountAmount > 0
+                                    ? '-${_formatAmount(cartItem.itemDiscountAmount)}'
+                                    : 'Diskon Item',
+                                style: TextStyle(
+                                  fontFamily: 'Geist',
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: cartItem.itemDiscountAmount > 0
+                                      ? CatalogTheme.danger
+                                      : CatalogTheme.accent,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        _formatAmount(cartItem.lineTotal),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          fontFamily: 'Geist',
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: CatalogTheme.accent,
-                        ),
+                    Text(
+                      _formatAmount(cartItem.lineTotal),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: CatalogTheme.accent,
                       ),
                     ),
                   ],

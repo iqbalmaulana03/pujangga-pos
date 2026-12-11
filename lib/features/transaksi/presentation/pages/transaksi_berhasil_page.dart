@@ -99,7 +99,11 @@ class TransaksiBerhasilPage extends ConsumerWidget {
                   child: const Text('Transaksi Baru'),
                 ),
                 secondary: OutlinedButton(
-                  onPressed: () => context.go(AppRoutes.home),
+                  onPressed: () {
+                    final router = GoRouter.of(context);
+                    router.pop();
+                    router.go(AppRoutes.home);
+                  },
                   style: OutlinedButton.styleFrom(shape: _actionShape),
                   child: const Text('Selesai'),
                 ),

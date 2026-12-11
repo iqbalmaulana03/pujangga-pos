@@ -259,7 +259,11 @@ void main() {
 
       await addCoffee(tester);
       await addCoffee(tester);
-      await tester.tap(find.byTooltip('Tambah Bungkus Kado'));
+      final addService = find.byTooltip('Tambah Bungkus Kado');
+      await tester.ensureVisible(addService);
+      await tester.pumpAndSettle();
+      expect(addService.hitTestable(), findsOneWidget);
+      await tester.tap(addService);
       await tester.pumpAndSettle();
       expect(find.text('3 item'), findsOneWidget);
       await tester.drag(find.byType(GridView), const Offset(0, 200));
@@ -398,6 +402,15 @@ void main() {
       expect(find.text('Pembayaran Berhasil'), findsOneWidget);
       expectAmount('Jumlah Total', 'Rp11.000');
       expect(tester.takeException(), isNull);
+      await tapText(tester, 'Selesai');
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        0,
+      );
+      await tapText(tester, 'Transaksi');
+      expect(find.text('Detail Transaksi'), findsNothing);
+      expect(find.text('Transaksi Baru'), findsOneWidget);
+      expect(find.text('Keranjang Transaksi'), findsOneWidget);
     },
   );
 }
