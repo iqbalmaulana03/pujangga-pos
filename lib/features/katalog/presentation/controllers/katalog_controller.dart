@@ -34,6 +34,7 @@ final catalogItemProvider = FutureProvider.autoDispose
 
 class KatalogController extends AsyncNotifier<KatalogState> {
   int? _datasetGeneration;
+  CatalogTab? _tabAfterReload;
 
   @override
   Future<KatalogState> build() async {
@@ -48,7 +49,20 @@ class KatalogController extends AsyncNotifier<KatalogState> {
         ? state.value ?? const KatalogState()
         : const KatalogState();
     _datasetGeneration = generation;
+    if (_tabAfterReload case final tab?) {
+      _tabAfterReload = null;
+      return KatalogState(allItems: items, tab: tab);
+    }
     return previous.copyWith(allItems: items);
+  }
+
+  void showCreatedItemIn(CatalogTab tab) {
+    final current = state.value;
+    if (current == null) {
+      _tabAfterReload = tab;
+      return;
+    }
+    state = AsyncData(KatalogState(allItems: current.allItems, tab: tab));
   }
 
   void updateSearch(String value) =>

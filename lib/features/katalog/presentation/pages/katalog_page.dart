@@ -11,6 +11,7 @@ import '../../../../core/utils/quantity_formatter.dart';
 import '../../domain/entities/catalog_item.dart';
 import '../controllers/katalog_controller.dart';
 import '../models/katalog_state.dart';
+import 'create_catalog_item_page.dart';
 
 class KatalogPage extends ConsumerStatefulWidget {
   const KatalogPage({super.key});
@@ -21,6 +22,8 @@ class KatalogPage extends ConsumerStatefulWidget {
 
 class _KatalogPageState extends ConsumerState<KatalogPage> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
 
   KatalogController get _controller =>
       ref.read(katalogControllerProvider.notifier);
@@ -37,6 +40,8 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -77,6 +82,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     return RefreshIndicator(
       onRefresh: _controller.refresh,
       child: CustomScrollView(
+        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
@@ -178,6 +184,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     );
     return TextField(
       controller: _search,
+      focusNode: _searchFocus,
       onChanged: _controller.updateSearch,
       textInputAction: TextInputAction.search,
       style: const TextStyle(fontSize: 13),
@@ -313,7 +320,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   );
 
   Widget _addButton(String label) => FilledButton.icon(
-    onPressed: () => context.push(AppRoutes.catalogCreate),
+    onPressed: _openCreateItem,
     icon: const Icon(Icons.add, size: 18),
     style: FilledButton.styleFrom(
       minimumSize: const Size(0, 44),
@@ -322,6 +329,26 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     ),
     label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
   );
+
+  Future<void> _openCreateItem() async {
+    _searchFocus.unfocus();
+    final type = await context.push<CreatedCatalogItemType>(
+      AppRoutes.catalogCreate,
+    );
+    if (!mounted || type == null) return;
+    try {
+      await ref.read(katalogControllerProvider.future);
+    } catch (_) {
+      // The catalog shows its retry action until the list loads again.
+    }
+    if (!mounted) return;
+    _controller.showCreatedItemIn(
+      type == CreatedCatalogItemType.product
+          ? CatalogTab.products
+          : CatalogTab.services,
+    );
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
 
   Future<void> _runItemAction(CatalogItem item, _ItemAction action) async {
     if (action == _ItemAction.edit) {

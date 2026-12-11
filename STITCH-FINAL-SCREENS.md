@@ -56,8 +56,21 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 - `Tambah Barang (Margin Integration)`
   - Screen ID: `b0e520e7ed2d4d7481c7b29017fa4e57`
-  - Fungsi: form tambah/edit item dengan pemisahan jelas antara produk dan jasa serta input harga modal/biaya dasar
+  - Fungsi: acuan Edit Item dengan pemisahan produk dan jasa serta input harga modal atau biaya dasar
   - Terkait issue: `#3`
+
+- `Tambah Item` pada `/catalog/create`
+  - Fungsi: tambah Produk atau Layanan, dengan validasi isian, pemeriksaan kas, dan konfirmasi setelah penyimpanan.
+  - Acuan: [Stitch Eksplorasi Katalog](https://stitch.withgoogle.com/projects/10109413705312535645) dan [issue #91](https://github.com/iqbalmaulana03/pujangga-pos/issues/91).
+  - Form mengikuti aturan navigasi aplikasi dengan app bar kembali dan footer simpan. Navigasi utama terlihat kembali di halaman asal setelah form ditutup.
+
+| Keadaan Tambah Item | ID Stitch |
+| --- | --- |
+| Produk | `82800b1a3d414b71bc3eaae6dcb05a5c` |
+| Layanan | `edc07bd2988f423e908916a651b04f23` |
+| Validasi | `335cb46bb2064e72bf3b0dca5785f249` |
+| Kas Tidak Cukup | `bf91ecc92c66459094f6d2bc0915fd9b` |
+| Berhasil | `d348a4ef79a24582b4ce442b98f93d45` |
 
 ### Alur Transaksi
 

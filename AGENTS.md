@@ -43,7 +43,8 @@ Use these locked Stitch screens as the implementation baseline:
 - Setup: `Siapkan Bisnis — Redesign` - `45e1bcdc20f64115ba5677d33a6998f6`
 - Dashboard: `Beranda — Hangat dan Praktis` - `a89432a09cf94f4c89b1c540e75abd6b`
 - Catalog: six `Lihat Katalog` frames in `STITCH-FINAL-SCREENS.md`, with `Produk` - `3c08edca26184ca2997677dbfdd76a0f` as the shared visual reference
-- Add/Edit Item: `Tambah Barang (Margin Integration)` - `b0e520e7ed2d4d7481c7b29017fa4e57`
+- Add Item: five `Tambah Item` frames in `STITCH-FINAL-SCREENS.md`
+- Edit Item: `Tambah Barang (Margin Integration)` - `b0e520e7ed2d4d7481c7b29017fa4e57`
 - New Transaction: `Transaksi Baru` - `20c72054c3824a1ab13cf4a2497158be`
 - Transaction Success: `Transaksi Berhasil (Refined)` - `5850c03fe09249a58f10b4d3073297d1`
 - Stock: `Manajemen Stok (Refined)` - `492ac73ccb0c49a7aa4277b70cef2b67`
