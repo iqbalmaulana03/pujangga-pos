@@ -74,15 +74,17 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 ### Alur Transaksi
 
-- `Transaksi Baru`
-  - Screen ID: `20c72054c3824a1ab13cf4a2497158be`
-  - Fungsi: checkout / input transaksi
-  - Terkait issue: `#4`
+- Proyek Stitch: [Pujangga-POS — Prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191)
+- Terkait issue: [#96](https://github.com/iqbalmaulana03/pujangga-pos/issues/96), lanjutan #4
+- Palet dan ikon mengikuti Eksplorasi Katalog. Riwayat tetap dapat dibuka dari kepala halaman Transaksi.
 
-- `Transaksi Berhasil (Refined)`
-  - Screen ID: `5850c03fe09249a58f10b4d3073297d1`
-  - Fungsi: ringkasan hasil transaksi dan CTA lanjutan
-  - Terkait issue: `#4`
+| Frame final | ID Stitch |
+| --- | --- |
+| Transaksi Baru — Pilih Item | `2e0e24008f444c44ab2bb07d40b04851` |
+| Transaksi Baru — Keranjang dan Pembayaran | `15273389c39e4bbab887e178d4a526f6` |
+| Transaksi Berhasil — Bukti Transaksi | `69f21e7bc6044a96a7426e86e14026e7` |
+
+Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak lebar menampilkan kisi dan keranjang berdampingan. Bukti transaksi tampil di cabang Transaksi dengan lima tujuan navigasi utama, serta aksi Transaksi Baru dan Selesai.
 
 ### Alur Stok
 

@@ -19,7 +19,8 @@ class MainNavigationShell extends ConsumerWidget {
     final currentIndex = navigationShell.currentIndex;
     final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
-    final usesOutlineIcons = isHome || isCatalog;
+    final isTransaction = currentIndex == 2;
+    final usesOutlineIcons = isHome || isCatalog || isTransaction;
     final destinations = [
       NavigationDestination(
         icon: const Icon(Icons.home_outlined),
@@ -43,7 +44,9 @@ class MainNavigationShell extends ConsumerWidget {
               ? Icons.receipt_long_outlined
               : Icons.point_of_sale_outlined,
         ),
-        selectedIcon: const Icon(Icons.point_of_sale),
+        selectedIcon: Icon(
+          isTransaction ? Icons.receipt_long_outlined : Icons.point_of_sale,
+        ),
         label: 'Transaksi',
       ),
       NavigationDestination(
@@ -79,7 +82,7 @@ class MainNavigationShell extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: isHome ? BerandaStyle.background : null,
-      appBar: isCatalog
+      appBar: isCatalog || isTransaction
           ? null
           : isHome
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
@@ -106,15 +109,6 @@ class MainNavigationShell extends ConsumerWidget {
                 ),
               ),
               actions: [
-                if (currentIndex == 2)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.receipt_long_outlined,
-                      color: Color(0xFF0D5C56),
-                    ),
-                    tooltip: 'Riwayat Transaksi',
-                    onPressed: () => context.push(AppRoutes.history),
-                  ),
                 Padding(
                   padding: const EdgeInsets.only(right: 16),
                   child: Tooltip(
@@ -177,7 +171,7 @@ class MainNavigationShell extends ConsumerWidget {
                 child: navigation,
               ),
             )
-          : isCatalog
+          : isCatalog || isTransaction
           ? _CatalogNavigationStyle(child: navigation)
           : navigation,
     );

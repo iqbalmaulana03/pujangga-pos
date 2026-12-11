@@ -5,568 +5,253 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
-import '../controllers/transaksi_controller.dart';
+import '../../domain/entities/transaksi_receipt.dart';
+import '../../domain/services/receipt_text_formatter.dart';
 import '../controllers/receipt_share_controller.dart';
+import '../controllers/transaksi_controller.dart';
+
+final _actionShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.circular(9),
+);
 
 class TransaksiBerhasilPage extends ConsumerWidget {
   const TransaksiBerhasilPage({required this.invoiceNumber, super.key});
 
   final String invoiceNumber;
 
+  void _startNewTransaction(BuildContext context, WidgetRef ref) {
+    ref.invalidate(transaksiControllerProvider);
+    context.go(AppRoutes.transaction);
+  }
+
+  Future<void> _shareReceipt(BuildContext context, WidgetRef ref) async {
+    try {
+      final result = await ref
+          .read(receiptShareControllerProvider.notifier)
+          .share(invoiceNumber);
+      if (!context.mounted || result?.status != ShareResultStatus.unavailable) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Berbagi struk tidak tersedia.')),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal membagikan struk. Silakan coba lagi.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final receiptAsync = ref.watch(transaksiReceiptProvider(invoiceNumber));
     final isSharing = ref.watch(receiptShareControllerProvider);
+    final receipt = receiptAsync.asData?.value;
 
-    void startNewTransaction() {
-      // Re-enter through a fresh catalog load, including after a failed refresh.
-      ref.invalidate(transaksiControllerProvider);
-      context.go(AppRoutes.transaction);
-    }
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF8),
-      appBar: AppBar(
-        toolbarHeight: 56,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0D5C56)),
-          onPressed: startNewTransaction,
-        ),
-        title: const Text(
-          'Detail Transaksi',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0D5C56),
+    return Theme(
+      data: CatalogTheme.of(context),
+      child: Scaffold(
+        backgroundColor: CatalogTheme.background,
+        appBar: AppBar(
+          backgroundColor: CatalogTheme.background,
+          foregroundColor: CatalogTheme.ink,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          leading: BackButton(
+            onPressed: () => context.go(AppRoutes.transaction),
           ),
+          title: const Text('Detail Transaksi'),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: Color(0xFFBEC9C6)),
-        ),
-      ),
-      body: receiptAsync.when(
-        data: (receipt) {
-          if (receipt == null) {
-            return const Center(
-              child: Text(
-                'Bukti transaksi tidak ditemukan.',
-                style: TextStyle(fontFamily: 'Inter', color: Color(0xFF3F4947)),
-              ),
-            );
-          }
-
-          final formattedDate = DateFormat(
-            'dd MMM yyyy, HH:mm',
-            'id_ID',
-          ).format(receipt.createdAt);
-
-          return Stack(
-            children: [
-              SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 150),
-                child: Center(
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 500),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Success Circle Banner
-                        Column(
-                          children: [
-                            Container(
-                              width: 80,
-                              height: 80,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFABEFE7),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.check_circle,
-                                size: 48,
-                                color: Color(0xFF0D5C56),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            const Text(
-                              'Pembayaran Berhasil',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF191C1C),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Struk telah dibuat',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                color: Color(0xFF3F4947),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 32),
-
-                        // Transaction ID & General Info Card
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFFBEC9C6)
-                                  .withValues(alpha: 0.3),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              _buildInfoRow(
-                                'Nomor Faktur',
-                                '#${receipt.invoiceNumber}',
-                                isDashed: true,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildInfoRow(
-                                'Tanggal & Waktu',
-                                formattedDate,
-                                isDashed: true,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildInfoRow(
-                                'Metode Pembayaran',
-                                _paymentMethodLabel(receipt.paymentMethod),
-                                icon: _paymentMethodIcon(receipt.paymentMethod),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Items Summary Card
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFFBEC9C6)
-                                  .withValues(alpha: 0.3),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'DETAIL BARANG',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF3F4947),
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              for (final item in receipt.items) ...[
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.item.name,
-                                            style: const TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF191C1C),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${QuantityFormatter.format(item.quantity)}x ${CurrencyFormatter.format(item.unitPrice)}',
-                                            style: const TextStyle(
-                                              fontFamily: 'Inter',
-                                              fontSize: 12,
-                                              color: Color(0xFF3F4947),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      CurrencyFormatter.format(item.lineTotal),
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF191C1C),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (item != receipt.items.last)
-                                  const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 12),
-                                    child: Divider(
-                                      height: 1,
-                                      thickness: 1,
-                                      color: Color(0xFFF2F4F2),
-                                    ),
-                                  ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Financial Summary Card
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: const Color(0xFF0D5C56)
-                                  .withValues(alpha: 0.3),
-                              width: 2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.03),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              _buildFinancialRow(
-                                'Jumlah Total',
-                                CurrencyFormatter.format(receipt.totalAmount),
-                              ),
-                              if (receipt.cashPaidAmount != null) ...[
-                                const SizedBox(height: 8),
-                                _buildFinancialRow(
-                                  'Jumlah Diterima',
-                                  CurrencyFormatter.format(
-                                    receipt.cashPaidAmount!,
-                                  ),
-                                ),
-                              ],
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 12),
-                                child: Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Color(0xFFBEC9C6),
-                                ),
-                              ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'Kembalian',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
-                                    ),
-                                  ),
-                                  Text(
-                                    CurrencyFormatter.format(
-                                      receipt.changeAmount,
-                                    ),
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Utility Actions Row (Print / Share)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Cetak struk belum tersedia. Gunakan Bagikan Struk untuk mengirim bukti pembayaran.',
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Row(
-                                children: const [
-                                  Icon(
-                                    Icons.print,
-                                    size: 20,
-                                    color: Color(0xFF0D5C56),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Cetak Struk',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 48),
-                            GestureDetector(
-                              onTap: isSharing
-                                  ? null
-                                  : () async {
-                                      try {
-                                        final result = await ref
-                                            .read(
-                                              receiptShareControllerProvider
-                                                  .notifier,
-                                            )
-                                            .share(invoiceNumber);
-                                        if (!context.mounted) return;
-                                        if (result?.status ==
-                                            ShareResultStatus.unavailable) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'Status berbagi tidak tersedia. Silakan periksa aplikasi tujuan.',
-                                                  ),
-                                                ),
-                                              );
-                                        }
-                                      } catch (_) {
-                                        if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'Gagal membagikan struk. Silakan coba lagi.',
-                                                ),
-                                              ),
-                                            );
-                                      }
-                                    },
-                              child: Row(
-                                children: const [
-                                  Icon(
-                                    Icons.share,
-                                    size: 20,
-                                    color: Color(0xFF0D5C56),
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Bagikan Struk',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // Sticky Bottom Actions
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border(
-                      top: BorderSide(
-                        color: const Color(0xFFBEC9C6).withValues(alpha: 0.5),
-                        width: 1,
-                      ),
-                    ),
-                  ),
-                  child: Center(
-                    child: Container(
-                      constraints: const BoxConstraints(maxWidth: 500),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: FilledButton(
-                              onPressed: startNewTransaction,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFF0D5C56),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: const Text(
-                                'Transaksi Baru',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: OutlinedButton(
-                              onPressed: () => context.go(AppRoutes.home),
-                              style: OutlinedButton.styleFrom(
-                                side: const BorderSide(
-                                  color: Color(0xFFBEC9C6),
-                                ),
-                                foregroundColor: const Color(0xFF191C1C),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: const Text(
-                                'Selesai',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+        body: receiptAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  size: 48,
-                  color: Color(0xFFBA1A1A),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Gagal memuat bukti transaksi',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF191C1C),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  error.toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    color: Color(0xFF3F4947),
-                  ),
+                const Text('Gagal memuat bukti transaksi.'),
+                TextButton(
+                  onPressed: () =>
+                      ref.invalidate(transaksiReceiptProvider(invoiceNumber)),
+                  child: const Text('Muat Ulang'),
                 ),
               ],
             ),
           ),
+          data: (receipt) => receipt == null
+              ? const Center(child: Text('Bukti transaksi tidak ditemukan.'))
+              : _ReceiptBody(
+                  receipt: receipt,
+                  onShare: isSharing ? null : () => _shareReceipt(context, ref),
+                ),
         ),
+        bottomNavigationBar: receipt == null
+            ? null
+            : _ReceiptActions(
+                primary: FilledButton(
+                  onPressed: () => _startNewTransaction(context, ref),
+                  style: FilledButton.styleFrom(shape: _actionShape),
+                  child: const Text('Transaksi Baru'),
+                ),
+                secondary: OutlinedButton(
+                  onPressed: () => context.go(AppRoutes.home),
+                  style: OutlinedButton.styleFrom(shape: _actionShape),
+                  child: const Text('Selesai'),
+                ),
+              ),
       ),
     );
   }
+}
 
-  Widget _buildInfoRow(
-    String label,
-    String value, {
-    bool isDashed = false,
-    IconData? icon,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+class _ReceiptBody extends StatelessWidget {
+  const _ReceiptBody({required this.receipt, required this.onShare});
+
+  final TransaksiReceipt receipt;
+  final VoidCallback? onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final cashPaid = receipt.cashPaidAmount;
+    final date = DateFormat(
+      'd MMM yyyy · HH.mm',
+      'id_ID',
+    ).format(receipt.createdAt.toLocal());
+    final paymentLabel = ReceiptTextFormatter.paymentLabel(
+      receipt.paymentMethod,
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            color: Color(0xFF3F4947),
+        Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xFFE7F5ED),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(10),
+              child: Icon(Icons.check, color: Color(0xFF14613E)),
+            ),
           ),
         ),
+        const SizedBox(height: 5),
+        Text(
+          'Pembayaran Berhasil',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const Text(
+          'Struk telah dibuat',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: CatalogTheme.secondary, fontSize: 12),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          color: Colors.white,
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: CatalogTheme.divider),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ReceiptLine('Nomor Faktur', receipt.invoiceNumber),
+                _ReceiptLine('Tanggal & Waktu', date),
+                _ReceiptLine('Metode Pembayaran', paymentLabel),
+                const Divider(color: CatalogTheme.divider),
+                const Text(
+                  'Detail Barang',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                for (final item in receipt.items) ...[
+                  _ReceiptLine(
+                    item.item.name,
+                    CurrencyFormatter.format(item.lineTotal),
+                  ),
+                  Text(
+                    '${QuantityFormatter.format(item.quantity)} × ${CurrencyFormatter.format(item.unitPrice)}',
+                    style: const TextStyle(
+                      color: CatalogTheme.secondary,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+                const Divider(color: CatalogTheme.divider),
+                _ReceiptLine(
+                  'Subtotal',
+                  CurrencyFormatter.format(receipt.subtotalAmount),
+                ),
+                if (receipt.itemDiscountAmount > 0)
+                  _ReceiptLine(
+                    'Diskon Item',
+                    '−${CurrencyFormatter.format(receipt.itemDiscountAmount)}',
+                  ),
+                _ReceiptLine(
+                  'Diskon Transaksi',
+                  receipt.orderDiscountAmount > 0
+                      ? '−${CurrencyFormatter.format(receipt.orderDiscountAmount)}'
+                      : CurrencyFormatter.format(0),
+                ),
+                _ReceiptLine(
+                  'Pajak',
+                  CurrencyFormatter.format(receipt.taxAmount),
+                ),
+                _ReceiptLine(
+                  'Jumlah Total',
+                  CurrencyFormatter.format(receipt.totalAmount),
+                  emphasis: true,
+                ),
+                if (receipt.paymentMethod == 'tunai' && cashPaid != null) ...[
+                  _ReceiptLine(
+                    'Jumlah Diterima',
+                    CurrencyFormatter.format(cashPaid),
+                  ),
+                  _ReceiptLine(
+                    'Kembalian',
+                    CurrencyFormatter.format(receipt.changeAmount),
+                    emphasis: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: const Color(0xFF0D5C56)),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              value,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF191C1C),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Cetak struk belum tersedia. Gunakan Bagikan Struk untuk mengirim bukti pembayaran.',
+                    ),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(shape: _actionShape),
+                icon: const Icon(Icons.print_outlined, size: 17),
+                label: const Text('Cetak Struk'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onShare,
+                style: OutlinedButton.styleFrom(shape: _actionShape),
+                icon: const Icon(Icons.share_outlined, size: 17),
+                label: const Text('Bagikan Struk'),
               ),
             ),
           ],
@@ -574,63 +259,64 @@ class TransaksiBerhasilPage extends ConsumerWidget {
       ],
     );
   }
+}
 
-  Widget _buildFinancialRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 14,
-            color: Color(0xFF191C1C),
-          ),
+class _ReceiptActions extends StatelessWidget {
+  const _ReceiptActions({required this.primary, required this.secondary});
+
+  final Widget primary;
+  final Widget secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: CatalogTheme.divider)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          children: [
+            Expanded(child: primary),
+            const SizedBox(width: 8),
+            Expanded(child: secondary),
+          ],
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF191C1C),
-          ),
-        ),
-      ],
+      ),
     );
   }
+}
 
-  String _paymentMethodLabel(String paymentMethod) {
-    switch (paymentMethod) {
-      case 'tunai':
-        return 'Tunai';
-      case 'transfer':
-        return 'Transfer';
-      case 'qris':
-        return 'QRIS';
-      case 'ewallet':
-        return 'E-Wallet';
-      case 'kartu':
-        return 'Kartu';
-      default:
-        return paymentMethod.toUpperCase();
-    }
-  }
+class _ReceiptLine extends StatelessWidget {
+  const _ReceiptLine(this.label, this.value, {this.emphasis = false});
 
-  IconData? _paymentMethodIcon(String paymentMethod) {
-    switch (paymentMethod) {
-      case 'tunai':
-        return Icons.payments;
-      case 'transfer':
-        return Icons.account_balance;
-      case 'qris':
-        return Icons.qr_code;
-      case 'ewallet':
-        return Icons.account_balance_wallet;
-      case 'kartu':
-        return Icons.credit_card;
-      default:
-        return null;
-    }
+  final String label;
+  final String value;
+  final bool emphasis;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: emphasis ? 15 : 12,
+                fontWeight: FontWeight.w700,
+                color: emphasis ? CatalogTheme.accent : CatalogTheme.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

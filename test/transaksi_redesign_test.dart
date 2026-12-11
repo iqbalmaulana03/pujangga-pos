@@ -1,0 +1,403 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/core/services/app_startup_service.dart';
+import 'package:pujangga_pos/core/utils/currency_formatter.dart';
+import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
+import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
+import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
+import 'package:pujangga_pos/features/transaksi/domain/entities/transaksi_item.dart';
+import 'package:pujangga_pos/features/transaksi/domain/entities/transaksi_receipt.dart';
+import 'package:pujangga_pos/features/transaksi/domain/entities/transaksi_submit_request.dart';
+import 'package:pujangga_pos/features/transaksi/domain/repositories/transaction_repository.dart';
+import 'package:pujangga_pos/features/transaksi/domain/services/transaction_calculator.dart';
+import 'package:pujangga_pos/features/transaksi/presentation/controllers/transaksi_controller.dart';
+
+const _catalog = [
+  TransaksiItem(
+    id: 'kopi',
+    name: 'Kopi Susu Gula Aren',
+    barcode: '123',
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 25000,
+    stockQuantity: 12,
+    isActive: true,
+  ),
+  TransaksiItem(
+    id: 'roti',
+    name: 'Roti Bakar Cokelat',
+    category: 'Makanan',
+    itemType: 'barang',
+    sellingPrice: 20000,
+    stockQuantity: 8,
+    isActive: true,
+  ),
+  TransaksiItem(
+    id: 'es',
+    name: 'Es Kopi Susu',
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 23000,
+    stockQuantity: 5,
+    isActive: true,
+  ),
+  TransaksiItem(
+    id: 'americano',
+    name: 'Americano Dingin',
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 35000,
+    stockQuantity: 3,
+    isActive: true,
+  ),
+  TransaksiItem(
+    id: 'jasa',
+    name: 'Bungkus Kado',
+    category: 'Layanan',
+    itemType: 'jasa',
+    sellingPrice: 10000,
+    isActive: true,
+  ),
+  TransaksiItem(
+    id: 'matcha',
+    name: 'Matcha Latte',
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 34000,
+    stockQuantity: 7,
+    isActive: true,
+  ),
+];
+
+class _MemoryRepository implements TransactionRepository {
+  final requests = <TransaksiSubmitRequest>[];
+  TransaksiReceipt? receipt;
+  Completer<void>? saveGate;
+  bool failCatalogAfterSave = false;
+
+  @override
+  Future<List<TransaksiItem>> getCatalogItems() async {
+    if (failCatalogAfterSave && receipt != null) {
+      throw StateError('Catalog unavailable after commit');
+    }
+    return _catalog;
+  }
+
+  @override
+  Future<TransaksiReceipt?> getReceiptByInvoice(String invoiceNumber) async =>
+      receipt?.invoiceNumber == invoiceNumber ? receipt : null;
+
+  @override
+  Future<TransaksiReceipt> saveTransaction(
+    TransaksiSubmitRequest request,
+  ) async {
+    requests.add(request);
+    await saveGate?.future;
+    final totals = TransactionCalculation(
+      items: request.items,
+      currencyCode: request.currencyCode,
+      orderDiscount: request.orderDiscountAmount,
+      tax: request.taxAmount,
+      paid: request.cashPaidAmount,
+    );
+    return receipt = TransaksiReceipt(
+      invoiceNumber: 'INV-20261210-0043',
+      createdAt: DateTime(2026, 12, 10, 15, 10),
+      paymentMethod: request.paymentMethod,
+      subtotalAmount: totals.amount(totals.subtotal),
+      itemDiscountAmount: totals.amount(totals.itemDiscount),
+      orderDiscountAmount: request.orderDiscountAmount,
+      taxAmount: request.taxAmount,
+      totalAmount: totals.amount(totals.total),
+      cashPaidAmount: request.cashPaidAmount,
+      changeAmount: totals.amount(totals.change),
+      items: request.items,
+    );
+  }
+}
+
+void main() {
+  final captureDirectory =
+      Platform.environment['PUJANGGA_TRANSACTION_CAPTURES'];
+
+  setUpAll(() async {
+    await initializeDateFormatting('id_ID');
+    if (captureDirectory != null) {
+      await (FontLoader(
+        'Geist',
+      )..addFont(rootBundle.load('assets/fonts/Geist.ttf'))).load();
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+      await Directory(captureDirectory).create(recursive: true);
+    }
+  });
+
+  late _MemoryRepository repository;
+  late ProviderContainer container;
+  late GlobalKey captureKey;
+
+  Future<void> openCheckout(WidgetTester tester, {double width = 360}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    CurrencyFormatter.configure(currencyCode: 'IDR', currencySymbol: 'Rp');
+    repository = _MemoryRepository();
+    container = ProviderContainer(
+      overrides: [
+        transactionRepositoryProvider.overrideWithValue(repository),
+        businessProfileProvider.overrideWith((ref) async => null),
+        activeEmployeesProvider.overrideWith((ref) async => []),
+        appSettingsProvider.overrideWith(
+          (ref) async => const AppSettings(
+            currencyCode: 'IDR',
+            currencySymbol: 'Rp',
+            defaultTaxPercent: 10,
+            stockAllowNegative: false,
+          ),
+        ),
+        appDatabaseProvider.overrideWith(
+          (ref) => throw StateError('Database access is disabled in this test'),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final router = buildAppRouter(hasBusinessProfile: true)
+      ..go(AppRoutes.transaction);
+    addTearDown(router.dispose);
+    captureKey = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: captureKey,
+        child: UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            routerConfig: router,
+            theme: AppTheme.light(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> capture(WidgetTester tester, String name) async {
+    if (captureDirectory == null) return;
+    final boundary =
+        captureKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 2);
+      try {
+        final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+        await File('$captureDirectory/$name.png')
+            .writeAsBytes(data.buffer.asUint8List());
+      } finally {
+        image.dispose();
+      }
+    });
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) async {
+    final target = find.text(text);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> addCoffee(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Tambah Kopi Susu Gula Aren'));
+    await tester.pumpAndSettle();
+  }
+
+  final payButton = find.widgetWithText(FilledButton, 'Proses Pembayaran');
+  final cashInput = find.widgetWithText(TextField, '0');
+
+  void expectAmount(String label, String amount) {
+    expect(find.text(label), findsOneWidget);
+    final row = find
+        .ancestor(of: find.text(label), matching: find.byType(Row))
+        .first;
+    expect(
+      find.descendant(of: row, matching: find.text(amount)),
+      findsOneWidget,
+    );
+  }
+
+  testWidgets(
+    '360 dp supports search, type filters, and a mixed cash receipt',
+    (tester) async {
+      await openCheckout(tester);
+      expect(find.text('12 stok tersedia'), findsOneWidget);
+      expect(find.byTooltip('Pindai barcode untuk transaksi'), findsOneWidget);
+      expect(find.byTooltip('Riwayat Transaksi'), findsOneWidget);
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Jasa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kopi Susu Gula Aren'), findsNothing);
+      expect(find.text('Bungkus Kado'), findsOneWidget);
+      await tapText(tester, 'Semua');
+      final search = find.byType(TextField);
+      await tester.enterText(search, '123');
+      await tester.pumpAndSettle();
+      expect(find.text('Roti Bakar Cokelat'), findsNothing);
+      await tester.enterText(search, '');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+
+      await addCoffee(tester);
+      await addCoffee(tester);
+      await tester.tap(find.byTooltip('Tambah Bungkus Kado'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 item'), findsOneWidget);
+      await tester.drag(find.byType(GridView), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      await capture(tester, '01-pilih-item');
+      await tapText(tester, 'Keranjang');
+
+      await tester.tap(find.text('Diskon Item').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Diskon Item'),
+        '3000',
+      );
+      await tapText(tester, 'Terapkan Diskon');
+      await tapText(tester, 'Tambah Diskon');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Diskon Total'),
+        '7000',
+      );
+      await tapText(tester, 'Terapkan Diskon');
+      expectAmount('Subtotal', 'Rp60.000');
+      expectAmount('Total', 'Rp55.000');
+      expectAmount('Pajak (10%)', 'Rp5.000');
+
+      await tester.ensureVisible(cashInput);
+      await tester.enterText(cashInput, '50000');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(payButton).onPressed, isNull);
+      expect(tester.getRect(payButton).bottom, lessThanOrEqualTo(500));
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(cashInput, '100000');
+      FocusManager.instance.primaryFocus?.unfocus();
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Kembalian'));
+      await tester.pumpAndSettle();
+      expectAmount('Kembalian', 'Rp45.000');
+      await capture(tester, '02-keranjang-tunai');
+      await tapText(tester, 'Proses Pembayaran');
+
+      expect(repository.requests, hasLength(1));
+      expect(repository.requests.single.items, hasLength(2));
+      expect(find.text('INV-20261210-0043'), findsOneWidget);
+      expectAmount('Jumlah Total', 'Rp55.000');
+      expectAmount('Pajak', 'Rp5.000');
+      expectAmount('Kembalian', 'Rp45.000');
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        2,
+      );
+      await capture(tester, '03-bukti-tunai');
+      await tapText(tester, 'Transaksi Baru');
+      expect(find.text('Keranjang'), findsNothing);
+      expect(find.text('Detail Transaksi'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '360 dp QRIS saves once and shows a receipt despite failed catalog refresh',
+    (tester) async {
+      await openCheckout(tester);
+      await addCoffee(tester);
+      await tapText(tester, 'Keranjang');
+      await tapText(tester, 'QRIS');
+      expect(find.text('Jumlah Diterima'), findsNothing);
+      expect(find.text('Kembalian'), findsNothing);
+      expectAmount('Total', 'Rp27.500');
+      await capture(tester, '04-keranjang-qris');
+
+      repository.saveGate = Completer<void>();
+      repository.failCatalogAfterSave = true;
+      await tester.tap(payButton);
+      await tester.tap(payButton);
+      await tester.pumpAndSettle();
+      expect(find.text('Detail Transaksi'), findsNothing);
+      expect(find.text('Memproses...'), findsOneWidget);
+      expect(repository.requests, hasLength(1));
+      expect(find.text('Transaksi sedang disimpan.'), findsNothing);
+
+      repository.saveGate!.complete();
+      await tester.pumpAndSettle();
+      expect(repository.requests.single.cashPaidAmount, isNull);
+      expect(find.text('Pembayaran Berhasil'), findsOneWidget);
+      expect(find.text('QRIS'), findsOneWidget);
+      expect(find.text('Kembalian'), findsNothing);
+      expectAmount('Jumlah Total', 'Rp27.500');
+      await capture(tester, '05-bukti-qris');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Gagal memuat katalog.'), findsOneWidget);
+      expect(find.text('Keranjang'), findsNothing);
+      expect(repository.requests, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    '720 dp keeps both panes available and a failed service save can be retried',
+    (tester) async {
+      await openCheckout(tester, width: 720);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Jasa'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Bungkus Kado');
+      expect(find.text('Keranjang Transaksi'), findsOneWidget);
+      expect(find.byType(VerticalDivider), findsOneWidget);
+      await tapText(tester, 'QRIS');
+
+      repository.saveGate = Completer<void>();
+      await tester.tap(payButton);
+      await tester.pumpAndSettle();
+      repository.saveGate!.completeError(StateError('Save failed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Transaksi gagal disimpan. Coba lagi.'), findsOneWidget);
+      expect(find.text('Detail Transaksi'), findsNothing);
+      expect(
+        container
+            .read(transaksiControllerProvider)
+            .requireValue
+            .cartItems
+            .single
+            .item
+            .id,
+        'jasa',
+      );
+
+      repository.saveGate = null;
+      await tapText(tester, 'Proses Pembayaran');
+      expect(repository.requests, hasLength(2));
+      expect(
+        repository.requests.first.checkoutId,
+        repository.requests.last.checkoutId,
+      );
+      expect(find.text('Pembayaran Berhasil'), findsOneWidget);
+      expectAmount('Jumlah Total', 'Rp11.000');
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
