@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/core/errors/app_exception.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/features/katalog/presentation/controllers/katalog_controller.dart';
 import 'package:pujangga_pos/features/katalog/presentation/models/katalog_state.dart';
@@ -14,6 +17,7 @@ import 'package:pujangga_pos/features/stok/domain/entities/stock_movement.dart';
 import 'package:pujangga_pos/features/stok/domain/repositories/stock_repository.dart';
 import 'package:pujangga_pos/features/stok/presentation/controllers/stok_controller.dart';
 import 'package:pujangga_pos/features/stok/presentation/stock_style.dart';
+import 'package:pujangga_pos/features/stok/presentation/widgets/stock_adjustment_sheet.dart';
 
 void main() {
   testWidgets('menampilkan ringkasan dan status stok pada 360 dp', (
@@ -177,12 +181,184 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'panel tambah stok memvalidasi jumlah dan memperbarui pratinjau',
+    (tester) async {
+      final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+      await _openAdjustment(tester, repository);
+
+      final sheet = find.byType(StockAdjustmentSheet);
+      final quantity = find
+          .descendant(of: sheet, matching: find.byType(TextField))
+          .first;
+      final save = find.widgetWithText(FilledButton, 'Simpan Penyesuaian');
+      expect(tester.getSize(sheet).width, 360);
+      expect(find.text('Stok saat ini: 3 pak'), findsOneWidget);
+      expect(find.text('Tambah stok'), findsOneWidget);
+      expect(find.text('pak'), findsOneWidget);
+      expect(find.text('Catatan (opsional)'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(find.text('Stok setelah penyesuaian'), findsNothing);
+      expect(find.text('Masukkan angka yang valid.'), findsNothing);
+
+      for (final (input, error) in [
+        ('0', 'Jumlah harus lebih dari 0.'),
+        ('-4', 'Masukkan angka yang valid.'),
+        ('abc', 'Masukkan angka yang valid.'),
+        ('1,0001', 'Masukkan angka yang valid.'),
+        ('999999999999999', 'Angka melampaui batas presisi yang aman.'),
+        ('', 'Masukkan angka yang valid.'),
+      ]) {
+        await tester.enterText(quantity, input);
+        await tester.pump();
+        expect(find.text(error), findsOneWidget);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+        expect(find.text('Stok setelah penyesuaian'), findsNothing);
+      }
+
+      for (final (input, preview) in [
+        ('0,125', '3 → 3,125 pak'),
+        ('0.125', '3 → 3,125 pak'),
+        ('4', '3 → 7 pak'),
+      ]) {
+        await tester.enterText(quantity, input);
+        await tester.pump();
+        expect(find.text(preview), findsOneWidget);
+        expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      }
+      expect(tester.getTopRight(find.text('3 → 7 pak')).dx, greaterThan(310));
+
+      await tester.tap(find.text('Tambah stok'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kurangi stok').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Kurangi stok'), findsOneWidget);
+      expect(find.text('Stok setelah penyesuaian'), findsNothing);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+
+      await tester.tap(find.text('Kurangi stok'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Set stok akhir').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(quantity, '0');
+      await tester.pump();
+      expect(find.text('Stok akhir'), findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      expect(repository.requests, isEmpty);
+    },
+  );
+
+  testWidgets('satu pengiriman memperbarui Detail Stok dan histori', (
+    tester,
+  ) async {
+    final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+    final write = Completer<void>();
+    repository.pendingWrite = write.future;
+    await _openAdjustment(tester, repository);
+    final save = await _fillAdjustment(tester);
+
+    await tester.tap(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(repository.requests, hasLength(1));
+    final request = repository.requests.single;
+    expect(request.itemId, '1');
+    expect(request.adjustmentType, 'manual_add');
+    expect(request.quantity, 4);
+    expect(request.notes, 'Restok pemasok');
+    expect(find.text('Menyimpan...'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widgetList<TextField>(find.byType(TextField))
+          .every((field) => !field.enabled!),
+      isTrue,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(StockAdjustmentSheet), findsOneWidget);
+
+    write.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StockAdjustmentSheet), findsNothing);
+    expect(find.text('7 pak'), findsOneWidget);
+    expect(find.text('Tambah stok manual'), findsOneWidget);
+    expect(find.text('3 → 7 pak'), findsOneWidget);
+    expect(find.text('Restok pemasok'), findsOneWidget);
+    expect(find.text('Penyesuaian stok berhasil disimpan.'), findsOneWidget);
+  });
+
+  testWidgets('kegagalan simpan mempertahankan isian untuk percobaan ulang', (
+    tester,
+  ) async {
+    final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+    final write = Completer<void>();
+    repository.pendingWrite = write.future;
+    await _openAdjustment(tester, repository);
+    final save = await _fillAdjustment(tester);
+
+    await tester.tap(save);
+    await tester.pump();
+    write.completeError(
+      const AppException('test_failure', 'Stok gagal disimpan.'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StockAdjustmentSheet), findsOneWidget);
+    expect(find.text('Stok gagal disimpan.'), findsOneWidget);
+    expect(find.text('4'), findsOneWidget);
+    expect(find.text('  Restok pemasok  '), findsOneWidget);
+    expect(find.text('3 → 7 pak'), findsOneWidget);
+    expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    expect(repository.movements, isEmpty);
+
+    repository.pendingWrite = null;
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.byType(StockAdjustmentSheet), findsNothing);
+    expect(repository.requests, hasLength(2));
+    expect(repository.movements, hasLength(1));
+  });
+}
+
+Future<void> _openAdjustment(
+  WidgetTester tester,
+  StockRepository repository,
+) async {
+  await _pumpStock(tester, repository: repository);
+  await tester.tap(find.text('Kopi Arabika').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Sesuaikan Stok'));
+  await tester.pumpAndSettle();
+}
+
+Future<Finder> _fillAdjustment(WidgetTester tester) async {
+  final fields = find.descendant(
+    of: find.byType(StockAdjustmentSheet),
+    matching: find.byType(TextField),
+  );
+  await tester.enterText(fields.first, '4');
+  await tester.enterText(fields.last, '  Restok pemasok  ');
+  await tester.pumpAndSettle();
+  final save = find.widgetWithText(FilledButton, 'Simpan Penyesuaian');
+  await tester.ensureVisible(save);
+  return save;
 }
 
 Future<void> _pumpStock(
   WidgetTester tester, {
   List<StockItem> items = const [],
   List<StockMovement> movements = const [],
+  StockRepository? repository,
 }) async {
   await tester.binding.setSurfaceSize(const Size(360, 800));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -203,7 +379,7 @@ Future<void> _pumpStock(
           ),
         ),
         stockRepositoryProvider.overrideWithValue(
-          _StockRepository(items, movements),
+          repository ?? _StockRepository(items, movements),
         ),
         katalogControllerProvider.overrideWith(_EmptyCatalog.new),
       ],
@@ -283,5 +459,31 @@ class _StockRepository implements StockRepository {
   @override
   Future<void> adjustStock(StockAdjustmentRequest request) async {
     throw UnsupportedError('This test repository is read-only');
+  }
+}
+
+class _AdjustmentRepository extends _StockRepository {
+  _AdjustmentRepository(StockItem item) : super([item], []);
+
+  Future<void>? pendingWrite;
+  final requests = <StockAdjustmentRequest>[];
+
+  @override
+  Future<void> adjustStock(StockAdjustmentRequest request) async {
+    requests.add(request);
+    await pendingWrite;
+    final item = items.single;
+    final after = item.currentStock + request.quantity;
+    items[0] = _item(item.id, item.name, after);
+    movements.add(
+      _movement(
+        1,
+        request.adjustmentType,
+        'adjustment',
+        item.currentStock,
+        after,
+        notes: request.notes,
+      ),
+    );
   }
 }
