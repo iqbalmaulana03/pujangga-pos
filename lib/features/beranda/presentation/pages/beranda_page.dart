@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../core/services/app_startup_service.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
-import '../../../../shared/widgets/profit_breakdown.dart';
+import '../../../laporan/domain/entities/dashboard_summary.dart';
 import '../../../laporan/presentation/controllers/laporan_controller.dart';
-import '../../../riwayat/domain/entities/riwayat_transaksi_summary.dart';
 import '../../../riwayat/presentation/controllers/riwayat_controller.dart';
-import '../../../stok/domain/entities/stock_item.dart';
 import '../../../stok/presentation/controllers/stok_controller.dart';
+import '../beranda_style.dart';
 
 class BerandaPage extends ConsumerWidget {
   const BerandaPage({super.key});
@@ -22,899 +22,525 @@ class BerandaPage extends ConsumerWidget {
     ref.invalidate(riwayatControllerProvider);
     ref.invalidate(stokControllerProvider);
 
-    await Future.wait([
-      ref.read(businessProfileProvider.future),
-      ref.read(dashboardSummaryProvider.future),
-      ref.read(riwayatControllerProvider.future),
-      ref.read(stokControllerProvider.future),
+    await Future.wait<void>([
+      _waitForRefresh(ref.read(businessProfileProvider.future)),
+      _waitForRefresh(ref.read(dashboardSummaryProvider.future)),
+      _waitForRefresh(ref.read(riwayatControllerProvider.future)),
+      _waitForRefresh(ref.read(stokControllerProvider.future)),
     ]);
   }
 
-  String _formatTime(DateTime value) {
-    final hour = value.hour;
-    final minute = value.minute.toString().padLeft(2, '0');
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final hour12 = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
-    return '$hour12:$minute $period';
-  }
+  Future<void> _waitForRefresh(Future<Object?> future) => future.then<void>(
+    (_) {},
+    onError: (Object _, StackTrace _) {
+      // Each provider exposes its failure through AsyncValue.
+    },
+  );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dashboardAsync = ref.watch(dashboardSummaryProvider);
-    final riwayatAsync = ref.watch(riwayatControllerProvider);
-    final stokAsync = ref.watch(stokControllerProvider);
+    final dashboard = ref.watch(dashboardSummaryProvider);
+    final history = ref.watch(riwayatControllerProvider);
+    final stock = ref.watch(stokControllerProvider);
 
-    return dashboardAsync.when(
-      data: (summary) {
-        final recentTransactions = riwayatAsync.maybeWhen(
-          data: (state) => state.allTransactions.take(3).toList(),
-          orElse: () => <RiwayatTransaksiSummary>[],
-        );
-
-        final lowStockItems = stokAsync.maybeWhen(
-          data: (state) => state.lowStockItems.take(3).toList(),
-          orElse: () => <StockItem>[],
-        );
-
-        return RefreshIndicator(
-          onRefresh: () => _refresh(ref),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              // Daily Sales Summary Bento Section
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isNarrow = constraints.maxWidth < 720;
-                  if (isNarrow) {
-                    return Column(
-                      children: [
-                        _buildRevenueCard(
-                          context,
-                          summary.revenueToday,
-                          summary.revenuePreviousDay,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildTransactionCard(
-                          context,
-                          summary.transactionCountToday,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildMarginCard(
-                          context,
-                          summary.marginToday,
-                          summary.totalExpensesToday,
-                          summary.commissionExpensesToday,
-                          summary.netProfitToday,
-                          summary.marginTodayIsComplete,
-                        ),
-                      ],
-                    );
-                  } else {
-                    return Row(
-                      children: [
-                        Expanded(
-                          child: _buildRevenueCard(
-                            context,
-                            summary.revenueToday,
-                            summary.revenuePreviousDay,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildTransactionCard(
-                            context,
-                            summary.transactionCountToday,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _buildMarginCard(
-                            context,
-                            summary.marginToday,
-                            summary.totalExpensesToday,
-                            summary.commissionExpensesToday,
-                            summary.netProfitToday,
-                            summary.marginTodayIsComplete,
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              // Quick Actions Section
-              const Text(
-                'Aksi Cepat',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF191C1C),
-                ),
-              ),
-              const SizedBox(height: 12),
-              GestureDetector(
-                onTap: () => context.push(AppRoutes.transaction),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D5C56),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.point_of_sale,
-                          color: Colors.white,
-                          size: 32,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text(
-                              'Buat Transaksi',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Mulai pesanan baru',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(
-                        Icons.arrow_forward,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => context.push(AppRoutes.catalogCreate),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0D5C56),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(
-                                Icons.add_box,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Tambah Item',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => context.push(AppRoutes.reports),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFFBEC9C6),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF2F4F2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(
-                                Icons.bar_chart,
-                                color: Color(0xFF0D5C56),
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Laporan',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0D5C56),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => context.push(AppRoutes.expenses),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFFBEC9C6),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF2F4F2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(
-                                Icons.money_off,
-                                color: Color(0xFFBA1A1A),
-                                size: 28,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              'Pengeluaran',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFBA1A1A),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              // Split Layout for Desktop / Tablet, Stack on Mobile
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 600;
-                  if (isWide) {
-                    return Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: _buildRecentTransactions(
-                            context,
-                            recentTransactions,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          flex: 1,
-                          child: _buildLowStock(context, lowStockItems),
-                        ),
-                      ],
-                    );
-                  } else {
-                    return Column(
-                      children: [
-                        _buildRecentTransactions(context, recentTransactions),
-                        const SizedBox(height: 24),
-                        _buildLowStock(context, lowStockItems),
-                      ],
-                    );
-                  }
-                },
-              ),
-            ],
-          ),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.warning_amber_rounded, size: 48),
-                const SizedBox(height: 16),
-                const Text(
-                  'Gagal memuat dashboard',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Text(error.toString(), textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => ref.invalidate(dashboardSummaryProvider),
-                  child: const Text('Muat Ulang'),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildRevenueCard(
-    BuildContext context,
-    double revenueToday,
-    double? revenuePreviousDay,
-  ) {
-    final hasComparison = revenuePreviousDay != null && revenuePreviousDay > 0;
-    final changePercent = hasComparison
-        ? ((revenueToday - revenuePreviousDay) / revenuePreviousDay * 100)
-        : null;
-    final isUp = (changePercent ?? 0) >= 0;
-    return Container(
-      height: 140,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFECEEED)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Expanded(
-                child: Text(
-                  'Penjualan Hari Ini',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    color: Color(0xFF3F4947),
-                  ),
-                ),
-              ),
-              Icon(Icons.payments, color: Color(0xFF0D5C56)),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  CurrencyFormatter.format(revenueToday),
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF191C1C),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  if (hasComparison) ...[
-                    Icon(
-                      isUp ? Icons.trending_up : Icons.trending_down,
-                      color: isUp
-                          ? const Color(0xFF0D5C56)
-                          : const Color(0xFFBA1A1A),
-                      size: 14,
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  Expanded(
-                    child: Text(
-                      hasComparison
-                          ? '${isUp ? '+' : '-'}${changePercent!.abs().toStringAsFixed(1)}% dari kemarin'
-                          : 'Belum ada data pembanding',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: hasComparison && !isUp
-                            ? const Color(0xFFBA1A1A)
-                            : const Color(0xFF0D5C56),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTransactionCard(BuildContext context, int transactionCount) {
-    return Container(
-      height: 140,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFECEEED)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Expanded(
-                child: Text(
-                  'Transaksi',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    color: Color(0xFF3F4947),
-                  ),
-                ),
-              ),
-              Icon(Icons.receipt_long, color: Color(0xFF0D5C56)),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$transactionCount',
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF191C1C),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Transaksi hari ini',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  color: Color(0xFF3F4947),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMarginCard(
-    BuildContext context,
-    double marginToday,
-    double totalExpensesToday,
-    double commissionExpensesToday,
-    double netProfitToday,
-    bool isComplete,
-  ) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 184),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFECEEED)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: const [
-              Expanded(
-                child: Text(
-                  'Keuntungan Bersih',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14,
-                    color: Color(0xFF3F4947),
-                  ),
-                ),
-              ),
-              Icon(Icons.account_balance_wallet, color: Color(0xFF0D5C56)),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  isComplete
-                      ? CurrencyFormatter.format(netProfitToday)
-                      : 'Belum Lengkap',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: isComplete ? 28 : 22,
-                    fontWeight: FontWeight.bold,
-                    color: isComplete && netProfitToday >= 0
-                        ? const Color(0xFF191C1C)
-                        : const Color(0xFFBA1A1A),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ProfitBreakdown(
-                grossMargin: marginToday,
-                expenses: totalExpensesToday,
-                commissionExpenses: commissionExpensesToday,
-                isComplete: isComplete,
-                expenseLabel: 'Pengeluaran hari ini',
-                onExpensesTap: () =>
-                    context.push('${AppRoutes.expenses}?period=today'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecentTransactions(
-    BuildContext context,
-    List<RiwayatTransaksiSummary> transactions,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Theme(
+      data: BerandaStyle.theme(Theme.of(context)),
+      child: RefreshIndicator(
+        onRefresh: () => _refresh(ref),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
           children: [
-            const Expanded(
-              child: Text(
-                'Transaksi Terakhir',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF191C1C),
+            _Panel(
+              child: dashboard.when(
+                data: (summary) => _Summary(summary: summary),
+                loading: _Loading.new,
+                error: (_, _) => _LoadError(
+                  message: 'Gagal memuat ringkasan',
+                  onRetry: () => ref.invalidate(dashboardSummaryProvider),
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () => context.push(AppRoutes.history),
-              child: const Text(
-                'Lihat Semua',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0D5C56),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFECEEED)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: transactions.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(
-                    child: Text(
-                      'Belum ada transaksi hari ini.',
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 14,
-                        color: Color(0xFF3F4947),
-                      ),
-                    ),
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (int i = 0; i < transactions.length; i++) ...[
-                      InkWell(
-                        onTap: () => context.push(
-                          '${AppRoutes.history}/${transactions[i].invoiceNumber}',
-                        ),
-                        child: Container(
-                          height: 72,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF8ED2CA),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.receipt,
-                                  color: Color(0xFF0D5C56),
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'Pesanan #${transactions[i].invoiceNumber}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF191C1C),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _formatTime(transactions[i].createdAt),
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 12,
-                                        color: Color(0xFF3F4947),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                CurrencyFormatter.format(
-                                  transactions[i].totalAmount,
-                                ),
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF191C1C),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (i < transactions.length - 1)
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: Color(0xFFECEEED),
-                          indent: 16,
-                          endIndent: 16,
-                        ),
-                    ],
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLowStock(BuildContext context, List<StockItem> items) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: const [
-            Icon(Icons.warning, color: Color(0xFFBA1A1A), size: 22),
-            SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Peringatan Stok Menipis',
-                style: TextStyle(
-                  fontFamily: 'Inter',
+                textStyle: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF191C1C),
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'Geist',
                 ),
+              ),
+              onPressed: () => context.go(AppRoutes.transaction),
+              icon: const Icon(Icons.point_of_sale_outlined),
+              label: const Text('Buat Transaksi'),
+            ),
+            const SizedBox(height: 8),
+            const _QuickActions(),
+            const SizedBox(height: 14),
+            _Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: _SectionTitle(
+                          Icons.receipt_long_outlined,
+                          'Transaksi Terakhir',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => context.push(AppRoutes.history),
+                        child: const Text('Lihat Semua'),
+                      ),
+                    ],
+                  ),
+                  history.when(
+                    loading: _Loading.new,
+                    error: (_, _) => _LoadError(
+                      message: 'Gagal memuat transaksi',
+                      onRetry: () => ref.invalidate(riwayatControllerProvider),
+                    ),
+                    data: (state) {
+                      final transactions = state.allTransactions.take(3);
+                      if (transactions.isEmpty) {
+                        return const _Message('Belum ada transaksi');
+                      }
+                      return Column(
+                        children: [
+                          for (final transaction in transactions)
+                            _ListRow(
+                              title: transaction.invoiceNumber,
+                              subtitle: DateFormat(
+                                'HH.mm',
+                              ).format(transaction.createdAt.toLocal()),
+                              value: CurrencyFormatter.format(
+                                transaction.totalAmount,
+                              ),
+                              onTap: () => context.push(
+                                '${AppRoutes.history}/${Uri.encodeComponent(transaction.invoiceNumber)}',
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionTitle(
+                    Icons.warning_amber_rounded,
+                    'Stok Menipis',
+                    color: BerandaStyle.amberInk,
+                  ),
+                  const SizedBox(height: 10),
+                  stock.when(
+                    loading: _Loading.new,
+                    error: (_, _) => _LoadError(
+                      message: 'Gagal memuat stok',
+                      onRetry: () => ref.invalidate(stokControllerProvider),
+                    ),
+                    data: (state) {
+                      final items = state.lowStockItems.take(3);
+                      if (items.isEmpty) {
+                        return const _Message('Tidak ada stok menipis');
+                      }
+                      return Column(
+                        children: [
+                          for (final item in items)
+                            _ListRow(
+                              title: item.name,
+                              value:
+                                  'Tersisa ${QuantityFormatter.format(item.currentStock)} ${item.unitLabel ?? 'pcs'}',
+                              warning: true,
+                              onTap: () => context.push(
+                                '${AppRoutes.stock}/${Uri.encodeComponent(item.id)}',
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFDAD6),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFFFFB4AB)),
+      ),
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.summary});
+
+  final DashboardSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final complete = summary.marginTodayIsComplete;
+    final commission = summary.commissionExpensesToday;
+    void openExpenses() => context.push('${AppRoutes.expenses}?period=today');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Omzet hari ini',
+          style: TextStyle(
+            color: BerandaStyle.muted,
+            fontWeight: FontWeight.w600,
           ),
-          child: items.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                  child: Text(
-                    'Semua stok barang aman.',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      color: Color(0xFFBA1A1A),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (int i = 0; i < items.length; i++) ...[
-                      GestureDetector(
-                        onTap: () =>
-                            context.push('${AppRoutes.stock}/${items[i].id}'),
-                        child: Container(
-                          height: 48,
-                          margin: EdgeInsets.only(
-                            bottom: i < items.length - 1 ? 8 : 0,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 4,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  items[i].name,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 14,
-                                    color: Color(0xFF191C1C),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${QuantityFormatter.format(items[i].currentStock)} tersisa',
-                                style: const TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  color: Color(0xFFBA1A1A),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          CurrencyFormatter.format(summary.revenueToday),
+          style: const TextStyle(
+            color: BerandaStyle.primary,
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 10),
+        const Divider(height: 1),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _Metric(
+                'Transaksi hari ini',
+                '${summary.transactionCountToday}',
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _Metric(
+                'Margin kotor',
+                complete
+                    ? CurrencyFormatter.format(summary.marginToday)
+                    : 'Belum lengkap',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (commission > 0)
+          _ListRow(
+            title: 'Komisi karyawan',
+            value: CurrencyFormatter.format(commission),
+            onTap: openExpenses,
+          ),
+        _ListRow(
+          title: commission > 0 ? 'Pengeluaran lainnya' : 'Pengeluaran',
+          value: CurrencyFormatter.format(
+            summary.totalExpensesToday - commission,
+          ),
+          onTap: openExpenses,
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: BerandaStyle.tint,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+            child: _ValueRow(
+              label: const Text(
+                'Laba bersih',
+                style: TextStyle(
+                  color: BerandaStyle.primary,
+                  fontWeight: FontWeight.w700,
                 ),
+              ),
+              value: complete
+                  ? CurrencyFormatter.format(summary.netProfitToday)
+                  : 'Belum lengkap',
+              valueColor: BerandaStyle.primary,
+            ),
+          ),
         ),
       ],
     );
   }
+}
+
+class _QuickActions extends StatelessWidget {
+  const _QuickActions();
+
+  @override
+  Widget build(BuildContext context) {
+    const actions = [
+      (
+        label: 'Tambah Item',
+        icon: Icons.add_box_outlined,
+        route: AppRoutes.catalogCreate,
+      ),
+      (
+        label: 'Laporan',
+        icon: Icons.bar_chart_outlined,
+        route: AppRoutes.reports,
+      ),
+      (
+        label: 'Pengeluaran',
+        icon: Icons.credit_card_outlined,
+        route: AppRoutes.expenses,
+      ),
+    ];
+    return Row(
+      children: [
+        for (final (index, action) in actions.indexed) ...[
+          if (index > 0) const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(54),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: Color(0xFF89A9F9)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                textStyle: const TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: action.route == AppRoutes.reports
+                  ? () => context.go(action.route)
+                  : () => context.push(action.route),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(action.icon, size: 18),
+                  const SizedBox(height: 4),
+                  Text(action.label, textAlign: TextAlign.center),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: BerandaStyle.line),
+    ),
+    child: Padding(padding: const EdgeInsets.all(14), child: child),
+  );
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(8),
+    decoration: BoxDecoration(
+      color: BerandaStyle.neutral,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: BerandaStyle.line),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: const TextStyle(color: BerandaStyle.muted)),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ListRow extends StatelessWidget {
+  const _ListRow({
+    required this.title,
+    required this.value,
+    required this.onTap,
+    this.subtitle,
+    this.warning = false,
+  });
+
+  final String title;
+  final String value;
+  final VoidCallback onTap;
+  final String? subtitle;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = subtitle;
+    return Column(
+      children: [
+        const Divider(height: 1),
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: _ValueRow(
+              label: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: detail == null
+                        ? null
+                        : const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  if (detail != null)
+                    Text(
+                      detail,
+                      style: const TextStyle(color: BerandaStyle.muted),
+                    ),
+                ],
+              ),
+              value: value,
+              valueColor: warning ? BerandaStyle.amberInk : BerandaStyle.ink,
+              valueBackground: warning ? BerandaStyle.amberTint : null,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({
+    required this.label,
+    required this.value,
+    this.valueColor = BerandaStyle.ink,
+    this.valueBackground,
+  });
+
+  final Widget label;
+  final String value;
+  final Color valueColor;
+  final Color? valueBackground;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      value,
+      textAlign: TextAlign.end,
+      style: TextStyle(color: valueColor, fontWeight: FontWeight.w700),
+    );
+    return Row(
+      children: [
+        Expanded(child: label),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: valueBackground == null
+                ? text
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: valueBackground,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      child: text,
+                    ),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.icon, this.title, {this.color = BerandaStyle.ink});
+
+  final IconData icon;
+  final String title;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 20, color: color),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(
+          title,
+          style: TextStyle(
+            color: color,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _Message extends StatelessWidget {
+  const _Message(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Text(message, style: const TextStyle(color: BerandaStyle.muted)),
+  );
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(12),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(message, style: const TextStyle(fontWeight: FontWeight.w700)),
+      TextButton(onPressed: onRetry, child: const Text('Muat Ulang')),
+    ],
+  );
 }

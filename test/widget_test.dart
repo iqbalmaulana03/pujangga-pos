@@ -243,7 +243,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Penjualan Hari Ini'), findsOneWidget);
+    expect(find.text('Omzet hari ini'), findsOneWidget);
     expect(find.text('Buat Transaksi'), findsWidgets);
   });
 
@@ -292,7 +292,7 @@ void main() {
     );
 
     await tester.pumpAndSettle();
-    expect(find.text('Penjualan Hari Ini'), findsOneWidget);
+    expect(find.text('Omzet hari ini'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Pengaturan'));
     await tester.pumpAndSettle();

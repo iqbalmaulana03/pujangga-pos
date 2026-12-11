@@ -31,10 +31,10 @@ Design system utama:
 
 ### Alur Beranda dan Ringkasan
 
-- `Beranda (Margin Insights)`
-  - Screen ID: `3e1e0f8b40a642d7a78dd71a77bc45e1`
-  - Fungsi: landing screen utama setelah setup dengan ringkasan omzet dan margin hari ini
-  - Terkait issue: `#6`
+- `Beranda — Hangat dan Praktis`
+  - Screen ID: `a89432a09cf94f4c89b1c540e75abd6b`
+  - Fungsi: ringkasan omzet dan laba hari ini, akses transaksi, transaksi terakhir, dan stok menipis
+  - Terkait issue: `#6`, `#89`
 
 ### Alur Katalog
 

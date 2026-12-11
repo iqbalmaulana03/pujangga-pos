@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/router/app_router.dart';
 import '../../app/theme/catalog_theme.dart';
 import '../../core/services/app_startup_service.dart';
+import '../../features/beranda/presentation/beranda_style.dart';
 
 class MainNavigationShell extends ConsumerWidget {
   const MainNavigationShell({required this.navigationShell, super.key});
@@ -16,52 +17,72 @@ class MainNavigationShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
+    final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
-    final destinations = isCatalog
-        ? _catalogDestinations
-        : const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Beranda',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
-              label: 'Katalog',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.point_of_sale_outlined),
-              selectedIcon: Icon(Icons.point_of_sale),
-              label: 'Transaksi',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.warehouse_outlined),
-              selectedIcon: Icon(Icons.warehouse),
-              label: 'Stok',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart),
-              label: 'Laporan',
-            ),
-          ];
+    final usesOutlineIcons = isHome || isCatalog;
+    final destinations = [
+      NavigationDestination(
+        icon: const Icon(Icons.home_outlined),
+        selectedIcon: Icon(isHome ? Icons.home_outlined : Icons.home),
+        label: 'Beranda',
+      ),
+      NavigationDestination(
+        icon: Icon(
+          usesOutlineIcons
+              ? Icons.grid_view_outlined
+              : Icons.inventory_2_outlined,
+        ),
+        selectedIcon: isCatalog
+            ? const _CatalogNavigationIcon()
+            : const Icon(Icons.inventory_2),
+        label: 'Katalog',
+      ),
+      NavigationDestination(
+        icon: Icon(
+          usesOutlineIcons
+              ? Icons.receipt_long_outlined
+              : Icons.point_of_sale_outlined,
+        ),
+        selectedIcon: const Icon(Icons.point_of_sale),
+        label: 'Transaksi',
+      ),
+      NavigationDestination(
+        icon: Icon(
+          usesOutlineIcons
+              ? Icons.inventory_2_outlined
+              : Icons.warehouse_outlined,
+        ),
+        selectedIcon: const Icon(Icons.warehouse),
+        label: 'Stok',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.bar_chart_outlined),
+        selectedIcon: Icon(Icons.bar_chart),
+        label: 'Laporan',
+      ),
+    ];
 
     final profileAsync = ref.watch(businessProfileProvider);
-    final logoPath = profileAsync.asData?.value?.logoPath;
+    final profile = profileAsync.value;
+    final logoPath = profile?.logoPath;
 
-    final navigationBar = NavigationBar(
+    final navigation = NavigationBar(
+      height: isHome ? 64 : null,
+      backgroundColor: isHome ? Colors.white : null,
+      indicatorColor: isHome ? BerandaStyle.tint : null,
       selectedIndex: currentIndex,
       destinations: destinations,
-      onDestinationSelected: (index) => navigationShell.goBranch(
-        index,
-        initialLocation: index == currentIndex,
-      ),
+      onDestinationSelected: (index) {
+        navigationShell.goBranch(index, initialLocation: index == currentIndex);
+      },
     );
 
     return Scaffold(
+      backgroundColor: isHome ? BerandaStyle.background : null,
       appBar: isCatalog
           ? null
+          : isHome
+          ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
           : AppBar(
               toolbarHeight: 48,
               backgroundColor: const Color(0xFFF8FAF8),
@@ -85,7 +106,7 @@ class MainNavigationShell extends ConsumerWidget {
                 ),
               ),
               actions: [
-                if (currentIndex == 0 || currentIndex == 2)
+                if (currentIndex == 2)
                   IconButton(
                     icon: const Icon(
                       Icons.receipt_long_outlined,
@@ -127,31 +148,40 @@ class MainNavigationShell extends ConsumerWidget {
               ),
             ),
       body: navigationShell,
-      bottomNavigationBar: isCatalog
-          ? _CatalogNavigationStyle(child: navigationBar)
-          : navigationBar,
+      bottomNavigationBar: isHome
+          ? DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: BerandaStyle.line)),
+              ),
+              child: NavigationBarTheme(
+                data: NavigationBarThemeData(
+                  iconTheme: WidgetStateProperty.resolveWith(
+                    (states) => IconThemeData(
+                      size: 21,
+                      color: states.contains(WidgetState.selected)
+                          ? BerandaStyle.primary
+                          : BerandaStyle.muted,
+                    ),
+                  ),
+                  labelTextStyle: WidgetStateProperty.resolveWith(
+                    (states) => TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: states.contains(WidgetState.selected)
+                          ? BerandaStyle.primary
+                          : BerandaStyle.muted,
+                    ),
+                  ),
+                ),
+                child: navigation,
+              ),
+            )
+          : isCatalog
+          ? _CatalogNavigationStyle(child: navigation)
+          : navigation,
     );
   }
-
-  static const _catalogDestinations = [
-    NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Beranda'),
-    NavigationDestination(
-      icon: _CatalogNavigationIcon(Icons.grid_view_outlined),
-      label: 'Katalog',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.receipt_long_outlined),
-      label: 'Transaksi',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.inventory_2_outlined),
-      label: 'Stok',
-    ),
-    NavigationDestination(
-      icon: Icon(Icons.bar_chart_outlined),
-      label: 'Laporan',
-    ),
-  ];
 }
 
 class _CatalogNavigationStyle extends StatelessWidget {
@@ -200,9 +230,7 @@ class _CatalogNavigationStyle extends StatelessWidget {
 }
 
 class _CatalogNavigationIcon extends StatelessWidget {
-  const _CatalogNavigationIcon(this.icon);
-
-  final IconData icon;
+  const _CatalogNavigationIcon();
 
   @override
   Widget build(BuildContext context) => Container(
@@ -213,6 +241,90 @@ class _CatalogNavigationIcon extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
     ),
     alignment: Alignment.center,
-    child: Icon(icon),
+    child: const Icon(Icons.grid_view_outlined),
+  );
+}
+
+class _BerandaHeader extends StatelessWidget implements PreferredSizeWidget {
+  const _BerandaHeader({required this.name, required this.logoPath});
+
+  final String? name;
+  final String? logoPath;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(61);
+
+  static const _logoPlaceholder = Center(
+    child: Icon(
+      Icons.storefront_outlined,
+      size: 20,
+      color: BerandaStyle.primary,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => AppBar(
+    automaticallyImplyLeading: false,
+    toolbarHeight: 60,
+    titleSpacing: 16,
+    backgroundColor: BerandaStyle.background,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+    title: Row(
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: BerandaStyle.tint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: (logoPath?.isEmpty ?? true)
+              ? _logoPlaceholder
+              : BusinessLogo(
+                  path: logoPath,
+                  onError: (_, _, _) => _logoPlaceholder,
+                ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            name ?? 'Pujangga-POS',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: 'Geist',
+              color: BerandaStyle.ink,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    ),
+    actions: [
+      Padding(
+        padding: const EdgeInsets.only(right: 16),
+        child: IconButton.outlined(
+          tooltip: 'Pengaturan',
+          style: IconButton.styleFrom(
+            minimumSize: const Size.square(48),
+            foregroundColor: BerandaStyle.ink,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: BerandaStyle.line),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () => context.push(AppRoutes.settings),
+        ),
+      ),
+    ],
+    bottom: const PreferredSize(
+      preferredSize: Size.fromHeight(1),
+      child: Divider(height: 1, color: BerandaStyle.line),
+    ),
   );
 }
