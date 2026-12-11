@@ -5,13 +5,17 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/catalog_theme.dart';
-import '../../../../core/errors/app_exception.dart';
+import '../../../../core/services/dataset_generation.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../domain/entities/catalog_item.dart';
 import '../controllers/katalog_controller.dart';
 import '../models/katalog_state.dart';
 import 'create_catalog_item_page.dart';
+
+const _buttonShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(8)),
+);
 
 class KatalogPage extends ConsumerStatefulWidget {
   const KatalogPage({super.key});
@@ -24,6 +28,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   KatalogController get _controller =>
       ref.read(katalogControllerProvider.notifier);
@@ -53,20 +58,24 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       value: SystemUiOverlayStyle.dark,
       child: Theme(
         data: CatalogTheme.of(context),
-        child: Scaffold(
-          backgroundColor: CatalogTheme.background,
-          body: SafeArea(
-            bottom: false,
-            child: catalog.when(
-              data: _buildCatalog,
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => Center(
-                child: _CatalogMessage(
-                  icon: Icons.warning_amber_rounded,
-                  title: 'Gagal memuat katalog',
-                  action: FilledButton(
-                    onPressed: _controller.refresh,
-                    child: const Text('Muat Ulang'),
+        child: ScaffoldMessenger(
+          key: _messenger,
+          child: Scaffold(
+            backgroundColor: CatalogTheme.background,
+            body: SafeArea(
+              bottom: false,
+              child: catalog.when(
+                data: (state) =>
+                    _buildCatalog(state, isReloading: catalog.isLoading),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => Center(
+                  child: _CatalogMessage(
+                    icon: Icons.warning_amber_rounded,
+                    title: 'Gagal memuat katalog',
+                    action: FilledButton(
+                      onPressed: _controller.refresh,
+                      child: const Text('Muat Ulang'),
+                    ),
                   ),
                 ),
               ),
@@ -77,7 +86,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     );
   }
 
-  Widget _buildCatalog(KatalogState state) {
+  Widget _buildCatalog(KatalogState state, {required bool isReloading}) {
     final items = state.filteredItems;
     return RefreshIndicator(
       onRefresh: _controller.refresh,
@@ -167,10 +176,17 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
           else
             _CatalogList(
               count: items.length,
-              itemBuilder: (_, index) => _CatalogItemRow(
-                item: items[index],
-                onSelected: (action) => _runItemAction(items[index], action),
-              ),
+              itemBuilder: (_, index) {
+                final item = items[index];
+                return _CatalogItemRow(
+                  key: ValueKey(item.id),
+                  item: item,
+                  statusActionEnabled:
+                      !isReloading &&
+                      !_controller.isUpdatingItemStatus(item.id),
+                  onSelected: (action) => _runItemAction(item, action),
+                );
+              },
             ),
         ],
       ),
@@ -315,10 +331,6 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     if (mounted && result != null) _controller.updateStatusFilter(result);
   }
 
-  static const _buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(8)),
-  );
-
   Widget _addButton(String label) => FilledButton.icon(
     onPressed: _openCreateItem,
     icon: const Icon(Icons.add, size: 18),
@@ -355,13 +367,76 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       context.push('${AppRoutes.catalog}/edit/${item.id}');
       return;
     }
-    try {
-      await _controller.toggleItemStatus(item);
-    } on AppException catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.message)));
+    final generation = ref.read(datasetGenerationProvider);
+    final activate = action == _ItemAction.activate;
+    if (!activate) {
+      FocusScope.of(context).unfocus();
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierColor: CatalogTheme.ink.withValues(alpha: 0.46),
+        builder: (_) => _DeactivateItemDialog(itemName: item.name),
+      );
+      if (confirmed != true) return;
     }
+    if (!mounted || ref.read(datasetGenerationProvider) != generation) return;
+
+    final operation = _controller.updateItemStatus(
+      itemId: item.id,
+      isActive: activate,
+    );
+    setState(() {});
+    try {
+      if (await operation &&
+          mounted &&
+          ref.read(datasetGenerationProvider) == generation) {
+        _showStatusResult(
+          activate ? 'Item diaktifkan kembali.' : 'Item dinonaktifkan.',
+        );
+      }
+    } on Exception {
+      if (mounted && ref.read(datasetGenerationProvider) == generation) {
+        _showStatusResult(
+          activate
+              ? 'Item gagal diaktifkan kembali. Coba lagi.'
+              : 'Item gagal dinonaktifkan. Coba lagi.',
+          failed: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _showStatusResult(String message, {bool failed = false}) {
+    _messenger.currentState
+      ?..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          backgroundColor: failed ? CatalogTheme.danger : CatalogTheme.ink,
+          shape: _buttonShape,
+          content: Row(
+            children: [
+              Icon(
+                failed ? Icons.warning_amber_rounded : Icons.check,
+                size: 18,
+                color: failed ? Colors.white : const Color(0xFFA7E8C3),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
   }
 
   Widget _buildCategories(List<CatalogItem> items) {
@@ -491,7 +566,7 @@ class _CatalogFilter extends StatelessWidget {
           side: BorderSide(
             color: selected ? const Color(0xFFA9C1FB) : CatalogTheme.chipBorder,
           ),
-          shape: _KatalogPageState._buttonShape,
+          shape: _buttonShape,
           textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
         ),
         child: Row(
@@ -534,12 +609,115 @@ class _CatalogList extends StatelessWidget {
   );
 }
 
-enum _ItemAction { edit, toggleStatus }
+enum _ItemAction { edit, deactivate, activate }
+
+class _DeactivateItemDialog extends StatelessWidget {
+  const _DeactivateItemDialog({required this.itemName});
+
+  final String itemName;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: CatalogTheme.of(context),
+    child: AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      titlePadding: const EdgeInsets.fromLTRB(17, 17, 17, 8),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 17),
+      actionsPadding: const EdgeInsets.fromLTRB(17, 16, 17, 17),
+      scrollable: true,
+      title: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(0xFFFDE9E8),
+              borderRadius: BorderRadius.all(Radius.circular(9)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(9),
+              child: Icon(
+                Icons.remove_circle_outline,
+                color: CatalogTheme.danger,
+                size: 19,
+              ),
+            ),
+          ),
+          SizedBox(height: 10),
+          Text(
+            'Nonaktifkan item?',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+      content: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: itemName,
+              style: const TextStyle(
+                color: CatalogTheme.ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const TextSpan(
+              text: ' tidak akan tersedia untuk transaksi baru. Item bisa diaktifkan kembali dari Katalog.',
+            ),
+          ],
+        ),
+        style: const TextStyle(fontSize: 13, color: CatalogTheme.secondary),
+      ),
+      actions: [
+        Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  shape: _buttonShape,
+                  side: const BorderSide(color: CatalogTheme.chipBorder),
+                  foregroundColor: CatalogTheme.ink,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                ),
+                child: const Text('Batal', textAlign: TextAlign.center),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 7,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  shape: _buttonShape,
+                  backgroundColor: CatalogTheme.danger,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                ),
+                child: const Text('Nonaktifkan', textAlign: TextAlign.center),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
 
 class _CatalogItemRow extends StatelessWidget {
-  const _CatalogItemRow({required this.item, required this.onSelected});
+  const _CatalogItemRow({
+    super.key,
+    required this.item,
+    required this.statusActionEnabled,
+    required this.onSelected,
+  });
 
   final CatalogItem item;
+  final bool statusActionEnabled;
   final ValueChanged<_ItemAction> onSelected;
 
   @override
@@ -620,6 +798,10 @@ class _CatalogItemRow extends StatelessWidget {
             ),
           ),
           PopupMenuButton<_ItemAction>(
+            enabled: statusActionEnabled,
+            color: Colors.white,
+            position: PopupMenuPosition.under,
+            shape: _buttonShape,
             tooltip: 'Aksi ${item.name}',
             icon: const Icon(
               Icons.more_vert,
@@ -630,12 +812,33 @@ class _CatalogItemRow extends StatelessWidget {
             itemBuilder: (_) => [
               const PopupMenuItem(
                 value: _ItemAction.edit,
-                child: Text('Edit item'),
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.edit_outlined, size: 18),
+                  title: Text('Edit item'),
+                ),
               ),
               PopupMenuItem(
-                value: _ItemAction.toggleStatus,
-                child: Text(
-                  item.isActive ? 'Nonaktifkan item' : 'Aktifkan item',
+                value: item.isActive
+                    ? _ItemAction.deactivate
+                    : _ItemAction.activate,
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  textColor: item.isActive
+                      ? CatalogTheme.danger
+                      : CatalogTheme.accent,
+                  iconColor: item.isActive
+                      ? CatalogTheme.danger
+                      : CatalogTheme.accent,
+                  leading: Icon(
+                    item.isActive ? Icons.remove_circle_outline : Icons.check,
+                    size: 18,
+                  ),
+                  title: Text(
+                    item.isActive ? 'Nonaktifkan item' : 'Aktifkan item',
+                  ),
                 ),
               ),
             ],
