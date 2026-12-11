@@ -97,7 +97,7 @@ Future<void> _mount(WidgetTester tester, _CatalogRepository repository) async {
 }
 
 Future<void> _openForm(WidgetTester tester) async {
-  await tester.tap(find.byType(FloatingActionButton));
+  await tester.tap(find.textContaining(RegExp(r'^Tambah Item(?: Pertama)?$')));
   await tester.pumpAndSettle();
 }
 

@@ -1,19 +1,96 @@
 import '../../domain/entities/catalog_item.dart';
 
+enum CatalogTab {
+  products('Produk'),
+  services('Layanan'),
+  categories('Kategori');
+
+  const CatalogTab(this.label);
+
+  final String label;
+
+  bool includes(CatalogItem item) => switch (this) {
+    products => item.isBarang,
+    services => item.isJasa,
+    categories => true,
+  };
+}
+
+enum CatalogStatusFilter {
+  all('Semua Status'),
+  active('Aktif'),
+  inactive('Nonaktif');
+
+  const CatalogStatusFilter(this.label);
+
+  final String label;
+
+  bool includes(CatalogItem item) => switch (this) {
+    all => true,
+    active => item.isActive,
+    inactive => !item.isActive,
+  };
+}
+
+enum CatalogStockFilter {
+  all,
+  available,
+  low;
+
+  bool includes(CatalogItem item) => switch (this) {
+    all => true,
+    available => item.isActive && (item.stockQuantity ?? 0) > 0,
+    low => item.isActive && CatalogStockLevel.of(item) == CatalogStockLevel.low,
+  };
+}
+
+enum CatalogStockLevel {
+  available,
+  low,
+  empty;
+
+  static CatalogStockLevel of(CatalogItem item) =>
+      switch (item.stockQuantity ?? 0) {
+        <= 0 => empty,
+        <= 5 => low,
+        _ => available,
+      };
+}
+
 class KatalogState {
   const KatalogState({
     this.allItems = const [],
-    this.filteredItems = const [],
     this.searchQuery = '',
-    this.typeFilter = 'semua',
-    this.statusFilter = 'semua',
+    this.tab = CatalogTab.products,
+    this.statusFilter = CatalogStatusFilter.all,
+    this.stockFilter = CatalogStockFilter.all,
   });
 
   final List<CatalogItem> allItems;
-  final List<CatalogItem> filteredItems;
   final String searchQuery;
-  final String typeFilter;
-  final String statusFilter;
+  final CatalogTab tab;
+  final CatalogStatusFilter statusFilter;
+  final CatalogStockFilter stockFilter;
+
+  bool get hasItemsForTab => allItems.any(tab.includes);
+
+  List<CatalogItem> get filteredItems {
+    final query = searchQuery.trim().toLowerCase();
+    return allItems.where((item) {
+      if (!tab.includes(item)) return false;
+      if (tab != CatalogTab.categories && !statusFilter.includes(item)) {
+        return false;
+      }
+      if (tab == CatalogTab.products && !stockFilter.includes(item)) {
+        return false;
+      }
+      return query.isEmpty ||
+          item.name.toLowerCase().contains(query) ||
+          item.category.toLowerCase().contains(query) ||
+          (item.sku?.toLowerCase().contains(query) ?? false) ||
+          (item.barcode?.toLowerCase().contains(query) ?? false);
+    }).toList();
+  }
 
   int get activeCount => allItems.where((item) => item.isActive).length;
   int get barangCount => allItems.where((item) => item.isBarang).length;
@@ -21,17 +98,17 @@ class KatalogState {
 
   KatalogState copyWith({
     List<CatalogItem>? allItems,
-    List<CatalogItem>? filteredItems,
     String? searchQuery,
-    String? typeFilter,
-    String? statusFilter,
+    CatalogTab? tab,
+    CatalogStatusFilter? statusFilter,
+    CatalogStockFilter? stockFilter,
   }) {
     return KatalogState(
       allItems: allItems ?? this.allItems,
-      filteredItems: filteredItems ?? this.filteredItems,
       searchQuery: searchQuery ?? this.searchQuery,
-      typeFilter: typeFilter ?? this.typeFilter,
+      tab: tab ?? this.tab,
       statusFilter: statusFilter ?? this.statusFilter,
+      stockFilter: stockFilter ?? this.stockFilter,
     );
   }
 }

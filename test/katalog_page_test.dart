@@ -1,0 +1,220 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item.dart';
+import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item_draft.dart';
+import 'package:pujangga_pos/features/katalog/domain/repositories/catalog_repository.dart';
+import 'package:pujangga_pos/features/katalog/presentation/controllers/katalog_controller.dart';
+import 'package:pujangga_pos/features/katalog/presentation/pages/katalog_page.dart';
+
+const _longName = 'Kopi Arabika Gayo Medium Roast 250 g';
+const _items = [
+  CatalogItem(
+    id: '1',
+    name: _longName,
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 85000,
+    isActive: true,
+    stockQuantity: 24,
+  ),
+  CatalogItem(
+    id: '2',
+    name: 'Susu Oat',
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 42000,
+    isActive: true,
+    stockQuantity: 5,
+  ),
+  CatalogItem(
+    id: '3',
+    name: 'Sirup Vanila',
+    category: 'Minuman',
+    itemType: 'barang',
+    sellingPrice: 95000,
+    isActive: false,
+    stockQuantity: 0,
+  ),
+  CatalogItem(
+    id: '4',
+    name: 'Kalibrasi Mesin',
+    category: 'Perawatan',
+    itemType: 'jasa',
+    sellingPrice: 150000,
+    isActive: true,
+  ),
+];
+
+class _CatalogRepository implements CatalogRepository {
+  _CatalogRepository(List<CatalogItem> items) : items = [...items];
+
+  final List<CatalogItem> items;
+
+  @override
+  Future<List<CatalogItem>> getItems() async => [...items];
+
+  @override
+  Future<void> updateItemStatus({
+    required String itemId,
+    required bool isActive,
+  }) async {
+    final index = items.indexWhere((item) => item.id == itemId);
+    final item = items[index];
+    items[index] = CatalogItem(
+      id: item.id,
+      name: item.name,
+      category: item.category,
+      itemType: item.itemType,
+      sellingPrice: item.sellingPrice,
+      isActive: isActive,
+      stockQuantity: item.stockQuantity,
+    );
+  }
+
+  @override
+  Future<CatalogItem?> getItemById(String itemId) => throw UnimplementedError();
+
+  @override
+  Future<void> createItem(CatalogItemDraft draft) => throw UnimplementedError();
+
+  @override
+  Future<void> updateItem(String itemId, CatalogItemDraft draft) =>
+      throw UnimplementedError();
+}
+
+Future<void> _openCatalog(WidgetTester tester, List<CatalogItem> items) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(360, 800);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+  final router = GoRouter(
+    initialLocation: AppRoutes.catalog,
+    routes: [
+      GoRoute(path: AppRoutes.catalog, builder: (_, _) => const KatalogPage()),
+      GoRoute(
+        path: AppRoutes.catalogCreate,
+        builder: (_, _) => const Scaffold(body: Text('Form tambah')),
+      ),
+      GoRoute(
+        path: '${AppRoutes.catalog}/edit/:id',
+        builder: (_, state) =>
+            Scaffold(body: Text('Form edit ${state.pathParameters['id']}')),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  final repository = _CatalogRepository(items);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [catalogRepositoryProvider.overrideWithValue(repository)],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('baris produk dan menu muat di lebar 360 dp', (tester) async {
+    await _openCatalog(tester, _items);
+    expect(find.text('Kalibrasi Mesin'), findsNothing);
+    expect(find.text('24 stok tersedia'), findsOneWidget);
+    expect(find.text('Stok menipis · 5'), findsOneWidget);
+    expect(find.text('Nonaktif'), findsOneWidget);
+    final name = tester.getRect(find.text(_longName));
+    final price = tester.getRect(find.text('Rp85.000'));
+    final menu = find.byTooltip('Aksi $_longName');
+    expect(name.height, greaterThan(24));
+    expect(name.right, lessThanOrEqualTo(price.left));
+    expect(price.right, lessThanOrEqualTo(tester.getRect(menu).left));
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit item'));
+    await tester.pumpAndSettle();
+    expect(find.text('Form edit 1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('tab kategori mencari item dan menampilkan hitungan', (
+    tester,
+  ) async {
+    await _openCatalog(tester, _items);
+    await tester.tap(find.text('Layanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kalibrasi Mesin'), findsOneWidget);
+    expect(find.text('Rp150.000'), findsOneWidget);
+    expect(find.textContaining('stok'), findsNothing);
+    await tester.tap(find.text('Kategori'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 produk'), findsOneWidget);
+    expect(find.text('1 layanan'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'susu');
+    await tester.pumpAndSettle();
+    expect(find.text('1 produk'), findsOneWidget);
+    expect(find.text('Perawatan'), findsNothing);
+  });
+
+  testWidgets('status, pencarian, dan stok direset pada tab saat ini', (
+    tester,
+  ) async {
+    await _openCatalog(tester, _items);
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<ListTile>(find.widgetWithText(ListTile, 'Semua Status'))
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.text('Aktif'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Stok Menipis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Susu Oat'), findsOneWidget);
+    expect(find.text(_longName), findsNothing);
+    await tester.enterText(find.byType(TextField), 'teh melati');
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+    await tester.tap(find.text('Reset filter'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      '',
+    );
+    expect(find.text('Filter'), findsOneWidget);
+    expect(find.text(_longName), findsOneWidget);
+    expect(find.text('Sirup Vanila'), findsOneWidget);
+  });
+
+  testWidgets('perubahan status mempertahankan pilihan pada daftar', (
+    tester,
+  ) async {
+    await _openCatalog(tester, _items);
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aktif'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'susu');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Aksi Susu Oat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nonaktifkan item'));
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Aktif'), findsOneWidget);
+    expect(find.text('susu'), findsOneWidget);
+    expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+  });
+
+  testWidgets('CTA katalog kosong membuka rute tambah yang tersedia', (
+    tester,
+  ) async {
+    await _openCatalog(tester, []);
+    expect(find.text('Katalog masih kosong'), findsOneWidget);
+    await tester.tap(find.text('Tambah Item Pertama'));
+    await tester.pumpAndSettle();
+    expect(find.text('Form tambah'), findsOneWidget);
+  });
+}

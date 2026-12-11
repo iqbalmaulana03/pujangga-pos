@@ -34,72 +34,57 @@ final catalogItemProvider = FutureProvider.autoDispose
 
 class KatalogController extends AsyncNotifier<KatalogState> {
   int? _datasetGeneration;
-  String? _createdTypeAfterReload;
+  CatalogTab? _tabAfterReload;
 
   @override
   Future<KatalogState> build() async {
     final buildRef = ref;
     final generation = buildRef.watch(datasetGenerationProvider);
     ref.watch(mutationRevisionProvider.select((r) => (r.catalog, r.stock)));
+    final repository = buildRef.watch(catalogRepositoryProvider);
+    final items = await repository.getItems();
+    if (!buildRef.mounted) return KatalogState(allItems: items);
+
     final previous = _datasetGeneration == generation
         ? state.value ?? const KatalogState()
         : const KatalogState();
-    final items = await ref.watch(catalogRepositoryProvider).getItems();
-    if (!buildRef.mounted) return _buildState(previous, allItems: items);
     _datasetGeneration = generation;
-    final createdType = _createdTypeAfterReload;
-    _createdTypeAfterReload = null;
-    return _buildState(
-      previous,
-      allItems: items,
-      typeFilter: createdType,
-      searchQuery: createdType == null ? null : '',
-      statusFilter: createdType == null ? null : 'semua',
-    );
+    if (_tabAfterReload case final tab?) {
+      _tabAfterReload = null;
+      return KatalogState(allItems: items, tab: tab);
+    }
+    return previous.copyWith(allItems: items);
   }
 
-  void showCreatedType(String type) {
-    final current = _currentState;
+  void showCreatedItemIn(CatalogTab tab) {
+    final current = state.value;
     if (current == null) {
-      _createdTypeAfterReload = type;
+      _tabAfterReload = tab;
       return;
     }
-    state = AsyncData(
-      _buildState(
-        current,
-        typeFilter: type,
-        searchQuery: '',
-        statusFilter: 'semua',
-      ),
-    );
+    state = AsyncData(KatalogState(allItems: current.allItems, tab: tab));
   }
 
-  void updateSearch(String value) {
-    final current = _currentState;
-    if (current == null) {
-      return;
-    }
+  void updateSearch(String value) =>
+      _updateView((current) => current.copyWith(searchQuery: value));
 
-    state = AsyncData(_buildState(current, searchQuery: value));
-  }
+  void selectTab(CatalogTab tab) =>
+      _updateView((current) => current.copyWith(tab: tab));
 
-  void updateTypeFilter(String value) {
-    final current = _currentState;
-    if (current == null) {
-      return;
-    }
+  void updateStatusFilter(CatalogStatusFilter filter) =>
+      _updateView((current) => current.copyWith(statusFilter: filter));
 
-    state = AsyncData(_buildState(current, typeFilter: value));
-  }
+  void toggleStockFilter(CatalogStockFilter filter) => _updateView(
+    (current) => current.copyWith(
+      stockFilter: current.stockFilter == filter
+          ? CatalogStockFilter.all
+          : filter,
+    ),
+  );
 
-  void updateStatusFilter(String value) {
-    final current = _currentState;
-    if (current == null) {
-      return;
-    }
-
-    state = AsyncData(_buildState(current, statusFilter: value));
-  }
+  void resetFilters() => _updateView(
+    (current) => KatalogState(allItems: current.allItems, tab: current.tab),
+  );
 
   Future<void> refresh() => ref
       .refresh(katalogControllerProvider.future)
@@ -126,43 +111,8 @@ class KatalogController extends AsyncNotifier<KatalogState> {
     );
   }
 
-  KatalogState? get _currentState {
-    final current = state;
-    return current is AsyncData<KatalogState> ? current.value : null;
-  }
-
-  KatalogState _buildState(
-    KatalogState current, {
-    List<CatalogItem>? allItems,
-    String? searchQuery,
-    String? typeFilter,
-    String? statusFilter,
-  }) {
-    final nextState = current.copyWith(
-      allItems: allItems,
-      searchQuery: searchQuery,
-      typeFilter: typeFilter,
-      statusFilter: statusFilter,
-    );
-
-    final normalizedQuery = nextState.searchQuery.trim().toLowerCase();
-    final filteredItems = nextState.allItems.where((item) {
-      final matchesType =
-          nextState.typeFilter == 'semua' ||
-          item.itemType == nextState.typeFilter;
-      final matchesStatus =
-          nextState.statusFilter == 'semua' ||
-          (nextState.statusFilter == 'aktif' && item.isActive) ||
-          (nextState.statusFilter == 'nonaktif' && !item.isActive);
-      final matchesQuery =
-          normalizedQuery.isEmpty ||
-          item.name.toLowerCase().contains(normalizedQuery) ||
-          item.category.toLowerCase().contains(normalizedQuery) ||
-          (item.sku?.toLowerCase().contains(normalizedQuery) ?? false) ||
-          (item.barcode?.contains(normalizedQuery) ?? false);
-      return matchesType && matchesStatus && matchesQuery;
-    }).toList();
-
-    return nextState.copyWith(filteredItems: filteredItems);
+  void _updateView(KatalogState Function(KatalogState) update) {
+    final current = state.value;
+    if (current != null) state = AsyncData(update(current));
   }
 }
