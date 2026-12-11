@@ -19,27 +19,32 @@ class MainNavigationShell extends ConsumerWidget {
     final currentIndex = navigationShell.currentIndex;
     final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
+    final isStock = currentIndex == 3;
     final usesOutlineIcons = isHome || isCatalog;
     final destinations = [
       NavigationDestination(
-        icon: const Icon(Icons.home_outlined),
+        icon: Icon(isStock ? Icons.home : Icons.home_outlined),
         selectedIcon: Icon(isHome ? Icons.home_outlined : Icons.home),
         label: 'Beranda',
       ),
       NavigationDestination(
         icon: Icon(
-          usesOutlineIcons
+          isStock
+              ? Icons.inventory_2
+              : usesOutlineIcons
               ? Icons.grid_view_outlined
               : Icons.inventory_2_outlined,
         ),
         selectedIcon: isCatalog
-            ? const _CatalogNavigationIcon()
+            ? const _NavigationSelection(icon: Icons.grid_view_outlined)
             : const Icon(Icons.inventory_2),
         label: 'Katalog',
       ),
       NavigationDestination(
         icon: Icon(
-          usesOutlineIcons
+          isStock
+              ? Icons.receipt_long
+              : usesOutlineIcons
               ? Icons.receipt_long_outlined
               : Icons.point_of_sale_outlined,
         ),
@@ -52,12 +57,14 @@ class MainNavigationShell extends ConsumerWidget {
               ? Icons.inventory_2_outlined
               : Icons.warehouse_outlined,
         ),
-        selectedIcon: const Icon(Icons.warehouse),
+        selectedIcon: isStock
+            ? const _NavigationSelection(icon: Icons.warehouse)
+            : const Icon(Icons.warehouse),
         label: 'Stok',
       ),
-      const NavigationDestination(
-        icon: Icon(Icons.bar_chart_outlined),
-        selectedIcon: Icon(Icons.bar_chart),
+      NavigationDestination(
+        icon: Icon(isStock ? Icons.bar_chart : Icons.bar_chart_outlined),
+        selectedIcon: const Icon(Icons.bar_chart),
         label: 'Laporan',
       ),
     ];
@@ -84,25 +91,30 @@ class MainNavigationShell extends ConsumerWidget {
           : isHome
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
           : AppBar(
-              toolbarHeight: 48,
-              backgroundColor: const Color(0xFFF8FAF8),
+              toolbarHeight: isStock ? 56 : 48,
+              backgroundColor: isStock ? Colors.white : const Color(0xFFF8FAF8),
               elevation: 0,
               scrolledUnderElevation: 0,
+              centerTitle: isStock ? true : null,
               titleSpacing: 16,
               leadingWidth: 48,
               leading: IconButton(
-                icon: const Icon(Icons.menu, color: Color(0xFF0D5C56)),
+                icon: Icon(
+                  Icons.menu,
+                  color: isStock ? CatalogTheme.ink : const Color(0xFF0D5C56),
+                ),
+                tooltip: isStock ? 'Pengaturan' : null,
                 onPressed: () {
                   context.push(AppRoutes.settings);
                 },
               ),
-              title: const Text(
+              title: Text(
                 'Pujangga-POS',
                 style: TextStyle(
-                  fontFamily: 'Inter',
+                  fontFamily: isStock ? 'Geist' : 'Inter',
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0D5C56),
+                  color: isStock ? CatalogTheme.ink : const Color(0xFF0D5C56),
                 ),
               ),
               actions: [
@@ -122,11 +134,14 @@ class MainNavigationShell extends ConsumerWidget {
                     child: GestureDetector(
                       onTap: () => context.push(AppRoutes.settings),
                       child: Container(
-                        width: 32,
-                        height: 32,
+                        width: isStock ? 40 : 32,
+                        height: isStock ? 40 : 32,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFBEC9C6)),
+                          color: isStock ? CatalogTheme.iconBackground : null,
+                          border: isStock
+                              ? null
+                              : Border.all(color: const Color(0xFFBEC9C6)),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Padding(
@@ -138,12 +153,14 @@ class MainNavigationShell extends ConsumerWidget {
                   ),
                 ),
               ],
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(1),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
                 child: Divider(
                   height: 1,
                   thickness: 1,
-                  color: Color(0xFFBEC9C6),
+                  color: isStock
+                      ? CatalogTheme.divider
+                      : const Color(0xFFBEC9C6),
                 ),
               ),
             ),
@@ -177,15 +194,15 @@ class MainNavigationShell extends ConsumerWidget {
                 child: navigation,
               ),
             )
-          : isCatalog
-          ? _CatalogNavigationStyle(child: navigation)
+          : isCatalog || isStock
+          ? _CompactNavigationStyle(child: navigation)
           : navigation,
     );
   }
 }
 
-class _CatalogNavigationStyle extends StatelessWidget {
-  const _CatalogNavigationStyle({required this.child});
+class _CompactNavigationStyle extends StatelessWidget {
+  const _CompactNavigationStyle({required this.child});
 
   final Widget child;
 
@@ -229,8 +246,10 @@ class _CatalogNavigationStyle extends StatelessWidget {
   );
 }
 
-class _CatalogNavigationIcon extends StatelessWidget {
-  const _CatalogNavigationIcon();
+class _NavigationSelection extends StatelessWidget {
+  const _NavigationSelection({required this.icon});
+
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -241,7 +260,7 @@ class _CatalogNavigationIcon extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
     ),
     alignment: Alignment.center,
-    child: const Icon(Icons.grid_view_outlined),
+    child: Icon(icon),
   );
 }
 

@@ -13,6 +13,8 @@ class CatalogTheme {
   static const searchBorder = Color(0xFFC8D0D4);
   static const chipBorder = Color(0xFFCBD3D7);
   static const iconBackground = Color(0xFFEEF0F2);
+  static const availableBackground = Color(0xFFE7F5ED);
+  static const availableText = Color(0xFF14613E);
 
   static ThemeData of(BuildContext context) {
     final theme = Theme.of(context);
