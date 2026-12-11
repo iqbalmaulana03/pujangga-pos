@@ -34,7 +34,9 @@ void main() {
       ],
     );
 
-    expect(find.text('Pujangga-POS'), findsOneWidget);
+    expect(find.text('Kedai Pujangga'), findsOneWidget);
+    expect(find.byIcon(Icons.storefront_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
     expect(navigation.selectedIndex, 3);
     expect(

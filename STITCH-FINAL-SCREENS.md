@@ -101,7 +101,7 @@ Untuk desain ulang Lihat Stok, gunakan ketiga layar terbaru di [proyek Stitch St
 | Lihat Stok — Daftar Kosong | `9235da1e42e5474885eb14effd91b0b2` |
 | Lihat Stok — Detail & Riwayat | `0147fb2ff3aa481585b2cdf7f994fd3b` |
 
-Tab Stok memakai header Pujangga-POS dan navigasi utama. Detail Stok memiliki tombol kembali. Label stok `Tersedia` memakai latar `#E7F5ED` dan teks `#14613E` dari Katalog.
+Tab Stok memakai komponen header Beranda (logo toko, nama usaha, dan tombol Pengaturan) serta navigasi utama. Detail Stok memiliki tombol kembali. Label stok `Tersedia` memakai latar `#E7F5ED` dan teks `#14613E` dari Katalog.
 
 ### Alur Laporan
 

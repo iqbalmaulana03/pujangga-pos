@@ -83,33 +83,28 @@ class MainNavigationShell extends ConsumerWidget {
       backgroundColor: isHome ? BerandaStyle.background : null,
       appBar: isCatalog || isTransaction
           ? null
-          : isHome
+          : isHome || isStock
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
           : AppBar(
-              toolbarHeight: isStock ? 56 : 48,
-              backgroundColor: isStock ? Colors.white : const Color(0xFFF8FAF8),
+              toolbarHeight: 48,
+              backgroundColor: const Color(0xFFF8FAF8),
               elevation: 0,
               scrolledUnderElevation: 0,
-              centerTitle: isStock ? true : null,
               titleSpacing: 16,
               leadingWidth: 48,
               leading: IconButton(
-                icon: Icon(
-                  Icons.menu,
-                  color: isStock ? CatalogTheme.ink : const Color(0xFF0D5C56),
-                ),
-                tooltip: isStock ? 'Pengaturan' : null,
+                icon: const Icon(Icons.menu, color: Color(0xFF0D5C56)),
                 onPressed: () {
                   context.push(AppRoutes.settings);
                 },
               ),
-              title: Text(
+              title: const Text(
                 'Pujangga-POS',
                 style: TextStyle(
-                  fontFamily: isStock ? 'Geist' : 'Inter',
+                  fontFamily: 'Inter',
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: isStock ? CatalogTheme.ink : const Color(0xFF0D5C56),
+                  color: Color(0xFF0D5C56),
                 ),
               ),
               actions: [
@@ -120,14 +115,11 @@ class MainNavigationShell extends ConsumerWidget {
                     child: GestureDetector(
                       onTap: () => context.push(AppRoutes.settings),
                       child: Container(
-                        width: isStock ? 40 : 32,
-                        height: isStock ? 40 : 32,
+                        width: 32,
+                        height: 32,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isStock ? CatalogTheme.iconBackground : null,
-                          border: isStock
-                              ? null
-                              : Border.all(color: const Color(0xFFBEC9C6)),
+                          border: Border.all(color: const Color(0xFFBEC9C6)),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Padding(
@@ -139,14 +131,12 @@ class MainNavigationShell extends ConsumerWidget {
                   ),
                 ),
               ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(1),
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
                 child: Divider(
                   height: 1,
                   thickness: 1,
-                  color: isStock
-                      ? CatalogTheme.divider
-                      : const Color(0xFFBEC9C6),
+                  color: Color(0xFFBEC9C6),
                 ),
               ),
             ),
