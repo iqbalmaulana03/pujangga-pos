@@ -35,13 +35,22 @@ final transaksiControllerProvider =
     );
 
 final transaksiReceiptProvider = FutureProvider.autoDispose
-    .family<TransaksiReceipt?, String>((ref, invoiceNumber) {
-      ref.watch(datasetGenerationProvider);
-      ref.watch(mutationRevisionProvider.select((r) => r.financial));
-      return ref
-          .watch(transactionRepositoryProvider)
-          .getReceiptByInvoice(invoiceNumber);
-    });
+    .family<TransaksiReceipt?, String>(_loadReceipt);
+
+final detailTransaksiReceiptProvider = FutureProvider.autoDispose
+    .family<TransaksiReceipt?, String>(
+      _loadReceipt,
+      // The cancellation UI offers a read-only retry on the first read error.
+      retry: (_, _) => null,
+    );
+
+Future<TransaksiReceipt?> _loadReceipt(Ref ref, String invoiceNumber) {
+  ref.watch(datasetGenerationProvider);
+  ref.watch(mutationRevisionProvider.select((r) => r.financial));
+  return ref
+      .watch(transactionRepositoryProvider)
+      .getReceiptByInvoice(invoiceNumber);
+}
 
 final _checkoutCatalogProvider =
     FutureProvider.autoDispose<List<TransaksiItem>>(

@@ -114,10 +114,16 @@ Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak
 
 Kedua frame Riwayat tersebut ada di [proyek prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191). Gunakan palet Katalog, tipografi Geist, ikon garis, dan lima tujuan navigasi utama dengan Transaksi aktif.
 
-- `Detail Transaksi`
-  - Screen ID: `4d7d925fe610423880d0eafb586073ba`
-  - Fungsi: detail transaksi seperti ringkasan struk
-  - Terkait issue: `#8`
+#### Detail dan Pembatalan Transaksi
+
+Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191) untuk alur dari Riwayat Transaksi pada [issue #97](https://github.com/iqbalmaulana03/pujangga-pos/issues/97). Palet, tipografi, dan ikon mengikuti [Katalog Eksplorasi](https://stitch.withgoogle.com/projects/10109413705312535645).
+
+| Frame | ID Stitch | Fungsi |
+| --- | --- | --- |
+| Batalkan Transaksi — Detail | `9d6f96a173504680a3fe4dc43728a5b6` | Faktur selesai dengan aksi pembatalan |
+| Batalkan Transaksi — Konfirmasi | `cc49d165e63e4d33bbd2e450b48b1e08` | Dialog dengan nomor faktur, total, dan dampak pembatalan |
+| Batalkan Transaksi — Berhasil | `05844d2971a04a2299bfee746bbe94ca` | Faktur asli dengan status Dibatalkan dan Total Awal |
+| Batalkan Transaksi — Gagal | `77d96e321d634adabe55239b7b386c9f` | Pesan gagal di atas aksi yang membuka kembali dialog |
 
 ### Alur Pengeluaran Operasional
 
@@ -159,6 +165,7 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Reports` - `977f5a77fe2249e29705dcfb608e7b58`
 - `Transaction History` - `5640a8e70acf43f78bfe85ac31e32d59`
 - `Transaction Detail` - `90f8f1bf8be349a2a1180c11120e0b21`
+- `Detail Transaksi` - `4d7d925fe610423880d0eafb586073ba`
 - `Settings` - `51a67eb42b894b57962755d0241814f8`
 - `Beranda` - `cc1e8b29c9d8417f96196e6a65046720`
 - `Beranda (Refined)` - `78fea7bf17994ea1bbcf5ca3de51c0b6`
