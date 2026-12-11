@@ -8,6 +8,8 @@ import 'package:pujangga_pos/core/errors/app_exception.dart';
 import 'package:pujangga_pos/features/katalog/data/datasources/catalog_local_data_source.dart';
 import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item_draft.dart';
 import 'package:pujangga_pos/features/karyawan/data/repositories/employee_repository.dart';
+import 'package:pujangga_pos/features/laporan/data/datasources/report_local_data_source.dart';
+import 'package:pujangga_pos/features/laporan/domain/entities/report_period.dart';
 import 'package:pujangga_pos/features/pengaturan/data/services/app_backup_service.dart';
 import 'package:pujangga_pos/features/pengaturan/data/services/app_restore_service.dart';
 import 'package:pujangga_pos/features/riwayat/data/datasources/riwayat_local_data_source.dart';
@@ -123,6 +125,50 @@ void main() {
       expect(movements.last['qty_after'], 0.3);
     },
   );
+
+  test('void preserves a mixed invoice and excludes it from sales', () async {
+    final product = await line(price: 100);
+    final service = await line(price: 200, type: 'service', quantity: 1);
+    final receipt = await sales.saveTransaction(request([product, service]));
+    final history = RiwayatLocalDataSource(database: source);
+    final reports = ReportLocalDataSource(database: source);
+    Future<double> dailyRevenue() async =>
+        (await reports.getSalesReportSnapshot(
+          period: ReportPeriod.harian,
+          reference: receipt.createdAt,
+        )).revenue;
+
+    expect(await dailyRevenue(), receipt.totalAmount);
+    await Future.wait([
+      history.voidTransaction(receipt.invoiceNumber),
+      history.voidTransaction(receipt.invoiceNumber),
+    ]);
+
+    final restored = await sales.getReceiptByInvoice(receipt.invoiceNumber);
+    expect(restored?.status, 'voided');
+    expect(restored?.totalAmount, receipt.totalAmount);
+    expect(
+      restored?.items.map(
+        (line) => (line.item.itemType, line.quantity, line.lineTotal),
+      ),
+      orderedEquals(
+        receipt.items.map(
+          (line) => (line.item.itemType, line.quantity, line.lineTotal),
+        ),
+      ),
+    );
+    expect((await history.getTransactions()).single.status, 'voided');
+    final items = await db.query('items', orderBy: 'id');
+    expect(items.first['stock_qty'], 0.3);
+    expect(items.last['stock_qty'], 0.3);
+    final movements = await db.query(
+      'stock_movements',
+      where: 'movement_type = ?',
+      whereArgs: ['void'],
+    );
+    expect(movements.single['item_id'], int.parse(product.item.id));
+    expect(await dailyRevenue(), 0);
+  });
 
   for (final legacy in [
     (before: 0.3, remaining: 0.1995, quantity: 0.1005, delta: 0.1005),

@@ -19,32 +19,27 @@ class MainNavigationShell extends ConsumerWidget {
     final currentIndex = navigationShell.currentIndex;
     final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
+    final isTransaction = currentIndex == 2;
     final isStock = currentIndex == 3;
-    final usesOutlineIcons = isHome || isCatalog;
+    final usesOutlineIcons = isHome;
     final destinations = [
       NavigationDestination(
-        icon: Icon(isStock ? Icons.home : Icons.home_outlined),
+        icon: const Icon(Icons.home_outlined),
         selectedIcon: Icon(isHome ? Icons.home_outlined : Icons.home),
         label: 'Beranda',
       ),
       NavigationDestination(
         icon: Icon(
-          isStock
-              ? Icons.inventory_2
-              : usesOutlineIcons
+          usesOutlineIcons
               ? Icons.grid_view_outlined
               : Icons.inventory_2_outlined,
         ),
-        selectedIcon: isCatalog
-            ? const _NavigationSelection(icon: Icons.grid_view_outlined)
-            : const Icon(Icons.inventory_2),
+        selectedIcon: const Icon(Icons.inventory_2),
         label: 'Katalog',
       ),
       NavigationDestination(
         icon: Icon(
-          isStock
-              ? Icons.receipt_long
-              : usesOutlineIcons
+          usesOutlineIcons
               ? Icons.receipt_long_outlined
               : Icons.point_of_sale_outlined,
         ),
@@ -57,14 +52,12 @@ class MainNavigationShell extends ConsumerWidget {
               ? Icons.inventory_2_outlined
               : Icons.warehouse_outlined,
         ),
-        selectedIcon: isStock
-            ? const _NavigationSelection(icon: Icons.warehouse)
-            : const Icon(Icons.warehouse),
+        selectedIcon: const Icon(Icons.warehouse),
         label: 'Stok',
       ),
-      NavigationDestination(
-        icon: Icon(isStock ? Icons.bar_chart : Icons.bar_chart_outlined),
-        selectedIcon: const Icon(Icons.bar_chart),
+      const NavigationDestination(
+        icon: Icon(Icons.bar_chart_outlined),
+        selectedIcon: Icon(Icons.bar_chart),
         label: 'Laporan',
       ),
     ];
@@ -73,20 +66,22 @@ class MainNavigationShell extends ConsumerWidget {
     final profile = profileAsync.value;
     final logoPath = profile?.logoPath;
 
+    void selectDestination(int index) {
+      navigationShell.goBranch(index, initialLocation: index == currentIndex);
+    }
+
     final navigation = NavigationBar(
       height: isHome ? 64 : null,
       backgroundColor: isHome ? Colors.white : null,
       indicatorColor: isHome ? BerandaStyle.tint : null,
       selectedIndex: currentIndex,
       destinations: destinations,
-      onDestinationSelected: (index) {
-        navigationShell.goBranch(index, initialLocation: index == currentIndex);
-      },
+      onDestinationSelected: selectDestination,
     );
 
     return Scaffold(
       backgroundColor: isHome ? BerandaStyle.background : null,
-      appBar: isCatalog
+      appBar: isCatalog || isTransaction
           ? null
           : isHome
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
@@ -118,15 +113,6 @@ class MainNavigationShell extends ConsumerWidget {
                 ),
               ),
               actions: [
-                if (currentIndex == 2)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.receipt_long_outlined,
-                      color: Color(0xFF0D5C56),
-                    ),
-                    tooltip: 'Riwayat Transaksi',
-                    onPressed: () => context.push(AppRoutes.history),
-                  ),
                 Padding(
                   padding: const EdgeInsets.only(right: 16),
                   child: Tooltip(
@@ -194,17 +180,27 @@ class MainNavigationShell extends ConsumerWidget {
                 child: navigation,
               ),
             )
-          : isCatalog || isStock
-          ? _CompactNavigationStyle(child: navigation)
+          : isCatalog || isTransaction || isStock
+          ? CatalogNavigationBar(
+              selectedIndex: currentIndex,
+              onDestinationSelected: selectDestination,
+            )
           : navigation,
     );
   }
 }
 
-class _CompactNavigationStyle extends StatelessWidget {
-  const _CompactNavigationStyle({required this.child});
+class CatalogNavigationBar extends StatelessWidget {
+  const CatalogNavigationBar({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+    super.key,
+  });
 
-  final Widget child;
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
+
+  bool get _isStock => selectedIndex == 3;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -240,14 +236,56 @@ class _CompactNavigationStyle extends StatelessWidget {
             ),
           ),
         ),
-        child: child,
+        child: NavigationBar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: [
+            NavigationDestination(
+              icon: Icon(_isStock ? Icons.home : Icons.home_outlined),
+              label: 'Beranda',
+            ),
+            NavigationDestination(
+              icon: Icon(
+                _isStock ? Icons.inventory_2 : Icons.grid_view_outlined,
+              ),
+              selectedIcon: const _CatalogNavigationIcon(
+                Icons.grid_view_outlined,
+              ),
+              label: 'Katalog',
+            ),
+            NavigationDestination(
+              icon: Icon(
+                _isStock ? Icons.receipt_long : Icons.receipt_long_outlined,
+              ),
+              selectedIcon: const _CatalogNavigationIcon(
+                Icons.receipt_long_outlined,
+              ),
+              label: 'Transaksi',
+            ),
+            NavigationDestination(
+              icon: Icon(
+                _isStock
+                    ? Icons.warehouse_outlined
+                    : Icons.inventory_2_outlined,
+              ),
+              selectedIcon: _isStock
+                  ? const _CatalogNavigationIcon(Icons.warehouse)
+                  : null,
+              label: 'Stok',
+            ),
+            NavigationDestination(
+              icon: Icon(_isStock ? Icons.bar_chart : Icons.bar_chart_outlined),
+              label: 'Laporan',
+            ),
+          ],
+        ),
       ),
     ),
   );
 }
 
-class _NavigationSelection extends StatelessWidget {
-  const _NavigationSelection({required this.icon});
+class _CatalogNavigationIcon extends StatelessWidget {
+  const _CatalogNavigationIcon(this.icon);
 
   final IconData icon;
 

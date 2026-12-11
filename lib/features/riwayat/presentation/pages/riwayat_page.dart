@@ -4,9 +4,12 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../shared/widgets/main_navigation_shell.dart';
 import '../../domain/entities/riwayat_transaksi_summary.dart';
 import '../controllers/riwayat_controller.dart';
+import '../models/riwayat_state.dart';
 
 class RiwayatPage extends ConsumerStatefulWidget {
   const RiwayatPage({super.key});
@@ -16,7 +19,22 @@ class RiwayatPage extends ConsumerStatefulWidget {
 }
 
 class _RiwayatPageState extends ConsumerState<RiwayatPage> {
-  final _searchController = TextEditingController();
+  static const _destinations = [
+    AppRoutes.home,
+    AppRoutes.catalog,
+    AppRoutes.transaction,
+    AppRoutes.stock,
+    AppRoutes.reports,
+  ];
+
+  late final TextEditingController _searchController;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = ref.read(riwayatControllerProvider).value;
+    _searchController = TextEditingController(text: state?.searchQuery);
+  }
 
   @override
   void dispose() {
@@ -26,523 +44,433 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final riwayatAsync = ref.watch(riwayatControllerProvider);
+    final history = ref.watch(riwayatControllerProvider);
+    final controller = ref.read(riwayatControllerProvider.notifier);
+    ref.listen(riwayatControllerProvider, (_, next) {
+      final query = next.value?.searchQuery;
+      if (query != null && query != _searchController.text) {
+        _searchController.text = query;
+      }
+    });
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF8),
-      appBar: AppBar(
-        toolbarHeight: 56,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0D5C56)),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'Riwayat Transaksi',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0D5C56),
+    return Theme(
+      data: CatalogTheme.of(context),
+      child: Scaffold(
+        backgroundColor: CatalogTheme.background,
+        appBar: AppBar(
+          backgroundColor: CatalogTheme.background,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 54,
+          titleSpacing: 0,
+          leading: BackButton(
+            color: CatalogTheme.ink,
+            onPressed: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go(AppRoutes.transaction);
+              }
+            },
           ),
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: Color(0xFFBEC9C6)),
-        ),
-      ),
-      body: riwayatAsync.when(
-        data: (state) {
-          if (state.allTransactions.isEmpty) {
-            return _buildFullEmptyState(context);
-          }
-
-          final completedTransactions = state.filteredTransactions
-              .where((transaction) => transaction.status == 'completed')
-              .toList();
-          final filteredRevenue = completedTransactions.fold<double>(
-            0,
-            (total, transaction) => total + transaction.totalAmount,
-          );
-
-          return RefreshIndicator(
-            onRefresh: () =>
-                ref.read(riwayatControllerProvider.notifier).refresh(),
-            color: const Color(0xFF0D5C56),
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Search Bar Section
-                            Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: const Color(0xFFBEC9C6)
-                                      .withValues(alpha: 0.3),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.03),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: TextField(
-                                controller: _searchController,
-                                onChanged: ref
-                                    .read(riwayatControllerProvider.notifier)
-                                    .updateSearch,
-                                decoration: InputDecoration(
-                                  hintText: 'Cari faktur atau barang...',
-                                  prefixIcon: const Icon(
-                                    Icons.search,
-                                    color: Color(0xFF3F4947),
-                                  ),
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 14,
-                                  ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: const BorderSide(
-                                      color: Color(0xFF0D5C56),
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Filters Chips Horizontal Scroll
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  // Date Filter Chips
-                                  _buildFilterChip(
-                                    label: 'Semua Tanggal',
-                                    selected: state.dateFilter == 'semua',
-                                    onTap: () => ref
-                                        .read(
-                                          riwayatControllerProvider.notifier,
-                                        )
-                                        .updateDateFilter('semua'),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildFilterChip(
-                                    label: 'Hari Ini',
-                                    selected: state.dateFilter == 'hari_ini',
-                                    onTap: () => ref
-                                        .read(
-                                          riwayatControllerProvider.notifier,
-                                        )
-                                        .updateDateFilter('hari_ini'),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildFilterChip(
-                                    label: '7 Hari',
-                                    selected: state.dateFilter == '7_hari',
-                                    onTap: () => ref
-                                        .read(
-                                          riwayatControllerProvider.notifier,
-                                        )
-                                        .updateDateFilter('7_hari'),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  _buildFilterChip(
-                                    label: '30 Hari',
-                                    selected: state.dateFilter == '30_hari',
-                                    onTap: () => ref
-                                        .read(
-                                          riwayatControllerProvider.notifier,
-                                        )
-                                        .updateDateFilter('30_hari'),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  // Divider line
-                                  Container(
-                                    width: 1,
-                                    height: 20,
-                                    color: const Color(0xFFBEC9C6),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  // Payment Option Chips
-                                  for (final paymentMethod
-                                      in state.paymentOptions) ...[
-                                    _buildFilterChip(
-                                      label: _paymentLabel(paymentMethod),
-                                      selected:
-                                          state.paymentFilter == paymentMethod,
-                                      onTap: () => ref
-                                          .read(
-                                            riwayatControllerProvider.notifier,
-                                          )
-                                          .updatePaymentFilter(paymentMethod),
-                                    ),
-                                    const SizedBox(width: 6),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Metrics Summary Card Bento
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildBentoCard(
-                                    title: 'Transaksi',
-                                    value: '${completedTransactions.length}',
-                                    icon: Icons.receipt_long,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _buildBentoCard(
-                                    title: 'Omzet',
-                                    value: CurrencyFormatter.format(
-                                      filteredRevenue,
-                                    ),
-                                    icon: Icons.payments,
-                                    valueColor: const Color(0xFF0D5C56),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-
-                            // Transaction list section header
-                            Row(
-                              children: const [
-                                Text(
-                                  'TRANSAKSI TERBARU',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3F4947),
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-
-                            if (state.allTransactions.isEmpty)
-                              _buildEmptyState(
-                                isFiltered: false,
-                                onCreateTransaction: () =>
-                                    context.push(AppRoutes.transaction),
-                              )
-                            else if (state.filteredTransactions.isEmpty)
-                              _buildEmptyState(isFiltered: true),
-                          ],
-                        ),
-                      ),
-                      SliverList.builder(
-                        itemCount: state.filteredTransactions.length,
-                        itemBuilder: (context, index) => _buildTransactionCard(
-                          state.filteredTransactions[index],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  size: 48,
-                  color: Color(0xFFBA1A1A),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Gagal memuat riwayat transaksi',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF191C1C),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  error.toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    color: Color(0xFF3F4947),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => ref.invalidate(riwayatControllerProvider),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D5C56),
-                  ),
-                  child: const Text('Muat Ulang'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF0D5C56) : const Color(0xFFECEEED),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-            color: selected ? Colors.white : const Color(0xFF3F4947),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBentoCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    Color? valueColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: const Color(0xFF3F4947)),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          title: const Text(
+            'Riwayat Transaksi',
             style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: valueColor ?? const Color(0xFF191C1C),
+              fontFamily: 'Geist',
+              color: CatalogTheme.ink,
+              fontSize: 25,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1.1,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              color: Color(0xFF3F4947),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTransactionCard(RiwayatTransaksiSummary tx) {
-    final formattedDate = DateFormat(
-      'dd MMM yyyy, HH:mm',
-      'id_ID',
-    ).format(tx.createdAt);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => context.push('${AppRoutes.history}/${tx.invoiceNumber}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '#${tx.invoiceNumber}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0D5C56),
-                          ),
-                        ),
-                        if (tx.status == 'voided') ...[
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFDAD6),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: const Text(
-                              'Dibatalkan',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFBA1A1A),
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 4),
-                        Text(
-                          formattedDate,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            color: Color(0xFF3F4947),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          tx.itemSummary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 13,
-                            color: Color(0xFF191C1C),
-                          ),
-                        ),
-                      ],
+        bottomNavigationBar: CatalogNavigationBar(
+          selectedIndex: 2,
+          onDestinationSelected: (index) => context.go(_destinations[index]),
+        ),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: history.when(
+            data: (state) => RefreshIndicator(
+              onRefresh: controller.refresh,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: _HistoryFilters(
+                        searchController: _searchController,
+                        state: state,
+                        onSearch: controller.updateSearch,
+                        onDate: controller.updateDateFilter,
+                        onPayment: controller.updatePaymentFilter,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    CurrencyFormatter.format(tx.totalAmount),
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0D5C56),
-                    ),
-                  ),
+                  if (state.filteredTransactions.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _HistoryEmpty(
+                        hasTransactions: state.allTransactions.isNotEmpty,
+                        onStartSale: () => context.go(AppRoutes.transaction),
+                      ),
+                    )
+                  else
+                    ..._buildGroups(state),
                 ],
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 10),
-                child: Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: Color(0xFFF2F4F2),
+            ),
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Gagal memuat riwayat transaksi'),
+                    TextButton(
+                      onPressed: controller.refresh,
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
                 ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Iterable<Widget> _buildGroups(RiwayatState state) {
+    final dateFormat = DateFormat('EEEE, d MMMM y', 'id');
+    final timeFormat = DateFormat('HH.mm', 'id');
+    return state.transactionsByDay.entries.map(
+      (group) => SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    dateFormat.format(group.key),
+                    style: const TextStyle(
+                      color: CatalogTheme.secondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            DecoratedSliver(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: CatalogTheme.divider),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              sliver: SliverPadding(
+                padding: const EdgeInsets.all(1),
+                sliver: SliverList.separated(
+                  itemCount: group.value.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(height: 1, color: CatalogTheme.divider),
+                  itemBuilder: (context, index) {
+                    final transaction = group.value[index];
+                    return _TransactionRow(
+                      transaction: transaction,
+                      time: timeFormat.format(transaction.createdAt.toLocal()),
+                      onTap: () {
+                        FocusScope.of(context).unfocus();
+                        context.push(
+                          '${AppRoutes.history}/${Uri.encodeComponent(transaction.invoiceNumber)}',
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryFilters extends StatelessWidget {
+  const _HistoryFilters({
+    required this.searchController,
+    required this.state,
+    required this.onSearch,
+    required this.onDate,
+    required this.onPayment,
+  });
+
+  static const _dates = {
+    'semua': 'Semua Tanggal',
+    'hari_ini': 'Hari Ini',
+    '7_hari': '7 Hari',
+    '30_hari': '30 Hari',
+  };
+
+  final TextEditingController searchController;
+  final RiwayatState state;
+  final ValueChanged<String> onSearch;
+  final ValueChanged<String> onDate;
+  final ValueChanged<String> onPayment;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedPayment = normalizeHistoryPayment(state.paymentFilter);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: searchController,
+          onChanged: onSearch,
+          textInputAction: TextInputAction.search,
+          style: const TextStyle(fontSize: 13),
+          decoration: InputDecoration(
+            hintText: 'Cari faktur atau barang…',
+            hintStyle: const TextStyle(color: CatalogTheme.secondary),
+            prefixIcon: const Icon(Icons.search, size: 19),
+            prefixIconColor: CatalogTheme.secondary,
+            suffixIcon: state.searchQuery.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Hapus pencarian',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () {
+                      searchController.clear();
+                      onSearch('');
+                    },
+                  ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            constraints: const BoxConstraints(minHeight: 46),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: const BorderSide(color: CatalogTheme.searchBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(9),
+              borderSide: const BorderSide(
+                color: CatalogTheme.accent,
+                width: 2,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final date in _dates.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    label: Text(date.value),
+                    labelStyle: _filterTextStyle(state.dateFilter == date.key),
+                    selected: state.dateFilter == date.key,
+                    onSelected: (_) => onDate(date.key),
+                    showCheckmark: false,
+                    padding: EdgeInsets.zero,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    visualDensity: const VisualDensity(vertical: -2),
+                    backgroundColor: Colors.white,
+                    selectedColor: CatalogTheme.selection,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    side: BorderSide(
+                      color: state.dateFilter == date.key
+                          ? const Color(0xFFAEC4F3)
+                          : CatalogTheme.chipBorder,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Metode pembayaran',
+          initialValue: selectedPayment,
+          onSelected: onPayment,
+          itemBuilder: (_) => [
+            for (final payment in state.paymentOptions)
+              PopupMenuItem(
+                value: payment,
+                child: Text(_paymentLabel(payment)),
+              ),
+          ],
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: selectedPayment == 'semua'
+                      ? Colors.white
+                      : CatalogTheme.selection,
+                  border: Border.all(color: CatalogTheme.chipBorder),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 7,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        _paymentIcon(tx.paymentMethod),
-                        size: 16,
-                        color: const Color(0xFF3F4947),
+                      const Icon(
+                        Icons.filter_list,
+                        size: 15,
+                        color: CatalogTheme.secondary,
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        _paymentLabel(tx.paymentMethod),
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          color: Color(0xFF191C1C),
-                        ),
+                        _paymentLabel(selectedPayment),
+                        style: _filterTextStyle(selectedPayment != 'semua'),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 15,
+                        color: CatalogTheme.secondary,
                       ),
                     ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECEEED),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${tx.itemCount} Barang',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  TextStyle _filterTextStyle(bool selected) => TextStyle(
+    color: selected ? CatalogTheme.accent : CatalogTheme.secondary,
+    fontSize: 11,
+    fontWeight: FontWeight.w600,
+  );
+}
+
+class _TransactionRow extends StatelessWidget {
+  const _TransactionRow({
+    required this.transaction,
+    required this.time,
+    required this.onTap,
+  });
+
+  static const _numberStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.3,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  final RiwayatTransaksiSummary transaction;
+  final String time;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = transaction.itemNames;
+    final summary = switch (names.length) {
+      0 => transaction.itemSummary,
+      1 => names.first,
+      _ => '${names.first} (+${names.length - 1})',
+    };
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 66),
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0F2F1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_outlined,
+                  size: 18,
+                  color: CatalogTheme.secondary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(transaction.invoiceNumber, style: _numberStyle),
+                    const SizedBox(height: 2),
+                    Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF3F4947),
+                        color: CatalogTheme.secondary,
+                        fontSize: 12,
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      '$time · ${_paymentLabel(transaction.paymentMethod)} · ${transaction.itemCount} barang',
+                      style: const TextStyle(
+                        color: CatalogTheme.secondary,
+                        fontSize: 11,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      CurrencyFormatter.format(transaction.totalAmount),
+                      style: _numberStyle,
+                      textAlign: TextAlign.end,
+                    ),
+                    if (transaction.status == 'voided') ...[
+                      const SizedBox(height: 4),
+                      const _VoidedBadge(),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: Icon(
+                  Icons.chevron_right,
+                  size: 15,
+                  color: CatalogTheme.secondary,
+                ),
               ),
             ],
           ),
@@ -550,311 +478,116 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
       ),
     );
   }
+}
 
-  Widget _buildEmptyState({
-    required bool isFiltered,
-    VoidCallback? onCreateTransaction,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
+class _VoidedBadge extends StatelessWidget {
+  const _VoidedBadge();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFFFDE9E8),
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 3,
         children: [
-          const Icon(
-            Icons.receipt_long_outlined,
-            size: 40,
-            color: Color(0xFFBEC9C6),
+          Icon(Icons.error_outline, size: 12, color: CatalogTheme.danger),
+          Text(
+            'Dibatalkan',
+            style: TextStyle(
+              color: CatalogTheme.danger,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _HistoryEmpty extends StatelessWidget {
+  const _HistoryEmpty({
+    required this.hasTransactions,
+    required this.onStartSale,
+  });
+
+  final bool hasTransactions;
+  final VoidCallback onStartSale;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: CatalogTheme.selection,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              hasTransactions ? Icons.search_off : Icons.receipt_long_outlined,
+              color: CatalogTheme.accent,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
-            isFiltered
+            hasTransactions
                 ? 'Tidak ada transaksi yang cocok'
-                : 'Riwayat transaksi masih kosong',
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF191C1C),
-            ),
+                : 'Belum ada transaksi',
             textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 6),
-          Text(
-            isFiltered
-                ? 'Ubah kata kunci pencarian atau filter untuk melihat transaksi lain.'
-                : 'Simpan transaksi pertama agar daftar riwayat dan detail invoice mulai terisi.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              color: Color(0xFF3F4947),
-              height: 1.4,
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 240),
+            child: Text(
+              hasTransactions
+                  ? 'Ubah kata kunci atau filter untuk melihat transaksi lain.'
+                  : 'Transaksi yang sudah selesai akan muncul di sini.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: CatalogTheme.secondary,
+                fontSize: 13,
+              ),
             ),
           ),
-          if (!isFiltered && onCreateTransaction != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 38,
-              child: FilledButton.icon(
-                onPressed: onCreateTransaction,
-                icon: const Icon(Icons.point_of_sale_outlined, size: 16),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D5C56),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                label: const Text(
-                  'Buat Transaksi',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
+          if (!hasTransactions) ...[
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: onStartSale,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
               ),
+              icon: const Icon(Icons.add, size: 17),
+              label: const Text('Mulai Penjualan Baru'),
             ),
           ],
         ],
       ),
-    );
-  }
-
-  String _paymentLabel(String value) {
-    switch (value) {
-      case 'tunai':
-      case 'cash':
-        return 'Tunai';
-      case 'transfer':
-        return 'Transfer';
-      case 'qris':
-        return 'QRIS';
-      case 'ewallet':
-        return 'E-Wallet';
-      case 'card':
-      case 'kartu':
-        return 'Kartu Debit/Kredit';
-      case 'semua':
-        return 'Semua Metode';
-      default:
-        return value.toUpperCase();
-    }
-  }
-
-  IconData _paymentIcon(String value) {
-    switch (value) {
-      case 'tunai':
-      case 'cash':
-        return Icons.payments;
-      case 'transfer':
-        return Icons.account_balance;
-      case 'qris':
-        return Icons.qr_code;
-      case 'ewallet':
-        return Icons.account_balance_wallet;
-      case 'card':
-      case 'kartu':
-        return Icons.credit_card;
-      default:
-        return Icons.payment;
-    }
-  }
-
-  Widget _buildFullEmptyState(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Center(
-            child: SizedBox(
-              width: 200,
-              height: 200,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 160,
-                    height: 160,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0D5C56).withValues(alpha: 0.05),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  Transform.rotate(
-                    angle: -0.1,
-                    child: Container(
-                      width: 100,
-                      height: 140,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFFBEC9C6),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFBEC9C6)
-                                  .withValues(alpha: 0.6),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Container(
-                            width: 76,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECEEED),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            width: 76,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECEEED),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            width: 50,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECEEED),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ),
-                          const Spacer(),
-                          const Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: Color(0xFFBEC9C6),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                width: 20,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF8FD3CB),
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                              Container(
-                                width: 30,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0D5C56)
-                                      .withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 10,
-                    right: 20,
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0D5C56),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 3),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 6,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.receipt_long,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'Belum ada transaksi',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF191C1C),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Penjualan akan muncul di sini setelah Anda memproses pesanan pertama',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 14,
-              color: Color(0xFF3F4947),
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: 240,
-            height: 52,
-            child: FilledButton.icon(
-              onPressed: () => context.push(AppRoutes.transaction),
-              icon: const Icon(Icons.add_shopping_cart, size: 20),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D5C56),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              label: const Text(
-                'Mulai Penjualan Baru',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }
+
+String _paymentLabel(String payment) =>
+    switch (normalizeHistoryPayment(payment)) {
+      'semua' => 'Semua Pembayaran',
+      'tunai' => 'Tunai',
+      'qris' => 'QRIS',
+      'transfer' => 'Transfer',
+      'ewallet' => 'E-wallet',
+      'kartu' => 'Kartu',
+      _ => payment,
+    };

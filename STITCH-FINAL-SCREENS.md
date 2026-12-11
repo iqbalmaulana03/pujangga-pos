@@ -74,15 +74,17 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 ### Alur Transaksi
 
-- `Transaksi Baru`
-  - Screen ID: `20c72054c3824a1ab13cf4a2497158be`
-  - Fungsi: checkout / input transaksi
-  - Terkait issue: `#4`
+- Proyek Stitch: [Pujangga-POS — Prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191)
+- Terkait issue: [#96](https://github.com/iqbalmaulana03/pujangga-pos/issues/96), lanjutan #4
+- Palet dan ikon mengikuti Eksplorasi Katalog. Riwayat tetap dapat dibuka dari kepala halaman Transaksi.
 
-- `Transaksi Berhasil (Refined)`
-  - Screen ID: `5850c03fe09249a58f10b4d3073297d1`
-  - Fungsi: ringkasan hasil transaksi dan CTA lanjutan
-  - Terkait issue: `#4`
+| Frame final | ID Stitch |
+| --- | --- |
+| Transaksi Baru — Pilih Item | `2e0e24008f444c44ab2bb07d40b04851` |
+| Transaksi Baru — Keranjang dan Pembayaran | `15273389c39e4bbab887e178d4a526f6` |
+| Transaksi Berhasil — Bukti Transaksi | `69f21e7bc6044a96a7426e86e14026e7` |
+
+Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak lebar menampilkan kisi dan keranjang berdampingan. Bukti transaksi tampil di cabang Transaksi dengan lima tujuan navigasi utama, serta aksi Transaksi Baru dan Selesai.
 
 ### Alur Stok
 
@@ -110,20 +112,28 @@ Tab Stok memakai header Pujangga-POS dan navigasi utama. Detail Stok memiliki to
 
 ### Alur Riwayat Transaksi
 
-- `Riwayat Transaksi (Refined)`
-  - Screen ID: `bc9d71eefe764dabbb279f9f8cadb250`
-  - Fungsi: daftar transaksi sebelumnya
-  - Terkait issue: `#8`
+- `Riwayat Transaksi — Daftar`
+  - Screen ID: `9fbbba9dd1ee442caff35a9d9f3a4caa`
+  - Fungsi: daftar transaksi terbaru per tanggal lokal, dengan pencarian dan filter di atas daftar
+  - Terkait issue: `#95`
 
-- `Riwayat Transaksi (Kosong)`
-  - Screen ID: `fe7da2c17da346fd929e40456b61eae1`
-  - Fungsi: empty state riwayat transaksi
-  - Terkait issue: `#8`
+- `Riwayat Transaksi — Kosong`
+  - Screen ID: `a340c47626bf432cacc3605089d82298`
+  - Fungsi: keadaan awal tanpa transaksi dengan aksi `Mulai Penjualan Baru`
+  - Terkait issue: `#95`
 
-- `Detail Transaksi`
-  - Screen ID: `4d7d925fe610423880d0eafb586073ba`
-  - Fungsi: detail transaksi seperti ringkasan struk
-  - Terkait issue: `#8`
+Kedua frame Riwayat tersebut ada di [proyek prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191). Gunakan palet Katalog, tipografi Geist, ikon garis, dan lima tujuan navigasi utama dengan Transaksi aktif.
+
+#### Detail dan Pembatalan Transaksi
+
+Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191) untuk alur dari Riwayat Transaksi pada [issue #97](https://github.com/iqbalmaulana03/pujangga-pos/issues/97). Palet, tipografi, dan ikon mengikuti [Katalog Eksplorasi](https://stitch.withgoogle.com/projects/10109413705312535645).
+
+| Frame | ID Stitch | Fungsi |
+| --- | --- | --- |
+| Batalkan Transaksi — Detail | `9d6f96a173504680a3fe4dc43728a5b6` | Faktur selesai dengan aksi pembatalan |
+| Batalkan Transaksi — Konfirmasi | `cc49d165e63e4d33bbd2e450b48b1e08` | Dialog dengan nomor faktur, total, dan dampak pembatalan |
+| Batalkan Transaksi — Berhasil | `05844d2971a04a2299bfee746bbe94ca` | Faktur asli dengan status Dibatalkan dan Total Awal |
+| Batalkan Transaksi — Gagal | `77d96e321d634adabe55239b7b386c9f` | Pesan gagal di atas aksi yang membuka kembali dialog |
 
 ### Alur Pengeluaran Operasional
 
@@ -165,12 +175,15 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Reports` - `977f5a77fe2249e29705dcfb608e7b58`
 - `Transaction History` - `5640a8e70acf43f78bfe85ac31e32d59`
 - `Transaction Detail` - `90f8f1bf8be349a2a1180c11120e0b21`
+- `Detail Transaksi` - `4d7d925fe610423880d0eafb586073ba`
 - `Settings` - `51a67eb42b894b57962755d0241814f8`
 - `Beranda` - `cc1e8b29c9d8417f96196e6a65046720`
 - `Beranda (Refined)` - `78fea7bf17994ea1bbcf5ca3de51c0b6`
 - `Laporan` - `c24c1bf5bdfc4d04b3434a5e5f444f1b`
 - `Laporan (Refined)` - `62e0feb2c1cd431da53b60664d970555`
 - `Riwayat Transaksi` - `83445c138f0945a8a8c4b20154fa48e7`
+- `Riwayat Transaksi (Refined)` - `bc9d71eefe764dabbb279f9f8cadb250`
+- `Riwayat Transaksi (Kosong)` - `fe7da2c17da346fd929e40456b61eae1`
 - `Tambah Barang` - `c526e0a669c14ecaa3518df5325b2df6`
 - `Tambah Barang (Refined)` - `69e916e132b549ed87c38241c2748851`
 - `Manajemen Stok` - `65f87a1902b04cde9ad0deb2fbf29e1a`
