@@ -10,6 +10,7 @@ import '../../../../core/utils/quantity_formatter.dart';
 import '../../../../shared/widgets/business_logo.dart';
 import '../../domain/entities/catalog_item.dart';
 import '../controllers/katalog_controller.dart';
+import 'create_catalog_item_page.dart';
 
 class KatalogPage extends ConsumerStatefulWidget {
   const KatalogPage({super.key});
@@ -20,6 +21,7 @@ class KatalogPage extends ConsumerStatefulWidget {
 
 class _KatalogPageState extends ConsumerState<KatalogPage> {
   final _searchController = TextEditingController();
+  final _scrollController = ScrollController();
   int _selectedTab = 0; // 0: Produk, 1: Layanan, 2: Kategori
   bool _onlyAvailable = false;
   bool _onlyLowStock = false;
@@ -28,7 +30,33 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _openCreateItem() async {
+    final type = await context.push<CreatedCatalogItemType>(
+      AppRoutes.catalogCreate,
+    );
+    if (!mounted || type == null) return;
+
+    // The write already invalidated the list. Wait for that read so the refresh
+    // cannot overwrite the filters selected for the newly created item.
+    try {
+      await ref.read(katalogControllerProvider.future);
+    } catch (_) {
+      // The catalog already displays its reload action when the read fails.
+    }
+    if (!mounted) return;
+    ref.read(katalogControllerProvider.notifier).showCreatedType(type.value);
+    _searchController.clear();
+    setState(() {
+      _selectedTab = type == CreatedCatalogItemType.product ? 0 : 1;
+      _selectedStatus = 'semua';
+      _onlyAvailable = false;
+      _onlyLowStock = false;
+    });
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   void _showStatusFilterBottomSheet() {
@@ -133,6 +161,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
           return RefreshIndicator(
             onRefresh: () => ref.refresh(katalogControllerProvider.future),
             child: CustomScrollView(
+              controller: _scrollController,
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.all(16),
@@ -200,7 +229,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       ),
       floatingActionButton: _selectedTab != 2
           ? FloatingActionButton(
-              onPressed: () => context.push(AppRoutes.catalogCreate),
+              onPressed: _openCreateItem,
               backgroundColor: const Color(0xFF0D5C56),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
@@ -524,7 +553,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                 if (isCatalogEmpty) ...[
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: () => context.push(AppRoutes.catalogCreate),
+                    onPressed: _openCreateItem,
                     icon: const Icon(Icons.add),
                     label: const Text('Tambah Item'),
                     style: FilledButton.styleFrom(
@@ -565,7 +594,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
 
   Widget _buildGhostCard() {
     return GestureDetector(
-      onTap: () => context.push(AppRoutes.catalogCreate),
+      onTap: _openCreateItem,
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),

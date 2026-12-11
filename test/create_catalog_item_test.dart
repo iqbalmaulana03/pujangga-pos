@@ -1,0 +1,255 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/core/services/app_startup_service.dart';
+import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item.dart';
+import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item_draft.dart';
+import 'package:pujangga_pos/features/katalog/domain/repositories/catalog_repository.dart';
+import 'package:pujangga_pos/features/katalog/presentation/controllers/katalog_controller.dart';
+import 'package:pujangga_pos/features/katalog/presentation/pages/create_catalog_item_page.dart';
+import 'package:pujangga_pos/features/katalog/presentation/pages/katalog_page.dart';
+import 'package:pujangga_pos/features/laporan/domain/entities/capital_metrics.dart';
+import 'package:pujangga_pos/features/laporan/presentation/controllers/laporan_controller.dart';
+
+class _CatalogRepository implements CatalogRepository {
+  final drafts = <CatalogItemDraft>[];
+  Completer<void>? pendingWrite;
+
+  @override
+  Future<void> createItem(CatalogItemDraft draft) async {
+    drafts.add(draft);
+    await pendingWrite?.future;
+  }
+
+  @override
+  Future<List<CatalogItem>> getItems() async => [
+    for (final (index, draft) in drafts.indexed)
+      CatalogItem(
+        id: '$index',
+        name: draft.name,
+        category: draft.category,
+        itemType: draft.itemType,
+        sellingPrice: draft.sellingPrice,
+        isActive: draft.isActive,
+        stockQuantity: draft.stockQuantity,
+        unitLabel: draft.unitLabel,
+      ),
+  ];
+
+  @override
+  Future<CatalogItem?> getItemById(String itemId) async => null;
+
+  @override
+  Future<void> updateItem(String itemId, CatalogItemDraft draft) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> updateItemStatus({
+    required String itemId,
+    required bool isActive,
+  }) => throw UnimplementedError();
+}
+
+Future<void> _mount(WidgetTester tester, _CatalogRepository repository) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final router = GoRouter(
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const KatalogPage()),
+      GoRoute(
+        path: AppRoutes.catalogCreate,
+        pageBuilder: (_, state) => MaterialPage<CreatedCatalogItemType>(
+          key: state.pageKey,
+          child: const CreateCatalogItemPage(),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        catalogRepositoryProvider.overrideWithValue(repository),
+        businessProfileProvider.overrideWith((_) async => null),
+        capitalMetricsProvider.overrideWith(
+          (_) async => const CapitalMetrics(
+            initialCapital: 800000,
+            currentCash: 800000,
+            currentStockValue: 0,
+          ),
+        ),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        theme: ThemeData(fontFamily: 'Geist'),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openForm(WidgetTester tester) async {
+  await tester.tap(find.byType(FloatingActionButton));
+  await tester.pumpAndSettle();
+}
+
+Finder _field(String label) => find.byKey(ValueKey(label));
+
+Future<void> _enter(WidgetTester tester, Finder field, String text) async {
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _enterRequired(WidgetTester tester, String name) async {
+  await _enter(tester, _field('Nama Item'), name);
+  await _enter(tester, _field('Kategori'), 'Kategori Uji');
+  await _enter(tester, _field('Harga Jual'), '65000');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    for (final family in ['Geist', 'Inter']) {
+      final loader = FontLoader(family)
+        ..addFont(rootBundle.load('assets/fonts/Geist.ttf'));
+      await loader.load();
+    }
+  });
+
+  testWidgets('Produk dimulai aktif dengan stok nol dan validasi inline', (
+    tester,
+  ) async {
+    final repository = _CatalogRepository();
+    await _mount(tester, repository);
+    await _openForm(tester);
+
+    final stock = _field('Stok Awal');
+    expect(tester.widget<TextFormField>(stock).controller!.text, '0');
+    expect(find.byTooltip('Pindai barcode'), findsOneWidget);
+    expect(tester.widgetList<Switch>(find.byType(Switch)).last.value, isTrue);
+
+    await tester.tap(find.text('Simpan Item'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nama item wajib diisi.'), findsOneWidget);
+    expect(find.text('Kategori wajib diisi.'), findsOneWidget);
+    expect(find.text('Harga jual harus lebih dari 0.'), findsOneWidget);
+    expect(tester.getTopLeft(_field('Nama Item')).dy, lessThan(360));
+
+    await _enterRequired(tester, 'Produk Uji');
+    await _enter(tester, _field('Harga Jual'), 'NaN');
+    await tester.tap(find.text('Simpan Item'));
+    await tester.pumpAndSettle();
+    expect(find.text('Harga jual harus lebih dari 0.'), findsOneWidget);
+    expect(repository.drafts, isEmpty);
+
+    final wholesaleSwitch = find.byType(Switch).first;
+    await tester.ensureVisible(wholesaleSwitch);
+    await tester.tap(wholesaleSwitch);
+    await tester.pumpAndSettle();
+    expect(_field('Harga Grosir'), findsOneWidget);
+    expect(_field('Min. Pembelian'), findsOneWidget);
+  });
+
+  for (final zeroCost in [false, true]) {
+    testWidgets(
+      'Layanan menyimpan ${zeroCost ? 'nol' : 'null'} dan tampil di tab Layanan',
+      (tester) async {
+        final repository = _CatalogRepository();
+        await _mount(tester, repository);
+        await _enter(tester, find.byType(TextField), 'Pencarian lama');
+        await _openForm(tester);
+        await tester.tap(find.text('Layanan'));
+        await tester.pumpAndSettle();
+
+        expect(_field('Stok Awal'), findsNothing);
+        expect(find.byTooltip('Pindai barcode'), findsNothing);
+        expect(_field('Label Jasa'), findsOneWidget);
+
+        await _enterRequired(tester, 'Layanan Uji');
+        final cost = find.descendant(
+          of: _field('Biaya Langsung per Layanan'),
+          matching: find.byType(TextField),
+        );
+        if (zeroCost) {
+          final option = find.text('Tanpa biaya dasar — Rp0');
+          await tester.ensureVisible(option);
+          await tester.tap(option);
+          await tester.pumpAndSettle();
+        }
+        expect(tester.widget<TextField>(cost).enabled, !zeroCost);
+
+        final wholesaleSwitch = find.byType(Switch).first;
+        await tester.ensureVisible(wholesaleSwitch);
+        await tester.tap(wholesaleSwitch);
+        await tester.pumpAndSettle();
+        await _enter(tester, _field('Harga Grosir'), '55000');
+        await _enter(tester, _field('Min. Pembelian'), '2');
+        await tester.tap(find.text('Simpan Item'));
+        await tester.pumpAndSettle();
+
+        final draft = repository.drafts.single;
+        expect(draft.costPrice, zeroCost ? 0 : null);
+        expect(draft.stockQuantity, isNull);
+        expect(draft.barcode, isNull);
+        expect(draft.wholesalePrice, 55000);
+        expect(draft.wholesaleMinQuantity, 2);
+        expect(find.text('Layanan Uji'), findsOneWidget);
+        expect(find.text('Item baru berhasil disimpan.'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'Kas kurang mempertahankan draft dan retry hanya menulis sekali',
+    (tester) async {
+      final repository = _CatalogRepository();
+      await _mount(tester, repository);
+      await _openForm(tester);
+      await _enterRequired(tester, 'Produk Uji');
+      await _enter(tester, _field('Harga Modal'), '50000');
+      await _enter(tester, _field('Stok Awal'), '24');
+      await tester.tap(find.text('Simpan Item'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Sisa kas Rp800.000'), findsOneWidget);
+      expect(find.textContaining('Rp1.200.000'), findsOneWidget);
+      expect(repository.drafts, isEmpty);
+      expect(
+        tester.widget<TextFormField>(_field('Nama Item')).controller!.text,
+        'Produk Uji',
+      );
+      expect(
+        tester.widget<TextFormField>(_field('Stok Awal')).controller!.text,
+        '24',
+      );
+
+      await _enter(tester, _field('Stok Awal'), '16');
+      final pending = repository.pendingWrite = Completer<void>();
+      final submit = find.widgetWithText(FilledButton, 'Simpan Item');
+      final onPressed = tester.widget<FilledButton>(submit).onPressed!;
+      onPressed();
+      onPressed();
+      await tester.pumpAndSettle();
+
+      final saving = find.widgetWithText(FilledButton, 'Menyimpan…');
+      expect(tester.widget<FilledButton>(saving).onPressed, isNull);
+      expect(repository.drafts.single.stockQuantity, 16);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Produk Uji'), findsOneWidget);
+    },
+  );
+}

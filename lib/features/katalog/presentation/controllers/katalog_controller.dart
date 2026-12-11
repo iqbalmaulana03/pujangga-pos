@@ -34,6 +34,7 @@ final catalogItemProvider = FutureProvider.autoDispose
 
 class KatalogController extends AsyncNotifier<KatalogState> {
   int? _datasetGeneration;
+  String? _createdTypeAfterReload;
 
   @override
   Future<KatalogState> build() async {
@@ -44,8 +45,33 @@ class KatalogController extends AsyncNotifier<KatalogState> {
         ? state.value ?? const KatalogState()
         : const KatalogState();
     final items = await ref.watch(catalogRepositoryProvider).getItems();
-    if (buildRef.mounted) _datasetGeneration = generation;
-    return _buildState(previous, allItems: items);
+    if (!buildRef.mounted) return _buildState(previous, allItems: items);
+    _datasetGeneration = generation;
+    final createdType = _createdTypeAfterReload;
+    _createdTypeAfterReload = null;
+    return _buildState(
+      previous,
+      allItems: items,
+      typeFilter: createdType,
+      searchQuery: createdType == null ? null : '',
+      statusFilter: createdType == null ? null : 'semua',
+    );
+  }
+
+  void showCreatedType(String type) {
+    final current = _currentState;
+    if (current == null) {
+      _createdTypeAfterReload = type;
+      return;
+    }
+    state = AsyncData(
+      _buildState(
+        current,
+        typeFilter: type,
+        searchQuery: '',
+        statusFilter: 'semua',
+      ),
+    );
   }
 
   void updateSearch(String value) {

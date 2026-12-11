@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/beranda/presentation/pages/beranda_page.dart';
+import '../../features/katalog/presentation/pages/create_catalog_item_page.dart';
 import '../../features/katalog/presentation/pages/item_form_page.dart';
 import '../../features/katalog/presentation/pages/katalog_page.dart';
 import '../../features/laporan/presentation/pages/laporan_page.dart';
@@ -96,12 +97,13 @@ GoRouter buildAppRouter({required bool hasBusinessProfile}) {
       ),
       GoRoute(
         path: AppRoutes.catalogCreate,
-        pageBuilder: (context, state) => buildPageWithTransition<void>(
-          context: context,
-          state: state,
-          child: const ItemFormPage(),
-          direction: SlideDirection.rightToLeft,
-        ),
+        pageBuilder: (context, state) =>
+            buildPageWithTransition<CreatedCatalogItemType>(
+              context: context,
+              state: state,
+              child: const CreateCatalogItemPage(),
+              direction: SlideDirection.rightToLeft,
+            ),
       ),
       GoRoute(
         path: '${AppRoutes.catalog}/edit/:id',
