@@ -100,15 +100,17 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 ### Alur Riwayat Transaksi
 
-- `Riwayat Transaksi (Refined)`
-  - Screen ID: `bc9d71eefe764dabbb279f9f8cadb250`
-  - Fungsi: daftar transaksi sebelumnya
-  - Terkait issue: `#8`
+- `Riwayat Transaksi — Daftar`
+  - Screen ID: `9fbbba9dd1ee442caff35a9d9f3a4caa`
+  - Fungsi: daftar transaksi terbaru per tanggal lokal, dengan pencarian dan filter di atas daftar
+  - Terkait issue: `#95`
 
-- `Riwayat Transaksi (Kosong)`
-  - Screen ID: `fe7da2c17da346fd929e40456b61eae1`
-  - Fungsi: empty state riwayat transaksi
-  - Terkait issue: `#8`
+- `Riwayat Transaksi — Kosong`
+  - Screen ID: `a340c47626bf432cacc3605089d82298`
+  - Fungsi: keadaan awal tanpa transaksi dengan aksi `Mulai Penjualan Baru`
+  - Terkait issue: `#95`
+
+Kedua frame Riwayat tersebut ada di [proyek prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191). Gunakan palet Katalog, tipografi Geist, ikon garis, dan lima tujuan navigasi utama dengan Transaksi aktif.
 
 - `Detail Transaksi`
   - Screen ID: `4d7d925fe610423880d0eafb586073ba`
@@ -161,6 +163,8 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Laporan` - `c24c1bf5bdfc4d04b3434a5e5f444f1b`
 - `Laporan (Refined)` - `62e0feb2c1cd431da53b60664d970555`
 - `Riwayat Transaksi` - `83445c138f0945a8a8c4b20154fa48e7`
+- `Riwayat Transaksi (Refined)` - `bc9d71eefe764dabbb279f9f8cadb250`
+- `Riwayat Transaksi (Kosong)` - `fe7da2c17da346fd929e40456b61eae1`
 - `Tambah Barang` - `c526e0a669c14ecaa3518df5325b2df6`
 - `Tambah Barang (Refined)` - `69e916e132b549ed87c38241c2748851`
 - `Manajemen Stok` - `65f87a1902b04cde9ad0deb2fbf29e1a`
