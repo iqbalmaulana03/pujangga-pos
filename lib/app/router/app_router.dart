@@ -74,6 +74,21 @@ GoRouter buildAppRouter({required bool hasBusinessProfile}) {
               GoRoute(
                 path: AppRoutes.transaction,
                 builder: (context, state) => const TransaksiPage(),
+                routes: [
+                  GoRoute(
+                    path: 'success/:invoiceNumber',
+                    pageBuilder: (context, state) =>
+                        buildPageWithTransition<void>(
+                          context: context,
+                          state: state,
+                          child: TransaksiBerhasilPage(
+                            invoiceNumber:
+                                state.pathParameters['invoiceNumber']!,
+                          ),
+                          direction: SlideDirection.bottomToTop,
+                        ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -151,18 +166,6 @@ GoRouter buildAppRouter({required bool hasBusinessProfile}) {
             },
           ),
         ],
-      ),
-      GoRoute(
-        path: '${AppRoutes.transactionSuccess}/:invoiceNumber',
-        pageBuilder: (context, state) {
-          final invoiceNumber = state.pathParameters['invoiceNumber'] ?? '-';
-          return buildPageWithTransition<void>(
-            context: context,
-            state: state,
-            child: TransaksiBerhasilPage(invoiceNumber: invoiceNumber),
-            direction: SlideDirection.bottomToTop,
-          );
-        },
       ),
       GoRoute(
         path: AppRoutes.settings,

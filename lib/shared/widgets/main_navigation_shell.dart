@@ -19,6 +19,7 @@ class MainNavigationShell extends ConsumerWidget {
     final currentIndex = navigationShell.currentIndex;
     final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
+    final isTransaction = currentIndex == 2;
     final usesOutlineIcons = isHome;
     final destinations = [
       NavigationDestination(
@@ -79,7 +80,7 @@ class MainNavigationShell extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: isHome ? BerandaStyle.background : null,
-      appBar: isCatalog
+      appBar: isCatalog || isTransaction
           ? null
           : isHome
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
@@ -106,15 +107,6 @@ class MainNavigationShell extends ConsumerWidget {
                 ),
               ),
               actions: [
-                if (currentIndex == 2)
-                  IconButton(
-                    icon: const Icon(
-                      Icons.receipt_long_outlined,
-                      color: Color(0xFF0D5C56),
-                    ),
-                    tooltip: 'Riwayat Transaksi',
-                    onPressed: () => context.push(AppRoutes.history),
-                  ),
                 Padding(
                   padding: const EdgeInsets.only(right: 16),
                   child: Tooltip(
@@ -177,7 +169,7 @@ class MainNavigationShell extends ConsumerWidget {
                 child: navigation,
               ),
             )
-          : isCatalog
+          : isCatalog || isTransaction
           ? CatalogNavigationBar(
               selectedIndex: currentIndex,
               onDestinationSelected: selectDestination,
