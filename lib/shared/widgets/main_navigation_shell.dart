@@ -19,7 +19,7 @@ class MainNavigationShell extends ConsumerWidget {
     final currentIndex = navigationShell.currentIndex;
     final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
-    final usesOutlineIcons = isHome || isCatalog;
+    final usesOutlineIcons = isHome;
     final destinations = [
       NavigationDestination(
         icon: const Icon(Icons.home_outlined),
@@ -32,9 +32,7 @@ class MainNavigationShell extends ConsumerWidget {
               ? Icons.grid_view_outlined
               : Icons.inventory_2_outlined,
         ),
-        selectedIcon: isCatalog
-            ? const _CatalogNavigationIcon()
-            : const Icon(Icons.inventory_2),
+        selectedIcon: const Icon(Icons.inventory_2),
         label: 'Katalog',
       ),
       NavigationDestination(
@@ -66,15 +64,17 @@ class MainNavigationShell extends ConsumerWidget {
     final profile = profileAsync.value;
     final logoPath = profile?.logoPath;
 
+    void selectDestination(int index) {
+      navigationShell.goBranch(index, initialLocation: index == currentIndex);
+    }
+
     final navigation = NavigationBar(
       height: isHome ? 64 : null,
       backgroundColor: isHome ? Colors.white : null,
       indicatorColor: isHome ? BerandaStyle.tint : null,
       selectedIndex: currentIndex,
       destinations: destinations,
-      onDestinationSelected: (index) {
-        navigationShell.goBranch(index, initialLocation: index == currentIndex);
-      },
+      onDestinationSelected: selectDestination,
     );
 
     return Scaffold(
@@ -178,16 +178,24 @@ class MainNavigationShell extends ConsumerWidget {
               ),
             )
           : isCatalog
-          ? _CatalogNavigationStyle(child: navigation)
+          ? CatalogNavigationBar(
+              selectedIndex: currentIndex,
+              onDestinationSelected: selectDestination,
+            )
           : navigation,
     );
   }
 }
 
-class _CatalogNavigationStyle extends StatelessWidget {
-  const _CatalogNavigationStyle({required this.child});
+class CatalogNavigationBar extends StatelessWidget {
+  const CatalogNavigationBar({
+    required this.selectedIndex,
+    required this.onDestinationSelected,
+    super.key,
+  });
 
-  final Widget child;
+  final int selectedIndex;
+  final ValueChanged<int> onDestinationSelected;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -223,14 +231,43 @@ class _CatalogNavigationStyle extends StatelessWidget {
             ),
           ),
         ),
-        child: child,
+        child: NavigationBar(
+          selectedIndex: selectedIndex,
+          onDestinationSelected: onDestinationSelected,
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              label: 'Beranda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: _CatalogNavigationIcon(Icons.grid_view_outlined),
+              label: 'Katalog',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: _CatalogNavigationIcon(Icons.receipt_long_outlined),
+              label: 'Transaksi',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              label: 'Stok',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              label: 'Laporan',
+            ),
+          ],
+        ),
       ),
     ),
   );
 }
 
 class _CatalogNavigationIcon extends StatelessWidget {
-  const _CatalogNavigationIcon();
+  const _CatalogNavigationIcon(this.icon);
+
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -241,7 +278,7 @@ class _CatalogNavigationIcon extends StatelessWidget {
       borderRadius: BorderRadius.circular(10),
     ),
     alignment: Alignment.center,
-    child: const Icon(Icons.grid_view_outlined),
+    child: Icon(icon),
   );
 }
 
