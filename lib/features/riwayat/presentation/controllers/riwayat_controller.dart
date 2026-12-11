@@ -25,6 +25,9 @@ final riwayatControllerProvider =
     );
 
 class RiwayatController extends AsyncNotifier<RiwayatState> {
+  RiwayatController({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
   int? _datasetGeneration;
 
   @override
@@ -32,12 +35,12 @@ class RiwayatController extends AsyncNotifier<RiwayatState> {
     final buildRef = ref;
     final generation = buildRef.watch(datasetGenerationProvider);
     ref.watch(mutationRevisionProvider.select((r) => r.financial));
-    final previous = _datasetGeneration == generation
-        ? state.value ?? const RiwayatState()
-        : const RiwayatState();
     final transactions = await ref
         .watch(riwayatRepositoryProvider)
         .getTransactions();
+    final previous = buildRef.mounted && _datasetGeneration == generation
+        ? state.value ?? const RiwayatState()
+        : const RiwayatState();
     if (buildRef.mounted) _datasetGeneration = generation;
     return _buildState(previous, allTransactions: transactions);
   }
@@ -106,47 +109,43 @@ class RiwayatController extends AsyncNotifier<RiwayatState> {
     );
 
     final normalizedQuery = nextState.searchQuery.trim().toLowerCase();
-    final now = DateTime.now();
-    final filtered = nextState.allTransactions.where((transaction) {
-      final matchesQuery =
-          normalizedQuery.isEmpty ||
-          transaction.invoiceNumber.toLowerCase().contains(normalizedQuery) ||
-          transaction.itemNames.any(
-            (itemName) => itemName.toLowerCase().contains(normalizedQuery),
-          );
+    final today = localTransactionDay(_now());
+    final firstDay = switch (nextState.dateFilter) {
+      'hari_ini' => today,
+      '7_hari' => DateTime(today.year, today.month, today.day - 6),
+      '30_hari' => DateTime(today.year, today.month, today.day - 29),
+      _ => null,
+    };
+    final payment = normalizeHistoryPayment(nextState.paymentFilter);
+    final filtered =
+        nextState.allTransactions.indexed.where((entry) {
+          final transaction = entry.$2;
+          final matchesQuery =
+              normalizedQuery.isEmpty ||
+              transaction.invoiceNumber.toLowerCase().contains(
+                normalizedQuery,
+              ) ||
+              transaction.itemNames.any(
+                (itemName) => itemName.toLowerCase().contains(normalizedQuery),
+              );
 
-      final matchesPayment =
-          nextState.paymentFilter == 'semua' ||
-          transaction.paymentMethod == nextState.paymentFilter;
+          final matchesPayment =
+              payment == 'semua' ||
+              normalizeHistoryPayment(transaction.paymentMethod) == payment;
 
-      final matchesDate = switch (nextState.dateFilter) {
-        'hari_ini' => _isSameDay(transaction.createdAt, now),
-        '7_hari' => !transaction.createdAt.isBefore(
-          DateTime(
-            now.year,
-            now.month,
-            now.day,
-          ).subtract(const Duration(days: 6)),
-        ),
-        '30_hari' => !transaction.createdAt.isBefore(
-          DateTime(
-            now.year,
-            now.month,
-            now.day,
-          ).subtract(const Duration(days: 29)),
-        ),
-        _ => true,
-      };
+          final day = localTransactionDay(transaction.createdAt);
+          final matchesDate =
+              firstDay == null ||
+              (!day.isBefore(firstDay) && !day.isAfter(today));
 
-      return matchesQuery && matchesPayment && matchesDate;
-    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return matchesQuery && matchesPayment && matchesDate;
+        }).toList()..sort((a, b) {
+          final byTime = b.$2.createdAt.compareTo(a.$2.createdAt);
+          return byTime == 0 ? a.$1.compareTo(b.$1) : byTime;
+        });
 
-    return nextState.copyWith(filteredTransactions: filtered);
-  }
-
-  bool _isSameDay(DateTime left, DateTime right) {
-    return left.year == right.year &&
-        left.month == right.month &&
-        left.day == right.day;
+    return nextState.copyWith(
+      filteredTransactions: [for (final entry in filtered) entry.$2],
+    );
   }
 }
