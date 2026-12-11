@@ -1,5 +1,16 @@
 import '../../domain/entities/riwayat_transaksi_summary.dart';
 
+DateTime localTransactionDay(DateTime timestamp) {
+  final local = timestamp.toLocal();
+  return DateTime(local.year, local.month, local.day);
+}
+
+String normalizeHistoryPayment(String value) => switch (value) {
+  'cash' => 'tunai',
+  'card' => 'kartu',
+  _ => value,
+};
+
 class RiwayatState {
   const RiwayatState({
     this.allTransactions = const [],
@@ -15,14 +26,25 @@ class RiwayatState {
   final String paymentFilter;
   final String dateFilter;
 
-  List<String> get paymentOptions {
-    final values =
-        allTransactions
-            .map((transaction) => transaction.paymentMethod)
-            .toSet()
-            .toList()
-          ..sort();
-    return ['semua', ...values];
+  List<String> get paymentOptions => {
+    'semua',
+    'tunai',
+    'qris',
+    'transfer',
+    'ewallet',
+    'kartu',
+    normalizeHistoryPayment(paymentFilter),
+    for (final transaction in allTransactions)
+      normalizeHistoryPayment(transaction.paymentMethod),
+  }.toList();
+
+  Map<DateTime, List<RiwayatTransaksiSummary>> get transactionsByDay {
+    final groups = <DateTime, List<RiwayatTransaksiSummary>>{};
+    for (final transaction in filteredTransactions) {
+      final day = localTransactionDay(transaction.createdAt);
+      (groups[day] ??= []).add(transaction);
+    }
+    return groups;
   }
 
   RiwayatState copyWith({
