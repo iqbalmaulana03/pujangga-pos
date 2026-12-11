@@ -74,7 +74,7 @@ class BerandaPage extends ConsumerWidget {
                   fontFamily: 'Geist',
                 ),
               ),
-              onPressed: () => context.push(AppRoutes.transaction),
+              onPressed: () => context.go(AppRoutes.transaction),
               icon: const Icon(Icons.point_of_sale_outlined),
               label: const Text('Buat Transaksi'),
             ),
@@ -316,7 +316,9 @@ class _QuickActions extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: () => context.push(action.route),
+              onPressed: action.route == AppRoutes.reports
+                  ? () => context.go(action.route)
+                  : () => context.push(action.route),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -454,22 +456,25 @@ class _ValueRow extends StatelessWidget {
       children: [
         Expanded(child: label),
         const SizedBox(width: 8),
-        Flexible(
-          child: valueBackground == null
-              ? text
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: valueBackground,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 3,
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: valueBackground == null
+                ? text
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: valueBackground,
+                      borderRadius: BorderRadius.circular(6),
                     ),
-                    child: text,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      child: text,
+                    ),
                   ),
-                ),
+          ),
         ),
       ],
     );

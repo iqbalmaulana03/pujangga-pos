@@ -23,6 +23,6 @@ abstract final class BerandaStyle {
       surface: Colors.white,
       onSurface: ink,
     ),
-    dividerColor: line,
+    dividerTheme: const DividerThemeData(color: line),
   );
 }

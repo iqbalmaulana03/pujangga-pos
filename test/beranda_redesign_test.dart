@@ -45,6 +45,10 @@ void main() {
       expect(find.text('Komisi karyawan'), findsOneWidget);
       expect(find.text('Pengeluaran lainnya'), findsOneWidget);
       expect(find.text(CurrencyFormatter.format(800000)), findsOneWidget);
+      for (final amount in [100000, 250000, 800000]) {
+        final value = find.text(CurrencyFormatter.format(amount));
+        expect(tester.getTopRight(value).dx, greaterThan(width * 0.88));
+      }
       expect(cta.hitTestable(), findsOneWidget);
       expect(
         tester.getBottomRight(cta).dy,
@@ -150,6 +154,10 @@ void main() {
       // Check the destination at navigation time, before its real providers
       // load content. The database override below guards all later reads.
       expect(router.routeInformationProvider.value.uri.path, route);
+      if (route == AppRoutes.transaction || route == AppRoutes.reports) {
+        await tester.idle();
+        expect(router.routerDelegate.currentConfiguration.uri.path, route);
+      }
       router.go(AppRoutes.home);
       await tester.pumpAndSettle();
     }
