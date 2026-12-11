@@ -197,8 +197,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(pay.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text('Uang Pas'));
-      await tester.tap(find.text('Uang Pas'));
+      final exactCash = find.text('Uang Pas');
+      await tester.ensureVisible(exactCash);
+      await tester.pumpAndSettle();
+      expect(exactCash.hitTestable(), findsOneWidget);
+      await tester.tap(exactCash);
       await tester.pumpAndSettle();
       expect(
         container.read(transaksiControllerProvider).requireValue.canSubmit,

@@ -32,13 +32,20 @@ void main() {
     ),
   ];
 
-  test('menyusun opsi metode pembayaran dari data transaksi', () {
+  test('menyediakan metode pembayaran standar dalam urutan desain', () {
     final state = RiwayatState(
       allTransactions: transactions,
       filteredTransactions: transactions,
     );
 
-    expect(state.paymentOptions, ['semua', 'qris', 'transfer', 'tunai']);
+    expect(state.paymentOptions, [
+      'semua',
+      'tunai',
+      'qris',
+      'transfer',
+      'ewallet',
+      'kartu',
+    ]);
   });
 
   test('itemSummary merangkum item pertama dan sisa jumlah item', () {

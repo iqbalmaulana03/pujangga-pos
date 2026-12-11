@@ -74,15 +74,17 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 ### Alur Transaksi
 
-- `Transaksi Baru`
-  - Screen ID: `20c72054c3824a1ab13cf4a2497158be`
-  - Fungsi: checkout / input transaksi
-  - Terkait issue: `#4`
+- Proyek Stitch: [Pujangga-POS — Prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191)
+- Terkait issue: [#96](https://github.com/iqbalmaulana03/pujangga-pos/issues/96), lanjutan #4
+- Palet dan ikon mengikuti Eksplorasi Katalog. Riwayat tetap dapat dibuka dari kepala halaman Transaksi.
 
-- `Transaksi Berhasil (Refined)`
-  - Screen ID: `5850c03fe09249a58f10b4d3073297d1`
-  - Fungsi: ringkasan hasil transaksi dan CTA lanjutan
-  - Terkait issue: `#4`
+| Frame final | ID Stitch |
+| --- | --- |
+| Transaksi Baru — Pilih Item | `2e0e24008f444c44ab2bb07d40b04851` |
+| Transaksi Baru — Keranjang dan Pembayaran | `15273389c39e4bbab887e178d4a526f6` |
+| Transaksi Berhasil — Bukti Transaksi | `69f21e7bc6044a96a7426e86e14026e7` |
+
+Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak lebar menampilkan kisi dan keranjang berdampingan. Bukti transaksi tampil di cabang Transaksi dengan lima tujuan navigasi utama, serta aksi Transaksi Baru dan Selesai.
 
 ### Alur Stok
 
@@ -100,15 +102,17 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 ### Alur Riwayat Transaksi
 
-- `Riwayat Transaksi (Refined)`
-  - Screen ID: `bc9d71eefe764dabbb279f9f8cadb250`
-  - Fungsi: daftar transaksi sebelumnya
-  - Terkait issue: `#8`
+- `Riwayat Transaksi — Daftar`
+  - Screen ID: `9fbbba9dd1ee442caff35a9d9f3a4caa`
+  - Fungsi: daftar transaksi terbaru per tanggal lokal, dengan pencarian dan filter di atas daftar
+  - Terkait issue: `#95`
 
-- `Riwayat Transaksi (Kosong)`
-  - Screen ID: `fe7da2c17da346fd929e40456b61eae1`
-  - Fungsi: empty state riwayat transaksi
-  - Terkait issue: `#8`
+- `Riwayat Transaksi — Kosong`
+  - Screen ID: `a340c47626bf432cacc3605089d82298`
+  - Fungsi: keadaan awal tanpa transaksi dengan aksi `Mulai Penjualan Baru`
+  - Terkait issue: `#95`
+
+Kedua frame Riwayat tersebut ada di [proyek prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191). Gunakan palet Katalog, tipografi Geist, ikon garis, dan lima tujuan navigasi utama dengan Transaksi aktif.
 
 #### Detail dan Pembatalan Transaksi
 
@@ -168,6 +172,8 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Laporan` - `c24c1bf5bdfc4d04b3434a5e5f444f1b`
 - `Laporan (Refined)` - `62e0feb2c1cd431da53b60664d970555`
 - `Riwayat Transaksi` - `83445c138f0945a8a8c4b20154fa48e7`
+- `Riwayat Transaksi (Refined)` - `bc9d71eefe764dabbb279f9f8cadb250`
+- `Riwayat Transaksi (Kosong)` - `fe7da2c17da346fd929e40456b61eae1`
 - `Tambah Barang` - `c526e0a669c14ecaa3518df5325b2df6`
 - `Tambah Barang (Refined)` - `69e916e132b549ed87c38241c2748851`
 - `Manajemen Stok` - `65f87a1902b04cde9ad0deb2fbf29e1a`

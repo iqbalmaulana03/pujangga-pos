@@ -187,7 +187,7 @@ void main() {
     await expectPersisted(false);
     await tap(find.widgetWithText(NavigationDestination, 'Transaksi'));
     await tap(find.byTooltip('Riwayat Transaksi'));
-    final historyInvoice = find.text('#$invoice');
+      final historyInvoice = find.text(invoice);
     await tap(historyInvoice);
     expect(find.byType(DetailTransaksiPage), findsOneWidget);
     expect(find.text('Pembayaran Berhasil'), findsOneWidget);
