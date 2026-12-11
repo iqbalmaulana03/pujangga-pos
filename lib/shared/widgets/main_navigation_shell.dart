@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router/app_router.dart';
+import '../../app/theme/catalog_theme.dart';
 import '../../core/services/app_startup_service.dart';
 import '../../features/beranda/presentation/beranda_style.dart';
 
@@ -17,6 +18,8 @@ class MainNavigationShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
     final isHome = currentIndex == 0;
+    final isCatalog = currentIndex == 1;
+    final usesOutlineIcons = isHome || isCatalog;
     final destinations = [
       NavigationDestination(
         icon: const Icon(Icons.home_outlined),
@@ -25,21 +28,29 @@ class MainNavigationShell extends ConsumerWidget {
       ),
       NavigationDestination(
         icon: Icon(
-          isHome ? Icons.grid_view_outlined : Icons.inventory_2_outlined,
+          usesOutlineIcons
+              ? Icons.grid_view_outlined
+              : Icons.inventory_2_outlined,
         ),
-        selectedIcon: const Icon(Icons.inventory_2),
+        selectedIcon: isCatalog
+            ? const _CatalogNavigationIcon()
+            : const Icon(Icons.inventory_2),
         label: 'Katalog',
       ),
       NavigationDestination(
         icon: Icon(
-          isHome ? Icons.receipt_long_outlined : Icons.point_of_sale_outlined,
+          usesOutlineIcons
+              ? Icons.receipt_long_outlined
+              : Icons.point_of_sale_outlined,
         ),
         selectedIcon: const Icon(Icons.point_of_sale),
         label: 'Transaksi',
       ),
       NavigationDestination(
         icon: Icon(
-          isHome ? Icons.inventory_2_outlined : Icons.warehouse_outlined,
+          usesOutlineIcons
+              ? Icons.inventory_2_outlined
+              : Icons.warehouse_outlined,
         ),
         selectedIcon: const Icon(Icons.warehouse),
         label: 'Stok',
@@ -68,7 +79,9 @@ class MainNavigationShell extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: isHome ? BerandaStyle.background : null,
-      appBar: isHome
+      appBar: isCatalog
+          ? null
+          : isHome
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
           : AppBar(
               toolbarHeight: 48,
@@ -164,9 +177,72 @@ class MainNavigationShell extends ConsumerWidget {
                 child: navigation,
               ),
             )
+          : isCatalog
+          ? _CatalogNavigationStyle(child: navigation)
           : navigation,
     );
   }
+}
+
+class _CatalogNavigationStyle extends StatelessWidget {
+  const _CatalogNavigationStyle({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: CatalogTheme.divider)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.only(top: 1),
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          height: 63,
+          elevation: 0,
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: Colors.transparent,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 1),
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              size: 20,
+              color: states.contains(WidgetState.selected)
+                  ? CatalogTheme.accent
+                  : CatalogTheme.secondary,
+            ),
+          ),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: states.contains(WidgetState.selected)
+                  ? CatalogTheme.accent
+                  : CatalogTheme.secondary,
+            ),
+          ),
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _CatalogNavigationIcon extends StatelessWidget {
+  const _CatalogNavigationIcon();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 42,
+    height: 25,
+    decoration: BoxDecoration(
+      color: CatalogTheme.selection,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    alignment: Alignment.center,
+    child: const Icon(Icons.grid_view_outlined),
+  );
 }
 
 class _BerandaHeader extends StatelessWidget implements PreferredSizeWidget {

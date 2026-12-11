@@ -1,0 +1,42 @@
+import 'package:flutter/material.dart';
+
+class CatalogTheme {
+  CatalogTheme._();
+
+  static const background = Color(0xFFF7F6F2);
+  static const ink = Color(0xFF142B3A);
+  static const secondary = Color(0xFF526779);
+  static const accent = Color(0xFF2157D5);
+  static const selection = Color(0xFFEAF0FE);
+  static const divider = Color(0xFFE1E3DF);
+  static const searchBorder = Color(0xFFC8D0D4);
+  static const chipBorder = Color(0xFFCBD3D7);
+  static const iconBackground = Color(0xFFEEF0F2);
+
+  static ThemeData of(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.copyWith(
+      colorScheme: theme.colorScheme.copyWith(
+        primary: accent,
+        onPrimary: Colors.white,
+        surface: Colors.white,
+        onSurface: ink,
+        onSurfaceVariant: secondary,
+      ),
+      textTheme: theme.textTheme.apply(
+        fontFamily: 'Geist',
+        bodyColor: ink,
+        displayColor: ink,
+      ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: accent,
+        selectionColor: selection,
+        selectionHandleColor: accent,
+      ),
+      bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+        dragHandleColor: searchBorder,
+        dragHandleSize: const Size(30, 4),
+      ),
+    );
+  }
+}
