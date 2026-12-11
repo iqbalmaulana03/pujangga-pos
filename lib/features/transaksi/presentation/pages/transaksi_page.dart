@@ -1532,7 +1532,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
             ),
             _buildCalculationRow(
               'Kembalian',
-              _formatAmount(state.changeAmount),
+              _formatAmount(state.changeAmount.clamp(0, double.infinity)),
               textColor: CatalogTheme.accent,
             ),
           ],

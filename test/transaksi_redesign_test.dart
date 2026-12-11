@@ -290,6 +290,8 @@ void main() {
 
       await tester.ensureVisible(cashInput);
       await tester.enterText(cashInput, '50000');
+      await tester.pumpAndSettle();
+      expectAmount('Kembalian', 'Rp0');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
