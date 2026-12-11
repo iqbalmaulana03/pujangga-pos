@@ -226,28 +226,33 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                         vertical: 10,
                       ),
                       decoration: _summaryDecoration,
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Stok setelah penyesuaian',
-                              style: StockStyle.secondaryText.copyWith(
-                                fontSize: 13,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Stok setelah penyesuaian',
+                                style: StockStyle.secondaryText.copyWith(
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
-                          ),
-                          Flexible(
-                            child: Text(
-                              '${QuantityFormatter.format(item.currentStock)} → '
-                              '${stockQuantityWithUnit(nextStock, item.unitLabel)}',
-                              textAlign: TextAlign.end,
-                              style: StockStyle.title.copyWith(
-                                fontFeatures: StockStyle.numbers,
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth * 0.45,
+                              ),
+                              child: Text(
+                                '${QuantityFormatter.format(item.currentStock)} → '
+                                '${stockQuantityWithUnit(nextStock, item.unitLabel)}',
+                                textAlign: TextAlign.end,
+                                style: StockStyle.title.copyWith(
+                                  fontFeatures: StockStyle.numbers,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],

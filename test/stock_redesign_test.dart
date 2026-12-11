@@ -227,6 +227,7 @@ void main() {
         expect(find.text(preview), findsOneWidget);
         expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
       }
+      expect(tester.getTopRight(find.text('3 → 7 pak')).dx, greaterThan(310));
 
       await tester.tap(find.text('Tambah stok'));
       await tester.pumpAndSettle();
