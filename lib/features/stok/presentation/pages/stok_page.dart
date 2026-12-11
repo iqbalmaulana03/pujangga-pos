@@ -9,6 +9,8 @@ import '../../../../shared/widgets/barcode_scanner_page.dart';
 import '../../domain/entities/stock_adjustment_request.dart';
 import '../../domain/entities/stock_item.dart';
 import '../controllers/stok_controller.dart';
+import '../models/stok_state.dart';
+import '../stock_style.dart';
 
 class StokPage extends ConsumerStatefulWidget {
   const StokPage({super.key});
@@ -122,726 +124,552 @@ class _StokPageState extends ConsumerState<StokPage> {
 
   @override
   Widget build(BuildContext context) {
-    final stokAsync = ref.watch(stokControllerProvider);
+    final stock = ref.watch(stokControllerProvider);
+    final controller = ref.read(stokControllerProvider.notifier);
+    ref.listen(stokControllerProvider, (_, next) {
+      final query = next.asData?.value.searchQuery;
+      if (query != null && query != _searchController.text) {
+        _searchController.text = query;
+      }
+    });
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF8),
-      body: stokAsync.when(
-        data: (state) {
-          final outOfStockCount = state.allItems
-              .where((item) => item.currentStock <= 0)
-              .length;
-
-          return RefreshIndicator(
-            onRefresh: () =>
-                ref.read(stokControllerProvider.notifier).refresh(),
-            color: const Color(0xFF0D5C56),
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Top Metrics Cards Bento
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildMetricCard(
-                                    title: 'Barang Dipantau',
-                                    value: '${state.totalItems}',
-                                    valueColor: const Color(0xFF0D5C56),
-                                    icon: Icons.inventory_2_outlined,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _buildMetricCard(
-                                    title: 'Stok Menipis',
-                                    value: '${state.lowStockCount}',
-                                    valueColor: const Color(0xFF9C4F1A),
-                                    icon: Icons.warning_amber_rounded,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _buildMetricCard(
-                                    title: 'Stok Habis',
-                                    value: '$outOfStockCount',
-                                    valueColor: const Color(0xFFBA1A1A),
-                                    icon: Icons.error_outline_rounded,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _buildMetricCard(
-                                    title: 'Nilai Aset Stok',
-                                    value: CurrencyFormatter.format(
-                                      state.liveAssetValuation,
-                                    ),
-                                    valueColor: const Color(0xFF0D5C56),
-                                    icon: Icons.account_balance_wallet_outlined,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _buildMetricCard(
-                                    title: 'Stok Mati (Dead Stock)',
-                                    value: CurrencyFormatter.format(
-                                      state.deadStockValuation,
-                                    ),
-                                    valueColor: const Color(0xFFBA1A1A),
-                                    icon: Icons.money_off_outlined,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-
-                            // Search & Category Filter Section Card
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: const Color(0xFFBEC9C6)
-                                      .withValues(alpha: 0.3),
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.03),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  TextField(
-                                    controller: _searchController,
-                                    onChanged: ref
-                                        .read(stokControllerProvider.notifier)
-                                        .updateSearch,
-                                    decoration: InputDecoration(
-                                      hintText: 'Cari nama barang, kategori, atau SKU...',
-                                      prefixIcon: const Icon(
-                                        Icons.search,
-                                        color: Color(0xFF3F4947),
-                                      ),
-                                      filled: true,
-                                      fillColor: const Color(0xFFF2F4F2),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 12,
-                                          ),
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(24),
-                                        borderSide: BorderSide.none,
-                                      ),
-                                      focusedBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(24),
-                                        borderSide: const BorderSide(
-                                          color: Color(0xFF0D5C56),
-                                          width: 1.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  OutlinedButton.icon(
-                                    onPressed: _scanAndAddStock,
-                                    icon: const Icon(Icons.qr_code_scanner),
-                                    label: const Text(
-                                      'Pindai Barcode untuk Tambah Stok',
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      children: [
-                                        for (final category
-                                            in state.categories) ...[
-                                          GestureDetector(
-                                            onTap: () {
-                                              ref
-                                                  .read(
-                                                    stokControllerProvider
-                                                        .notifier,
-                                                  )
-                                                  .updateCategoryFilter(
-                                                    category,
-                                                  );
-                                            },
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 14,
-                                                    vertical: 6,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color:
-                                                    state.categoryFilter ==
-                                                        category
-                                                    ? const Color(0xFF0D5C56)
-                                                    : const Color(0xFFECEEED),
-                                                borderRadius:
-                                                    BorderRadius.circular(16),
-                                              ),
-                                              child: Text(
-                                                category == 'semua'
-                                                    ? 'Semua Kategori'
-                                                    : category,
-                                                style: TextStyle(
-                                                  fontFamily: 'Inter',
-                                                  fontSize: 12,
-                                                  fontWeight:
-                                                      state.categoryFilter ==
-                                                          category
-                                                      ? FontWeight.bold
-                                                      : FontWeight.normal,
-                                                  color:
-                                                      state.categoryFilter ==
-                                                          category
-                                                      ? Colors.white
-                                                      : const Color(0xFF3F4947),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-
-                            // Attention section if items are low stock
-                            if (state.lowStockItems.isNotEmpty) ...[
-                              Row(
-                                children: const [
-                                  Icon(
-                                    Icons.notification_important_outlined,
-                                    color: Color(0xFF9C4F1A),
-                                    size: 20,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Perlu Perhatian Segera',
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF9C4F1A),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              ...state.lowStockItems
-                                  .take(2)
-                                  .map(
-                                    (item) => Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 10,
-                                      ),
-                                      child: _buildAttentionCard(item),
-                                    ),
-                                  ),
-                              const SizedBox(height: 10),
-                            ],
-
-                            // Main stock item list
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: const [
-                                Text(
-                                  'Daftar Stok Barang',
-                                  style: TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF191C1C),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-
-                            if (state.allItems.isEmpty)
-                              _buildEmptyStateCard(
-                                icon: Icons.inventory_2_outlined,
-                                title: 'Belum ada barang di katalog',
-                                subtitle: 'Tambahkan item bertipe barang dari katalog agar modul stok mulai menampilkan ringkasan.',
-                                actionLabel: 'Tambah Item',
-                                onAction: () =>
-                                    context.push(AppRoutes.catalogCreate),
-                              )
-                            else if (state.filteredItems.isEmpty)
-                              _buildEmptyStateCard(
-                                icon: Icons.filter_alt_off_outlined,
-                                title: 'Tidak ada barang yang cocok',
-                                subtitle: 'Ubah kata kunci pencarian atau filter kategori untuk melihat item lain.',
-                              ),
-                          ],
-                        ),
-                      ),
-                      SliverList.builder(
-                        itemCount: state.filteredItems.length,
-                        itemBuilder: (context, index) =>
-                            _buildStockItemCard(state.filteredItems[index]),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  size: 48,
-                  color: Color(0xFFBA1A1A),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Gagal memuat data stok',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF191C1C),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  error.toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    color: Color(0xFF3F4947),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => ref.invalidate(stokControllerProvider),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D5C56),
-                  ),
-                  child: const Text('Muat Ulang'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMetricCard({
-    required String title,
-    required String value,
-    required Color valueColor,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [Icon(icon, size: 18, color: const Color(0xFF3F4947))],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: valueColor,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF3F4947),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttentionCard(StockItem item) {
-    return GestureDetector(
-      onTap: () => context.push('${AppRoutes.stock}/${item.id}'),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFDAD6),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFFBA1A1A).withValues(alpha: 0.3),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFBA1A1A),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.warning, size: 16, color: Colors.white),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF410002),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Sisa stok: ${QuantityFormatter.format(item.currentStock)} ${item.unitLabel ?? "pcs"} • ${item.category}',
-                    style: const TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 11,
-                      color: Color(0xFF410002),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: Color(0xFF410002)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStockItemCard(StockItem item) {
-    final isOutOfStock = item.currentStock <= 0;
-    final isLowStock = item.isLowStock;
-
-    Color stockBadgeColor;
-    Color stockTextColor;
-    String stockStatusText;
-
-    if (isOutOfStock) {
-      stockBadgeColor = const Color(0xFFFFDAD6);
-      stockTextColor = const Color(0xFFBA1A1A);
-      stockStatusText = 'Stok Habis';
-    } else if (isLowStock) {
-      stockBadgeColor = const Color(0xFFFFE3CF);
-      stockTextColor = const Color(0xFF9C4F1A);
-      stockStatusText = 'Stok Menipis';
-    } else {
-      stockBadgeColor = const Color(0xFFDDEEE7);
-      stockTextColor = const Color(0xFF0D5C56);
-      stockStatusText = 'Stok Aman';
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => context.push('${AppRoutes.stock}/${item.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF191C1C),
+    return DefaultTextStyle.merge(
+      style: const TextStyle(fontFamily: 'Geist', color: StockStyle.ink),
+      child: ColoredBox(
+        color: StockStyle.background,
+        child: stock.when(
+          data: (state) {
+            final attention = state.lowStockItems
+                .where((item) => StockLevel.of(item) == StockLevel.low)
+                .toList();
+            final items = state.filteredItems;
+            return RefreshIndicator(
+              onRefresh: controller.refresh,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _StockSummary(
+                            state: state,
+                            lowCount: attention.length,
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${item.category} • ${item.unitLabel ?? "pcs"}',
-                          style: const TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 12,
-                            color: Color(0xFF3F4947),
-                          ),
-                        ),
-                        if ((item.sku ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'SKU: ${item.sku}',
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _searchController,
+                            onChanged: controller.updateSearch,
                             style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF3F4947),
+                              fontFamily: 'Geist',
+                              fontSize: 14,
                             ),
-                          ),
-                        ],
-                        if (item.isDeadStock) ...[
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFDAD6),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(
-                                color: const Color(0xFFBA1A1A),
+                            decoration: InputDecoration(
+                              hintText: 'Cari nama barang, kategori, atau SKU',
+                              hintStyle: StockStyle.secondaryText,
+                              prefixIcon: const Icon(Icons.search, size: 20),
+                              filled: true,
+                              fillColor: Colors.white,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: StockStyle.radius,
+                                borderSide: const BorderSide(
+                                  color: StockStyle.line,
+                                ),
+                              ),
+                              enabledBorder: const OutlineInputBorder(
+                                borderRadius: StockStyle.radius,
+                                borderSide: BorderSide(color: StockStyle.line),
+                              ),
+                              focusedBorder: const OutlineInputBorder(
+                                borderRadius: StockStyle.radius,
+                                borderSide: BorderSide(
+                                  color: StockStyle.primary,
+                                ),
                               ),
                             ),
-                            child: const Text(
-                              'Stok Mati (>30 hari)',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFBA1A1A),
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: _scanAndAddStock,
+                            icon: const Icon(Icons.qr_code_scanner, size: 20),
+                            label: const Text(
+                              'Pindai Barcode untuk Tambah Stok',
+                              textAlign: TextAlign.center,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: StockStyle.primary,
+                              minimumSize: const Size(0, 48),
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: StockStyle.radius,
+                              ),
+                              side: const BorderSide(color: StockStyle.line),
+                              textStyle: const TextStyle(
+                                fontFamily: 'Geist',
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          _CategoryFilters(
+                            state: state,
+                            onSelected: controller.updateCategoryFilter,
+                          ),
+                          const SizedBox(height: 12),
+                          if (attention.isNotEmpty) ...[
+                            _SectionTitle(
+                              title: 'Perlu Perhatian',
+                              count: '${attention.length} item',
+                              countColor: StockLevel.low.foreground,
+                            ),
+                            for (final item in attention.take(2)) ...[
+                              const SizedBox(height: 8),
+                              _AttentionTile(
+                                item: item,
+                                onTap: () => _openDetail(item),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                          ],
+                          _SectionTitle(
+                            title: 'Daftar Stok Barang',
+                            count: items.isEmpty
+                                ? null
+                                : '${items.length} barang',
+                          ),
+                          if (items.isEmpty) ...[
+                            const SizedBox(height: 8),
+                            _EmptyStock(
+                              catalogEmpty: state.allItems.isEmpty,
+                              onAddItem: () =>
+                                  context.push(AppRoutes.catalogCreate),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        CurrencyFormatter.format(item.sellingPrice),
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0D5C56),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: stockBadgeColor,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          stockStatusText,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: stockTextColor,
+                  if (items.isNotEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      sliver: DecoratedSliver(
+                        decoration: StockStyle.panel,
+                        sliver: SliverList.builder(
+                          itemCount: items.length,
+                          itemBuilder: (context, index) => Column(
+                            children: [
+                              if (index > 0)
+                                const Divider(
+                                  height: 1,
+                                  color: StockStyle.line,
+                                ),
+                              _StockRow(
+                                item: items[index],
+                                onTap: () => _openDetail(items[index]),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ],
+                    ),
+                ],
+              ),
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (_, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.warning_amber_rounded),
+                  const SizedBox(height: 12),
+                  const Text('Gagal memuat data stok', style: StockStyle.title),
+                  TextButton(
+                    onPressed: controller.refresh,
+                    child: const Text('Coba lagi'),
                   ),
                 ],
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: Color(0xFFF2F4F2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(StockItem item) {
+    FocusScope.of(context).unfocus();
+    context.push('${AppRoutes.stock}/${item.id}');
+  }
+}
+
+class _StockSummary extends StatelessWidget {
+  const _StockSummary({required this.state, required this.lowCount});
+
+  final StokState state;
+  final int lowCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final emptyCount = state.allItems
+        .where((item) => StockLevel.of(item) == StockLevel.empty)
+        .length;
+    return Container(
+      decoration: StockStyle.panel,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        children: [
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: _Metric(
+                    label: 'Barang Dipantau',
+                    value: '${state.totalItems}',
+                  ),
+                ),
+                Expanded(
+                  child: _Metric(
+                    label: 'Stok Menipis',
+                    value: '$lowCount',
+                    color: StockLevel.low.foreground,
+                  ),
+                ),
+                Expanded(
+                  child: _Metric(
+                    label: 'Stok Habis',
+                    value: '$emptyCount',
+                    color: StockLevel.empty.foreground,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1, color: StockStyle.line),
+          ),
+          Row(
+            spacing: 8,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _Valuation(
+                  label: 'Nilai Aset Stok',
+                  value: CurrencyFormatter.format(state.liveAssetValuation),
                 ),
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.inventory_2,
-                        size: 16,
-                        color: Color(0xFF0D5C56),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${QuantityFormatter.format(item.currentStock)} ${item.unitLabel ?? "pcs"}',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: isOutOfStock
-                              ? const Color(0xFFBA1A1A)
-                              : const Color(0xFF191C1C),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: const [
-                      Text(
-                        'Detail Stok',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0D5C56),
-                        ),
-                      ),
-                      SizedBox(width: 4),
-                      Icon(
-                        Icons.arrow_forward_ios,
-                        size: 10,
-                        color: Color(0xFF0D5C56),
-                      ),
-                    ],
-                  ),
-                ],
+              Expanded(
+                child: _Valuation(
+                  label: 'Stok Mati',
+                  value: CurrencyFormatter.format(state.deadStockValuation),
+                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyStateCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    String? actionLabel,
-    VoidCallback? onAction,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, size: 40, color: const Color(0xFFBEC9C6)),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF191C1C),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 12,
-              color: Color(0xFF3F4947),
-              height: 1.4,
-            ),
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 38,
-              child: FilledButton(
-                onPressed: onAction,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D5C56),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: Text(
-                  actionLabel,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric({
+    required this.label,
+    required this.value,
+    this.color = StockStyle.ink,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    spacing: 2,
+    children: [
+      Text(label, style: StockStyle.secondaryText.copyWith(fontSize: 11)),
+      Text(
+        value,
+        style: StockStyle.title.copyWith(
+          fontSize: 23,
+          color: color,
+          fontFeatures: StockStyle.numbers,
+        ),
+      ),
+    ],
+  );
+}
+
+class _Valuation extends StatelessWidget {
+  const _Valuation({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 2,
+    children: [
+      Text(label, style: StockStyle.secondaryText),
+      Text(
+        value,
+        style: StockStyle.title.copyWith(
+          fontSize: 12,
+          fontFeatures: StockStyle.numbers,
+        ),
+      ),
+    ],
+  );
+}
+
+class _CategoryFilters extends StatelessWidget {
+  const _CategoryFilters({required this.state, required this.onSelected});
+
+  final StokState state;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      spacing: 8,
+      children: [
+        for (final category in state.categories)
+          ChoiceChip(
+            label: Text(category == 'semua' ? 'Semua Kategori' : category),
+            selected: category == state.categoryFilter,
+            onSelected: (_) => onSelected(category),
+            showCheckmark: false,
+            labelStyle: TextStyle(
+              fontFamily: 'Geist',
+              color: category == state.categoryFilter
+                  ? StockStyle.primary
+                  : StockStyle.secondary,
+              fontWeight: FontWeight.w600,
+            ),
+            backgroundColor: Colors.white,
+            selectedColor: StockStyle.selection,
+            side: BorderSide(
+              color: category == state.categoryFilter
+                  ? StockStyle.primary
+                  : StockStyle.line,
+            ),
+            shape: const RoundedRectangleBorder(
+              borderRadius: StockStyle.radius,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({
+    required this.title,
+    this.count,
+    this.countColor = StockStyle.secondary,
+  });
+
+  final String title;
+  final String? count;
+  final Color countColor;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      Expanded(child: Text(title, style: StockStyle.title)),
+      if (count case final label?)
+        Text(
+          label,
+          style: StockStyle.secondaryText.copyWith(color: countColor),
+        ),
+    ],
+  );
+}
+
+class _AttentionTile extends StatelessWidget {
+  const _AttentionTile({required this.item, required this.onTap});
+
+  final StockItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: StockStyle.radius,
+      side: BorderSide(color: StockStyle.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+      leading: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          color: StockLevel.low.background,
+        ),
+        child: Icon(
+          Icons.warning_amber,
+          size: 20,
+          color: StockLevel.low.foreground,
+        ),
+      ),
+      title: Text(
+        item.name,
+        style: StockStyle.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        'Sisa stok: ${stockQuantityWithUnit(item.currentStock, item.unitLabel)} • ${item.category}',
+        style: StockStyle.secondaryText,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const Icon(Icons.chevron_right, color: StockStyle.secondary),
+      onTap: onTap,
+    ),
+  );
+}
+
+class _StockRow extends StatelessWidget {
+  const _StockRow({required this.item, required this.onTap});
+
+  final StockItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      borderRadius: StockStyle.radius,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    item.name,
+                    style: StockStyle.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    stockItemMetadata(item),
+                    style: StockStyle.secondaryText,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    CurrencyFormatter.format(item.sellingPrice),
+                    style: StockStyle.secondaryText.copyWith(
+                      fontFeatures: StockStyle.numbers,
+                    ),
+                  ),
+                  if (!item.isActive)
+                    const Text('Nonaktif', style: StockStyle.secondaryText),
+                ],
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 5,
+                children: [
+                  Text(
+                    stockQuantityWithUnit(item.currentStock, item.unitLabel),
+                    textAlign: TextAlign.end,
+                    style: StockStyle.title.copyWith(
+                      fontFeatures: StockStyle.numbers,
+                    ),
+                  ),
+                  StockBadge.level(StockLevel.of(item)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _EmptyStock extends StatelessWidget {
+  const _EmptyStock({required this.catalogEmpty, required this.onAddItem});
+
+  final bool catalogEmpty;
+  final VoidCallback onAddItem;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: StockStyle.panel,
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      children: [
+        Icon(
+          catalogEmpty
+              ? Icons.inventory_2_outlined
+              : Icons.filter_alt_off_outlined,
+          size: 32,
+          color: StockStyle.primary,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          catalogEmpty
+              ? 'Belum ada barang di katalog'
+              : 'Tidak ada barang yang cocok',
+          textAlign: TextAlign.center,
+          style: StockStyle.title,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          catalogEmpty
+              ? 'Tambahkan produk di Katalog untuk mulai memantau stok.'
+              : 'Ubah kata kunci pencarian atau filter kategori untuk melihat item lain.',
+          textAlign: TextAlign.center,
+          style: StockStyle.secondaryText,
+        ),
+        if (catalogEmpty) ...[
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: onAddItem,
+            style: FilledButton.styleFrom(
+              backgroundColor: StockStyle.primary,
+              minimumSize: const Size(0, 48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: StockStyle.radius,
+              ),
+            ),
+            child: const Text('Tambah Item'),
+          ),
+        ],
+      ],
+    ),
+  );
 }

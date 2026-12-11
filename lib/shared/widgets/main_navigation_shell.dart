@@ -20,6 +20,7 @@ class MainNavigationShell extends ConsumerWidget {
     final isHome = currentIndex == 0;
     final isCatalog = currentIndex == 1;
     final isTransaction = currentIndex == 2;
+    final isStock = currentIndex == 3;
     final usesOutlineIcons = isHome;
     final destinations = [
       NavigationDestination(
@@ -82,7 +83,7 @@ class MainNavigationShell extends ConsumerWidget {
       backgroundColor: isHome ? BerandaStyle.background : null,
       appBar: isCatalog || isTransaction
           ? null
-          : isHome
+          : isHome || isStock
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
           : AppBar(
               toolbarHeight: 48,
@@ -169,7 +170,7 @@ class MainNavigationShell extends ConsumerWidget {
                 child: navigation,
               ),
             )
-          : isCatalog || isTransaction
+          : isCatalog || isTransaction || isStock
           ? CatalogNavigationBar(
               selectedIndex: currentIndex,
               onDestinationSelected: selectDestination,
@@ -188,6 +189,8 @@ class CatalogNavigationBar extends StatelessWidget {
 
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
+
+  bool get _isStock => selectedIndex == 3;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -226,27 +229,42 @@ class CatalogNavigationBar extends StatelessWidget {
         child: NavigationBar(
           selectedIndex: selectedIndex,
           onDestinationSelected: onDestinationSelected,
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
+              icon: Icon(_isStock ? Icons.home : Icons.home_outlined),
               label: 'Beranda',
             ),
             NavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: _CatalogNavigationIcon(Icons.grid_view_outlined),
+              icon: Icon(
+                _isStock ? Icons.inventory_2 : Icons.grid_view_outlined,
+              ),
+              selectedIcon: const _CatalogNavigationIcon(
+                Icons.grid_view_outlined,
+              ),
               label: 'Katalog',
             ),
             NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: _CatalogNavigationIcon(Icons.receipt_long_outlined),
+              icon: Icon(
+                _isStock ? Icons.receipt_long : Icons.receipt_long_outlined,
+              ),
+              selectedIcon: const _CatalogNavigationIcon(
+                Icons.receipt_long_outlined,
+              ),
               label: 'Transaksi',
             ),
             NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
+              icon: Icon(
+                _isStock
+                    ? Icons.warehouse_outlined
+                    : Icons.inventory_2_outlined,
+              ),
+              selectedIcon: _isStock
+                  ? const _CatalogNavigationIcon(Icons.warehouse)
+                  : null,
               label: 'Stok',
             ),
             NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
+              icon: Icon(_isStock ? Icons.bar_chart : Icons.bar_chart_outlined),
               label: 'Laporan',
             ),
           ],

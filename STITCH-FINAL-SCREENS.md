@@ -93,6 +93,16 @@ Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak
   - Fungsi: ringkasan stok, alert stok menipis, dan entry point penyesuaian stok
   - Terkait issue: `#9`
 
+Untuk desain ulang Lihat Stok, gunakan ketiga layar terbaru di [proyek Stitch Stok](https://stitch.withgoogle.com/projects/18019388498942504283). [Issue #98](https://github.com/iqbalmaulana03/pujangga-pos/issues/98)
+
+| Layar | ID Stitch |
+| --- | --- |
+| Lihat Stok — Daftar Barang | `e2f0e2665f024a20b2ebd674e780fd13` |
+| Lihat Stok — Daftar Kosong | `9235da1e42e5474885eb14effd91b0b2` |
+| Lihat Stok — Detail & Riwayat | `0147fb2ff3aa481585b2cdf7f994fd3b` |
+
+Tab Stok memakai komponen header Beranda (logo toko, nama usaha, dan tombol Pengaturan) serta navigasi utama. Detail Stok memiliki tombol kembali. Label stok `Tersedia` memakai latar `#E7F5ED` dan teks `#14613E` dari Katalog.
+
 ### Alur Laporan
 
 - `Laporan (Margin Refined)`

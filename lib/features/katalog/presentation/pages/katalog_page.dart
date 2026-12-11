@@ -875,8 +875,8 @@ class _CatalogStatus extends StatelessWidget {
         : switch (CatalogStockLevel.of(item)) {
             CatalogStockLevel.available => (
               '$quantity stok tersedia',
-              const Color(0xFFE7F5ED),
-              const Color(0xFF14613E),
+              CatalogTheme.availableBackground,
+              CatalogTheme.availableText,
             ),
             CatalogStockLevel.low => (
               'Stok menipis · $quantity',

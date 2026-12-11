@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../domain/entities/stock_adjustment_request.dart';
 import '../../domain/entities/stock_item.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/stok_controller.dart';
+import '../stock_style.dart';
 
 class DetailStokPage extends ConsumerWidget {
   const DetailStokPage({required this.itemId, super.key});
@@ -17,226 +20,226 @@ class DetailStokPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final itemAsync = ref.watch(stockItemDetailProvider(itemId));
     final movementAsync = ref.watch(stockMovementDetailProvider(itemId));
+    void goBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(AppRoutes.stock);
+      }
+    }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Stok')),
+      backgroundColor: StockStyle.background,
+      appBar: AppBar(
+        leading: BackButton(color: StockStyle.ink, onPressed: goBack),
+        centerTitle: true,
+        title: const Text('Detail Stok'),
+        titleTextStyle: StockStyle.title.copyWith(fontSize: 18),
+        backgroundColor: Colors.white,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
       body: itemAsync.when(
         data: (item) {
-          if (item == null) {
-            return const _MissingItemState();
-          }
+          if (item == null) return _MissingItemState(onBack: goBack);
 
-          return movementAsync.when(
-            data: (movements) {
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-                children: [
-                  _ItemSummaryCard(item: item),
-                  const SizedBox(height: 16),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Aksi Stok',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Lakukan penyesuaian manual untuk koreksi stok opname, barang rusak, atau stok masuk.',
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodyMedium?.copyWith(height: 1.4),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: () => showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              builder: (context) {
-                                return _AdjustmentSheet(item: item);
-                              },
-                            ),
-                            icon: const Icon(Icons.tune_rounded),
-                            label: const Text('Sesuaikan Stok'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Histori Pergerakan',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (movements.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Icons.history_toggle_off_rounded,
-                              size: 42,
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'Belum ada histori stok',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Pergerakan stok dari transaksi dan penyesuaian manual akan muncul di sini.',
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _ItemSummaryCard(
+                        item: item,
+                        onAdjust: () => showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) => _AdjustmentSheet(item: item),
                         ),
                       ),
-                    )
-                  else
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          children: [
-                            for (
-                              var index = 0;
-                              index < movements.length;
-                              index++
-                            ) ...[
-                              _MovementTile(movement: movements[index]),
-                              if (index != movements.length - 1)
-                                const Divider(height: 24),
-                            ],
-                          ],
-                        ),
+                      const SizedBox(height: 24),
+                      Text(
+                        'Histori Pergerakan',
+                        style: StockStyle.title.copyWith(fontSize: 17),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                sliver: movementAsync.when(
+                  data: (movements) => movements.isEmpty
+                      ? const SliverToBoxAdapter(child: _EmptyHistory())
+                      : DecoratedSliver(
+                          decoration: StockStyle.panel,
+                          sliver: SliverList.builder(
+                            itemCount: movements.length,
+                            itemBuilder: (context, index) => Column(
+                              children: [
+                                if (index > 0)
+                                  const Divider(
+                                    height: 1,
+                                    color: StockStyle.line,
+                                  ),
+                                _MovementTile(
+                                  movement: movements[index],
+                                  unitLabel: item.unitLabel,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                  loading: () => const SliverToBoxAdapter(
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (_, _) => SliverToBoxAdapter(
+                    child: _ErrorState(
+                      title: 'Gagal memuat histori stok',
+                      onRetry: () =>
+                          ref.invalidate(stockMovementDetailProvider(itemId)),
                     ),
-                ],
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (error, _) => _ErrorState(message: error.toString()),
+                  ),
+                ),
+              ),
+            ],
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _ErrorState(message: error.toString()),
-      ),
-    );
-  }
-}
-
-class _ItemSummaryCard extends StatelessWidget {
-  const _ItemSummaryCard({required this.item});
-
-  final StockItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final stockTone = item.isLowStock
-        ? const Color(0xFF9C4F1A)
-        : const Color(0xFF11564F);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              item.name,
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _InfoPill(
-                  label: item.category,
-                  backgroundColor: const Color(0xFFECE5D8),
-                ),
-                _InfoPill(
-                  label: item.isActive ? 'Aktif' : 'Nonaktif',
-                  backgroundColor: item.isActive
-                      ? const Color(0xFFDDEEE7)
-                      : const Color(0xFFF0E0D4),
-                ),
-                if ((item.sku ?? '').isNotEmpty)
-                  _InfoPill(
-                    label: 'SKU ${item.sku}',
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: _SummaryStat(
-                    label: 'Stok Saat Ini',
-                    value:
-                        '${QuantityFormatter.format(item.currentStock)} ${item.unitLabel ?? 'pcs'}',
-                    accent: stockTone,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _SummaryStat(
-                    label: 'Harga Jual',
-                    value: CurrencyFormatter.format(item.sellingPrice),
-                    accent: const Color(0xFF11564F),
-                  ),
-                ),
-              ],
-            ),
-          ],
+        error: (_, _) => _ErrorState(
+          title: 'Gagal memuat detail stok',
+          onRetry: () {
+            ref.invalidate(stockItemDetailProvider(itemId));
+            ref.invalidate(stockMovementDetailProvider(itemId));
+          },
         ),
       ),
     );
   }
 }
 
-class _SummaryStat extends StatelessWidget {
-  const _SummaryStat({
-    required this.label,
-    required this.value,
-    required this.accent,
-  });
+class _ItemSummaryCard extends StatelessWidget {
+  const _ItemSummaryCard({required this.item, required this.onAdjust});
 
-  final String label;
-  final String value;
-  final Color accent;
+  final StockItem item;
+  final VoidCallback onAdjust;
 
   @override
   Widget build(BuildContext context) {
+    final level = StockLevel.of(item);
     return Container(
+      decoration: StockStyle.panel,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: accent,
+          Row(
+            spacing: 8,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      item.name,
+                      style: StockStyle.title.copyWith(fontSize: 21),
+                    ),
+                    Text(
+                      stockItemMetadata(item),
+                      style: StockStyle.secondaryText,
+                    ),
+                  ],
+                ),
+              ),
+              StockBadge(
+                label: item.isActive ? 'Aktif' : 'Nonaktif',
+                background: item.isActive
+                    ? StockStyle.selection
+                    : const Color(0xFFEEF0F2),
+                foreground: item.isActive
+                    ? StockStyle.primary
+                    : StockStyle.secondary,
+              ),
+            ],
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, color: StockStyle.line),
+          ),
+          Row(
+            spacing: 12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    const Text(
+                      'Stok Saat Ini',
+                      style: StockStyle.secondaryText,
+                    ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          stockQuantityWithUnit(
+                            item.currentStock,
+                            item.unitLabel,
+                          ),
+                          style: StockStyle.title.copyWith(
+                            fontSize: 24,
+                            fontFeatures: StockStyle.numbers,
+                          ),
+                        ),
+                        StockBadge.level(level),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 4,
+                  children: [
+                    const Text('Harga Jual', style: StockStyle.secondaryText),
+                    Text(
+                      CurrencyFormatter.format(item.sellingPrice),
+                      textAlign: TextAlign.end,
+                      style: StockStyle.title.copyWith(
+                        fontSize: 17,
+                        fontFeatures: StockStyle.numbers,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: onAdjust,
+            icon: const Icon(Icons.tune_rounded, size: 20),
+            label: const Text('Sesuaikan Stok'),
+            style: FilledButton.styleFrom(
+              backgroundColor: StockStyle.primary,
+              minimumSize: const Size(0, 48),
+              shape: const RoundedRectangleBorder(
+                borderRadius: StockStyle.radius,
+              ),
+              textStyle: const TextStyle(
+                fontFamily: 'Geist',
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -245,100 +248,161 @@ class _SummaryStat extends StatelessWidget {
   }
 }
 
-class _InfoPill extends StatelessWidget {
-  const _InfoPill({required this.label, required this.backgroundColor});
-
-  final String label;
-  final Color backgroundColor;
+class _EmptyHistory extends StatelessWidget {
+  const _EmptyHistory();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    decoration: StockStyle.panel,
+    padding: const EdgeInsets.all(24),
+    child: const Column(
+      children: [
+        Icon(
+          Icons.history_toggle_off_rounded,
+          size: 32,
+          color: StockStyle.secondary,
+        ),
+        SizedBox(height: 12),
+        Text('Belum ada histori stok', style: StockStyle.title),
+        SizedBox(height: 4),
+        Text(
+          'Pergerakan stok dari transaksi dan penyesuaian manual akan muncul di sini.',
+          textAlign: TextAlign.center,
+          style: StockStyle.secondaryText,
+        ),
+      ],
+    ),
+  );
 }
 
 class _MovementTile extends StatelessWidget {
-  const _MovementTile({required this.movement});
+  const _MovementTile({required this.movement, required this.unitLabel});
 
   final StockMovement movement;
+  final String? unitLabel;
 
   @override
   Widget build(BuildContext context) {
-    final isDecrease = movement.quantityChange < 0;
-    final accent = switch (movement.movementType) {
-      'manual_add' => const Color(0xFF11564F),
-      'manual_reduce' => const Color(0xFF9C4F1A),
-      'set_balance' => const Color(0xFF6B4A8B),
-      _ => const Color(0xFF5F5E5B),
+    final (label, icon) = switch ((
+      movement.movementType,
+      movement.referenceType,
+    )) {
+      ('stock_in', 'initial_stock') => (
+        'Stok awal katalog',
+        Icons.inventory_2_outlined,
+      ),
+      ('stock_in', _) => (
+        'Tambah stok dari katalog',
+        Icons.inventory_2_outlined,
+      ),
+      ('stock_out', _) => (
+        'Kurangi stok dari katalog',
+        Icons.inventory_2_outlined,
+      ),
+      ('catalog_edit', _) => (
+        'Perubahan stok dari katalog',
+        Icons.inventory_2_outlined,
+      ),
+      ('sale', _) => ('Penjualan', Icons.shopping_bag_outlined),
+      ('manual_add', _) => ('Tambah stok manual', Icons.add_box_outlined),
+      ('manual_reduce', _) => (
+        'Kurangi stok manual',
+        Icons.indeterminate_check_box_outlined,
+      ),
+      ('set_balance', _) => ('Set stok akhir', Icons.inventory_outlined),
+      _ => ('Pergerakan stok', Icons.history),
     };
-    final icon = switch (movement.movementType) {
-      'manual_add' => Icons.arrow_downward_rounded,
-      'manual_reduce' => Icons.arrow_upward_rounded,
-      'set_balance' => Icons.sync_alt_rounded,
-      _ => Icons.point_of_sale_outlined,
-    };
-    final quantityLabel =
-        '${isDecrease ? '' : '+'}${QuantityFormatter.format(movement.quantityChange)}';
+    final change = movement.quantityChange;
+    final direction = change > 0 ? '+' : '';
+    final deltaColor = change < 0
+        ? StockLevel.empty.foreground
+        : StockStyle.primary;
+    final notes = movement.notes?.trim();
+    final reference = movement.referenceId;
+    final transition =
+        '${QuantityFormatter.format(movement.quantityBefore)} → '
+        '${stockQuantityWithUnit(movement.quantityAfter, unitLabel)}';
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        spacing: 12,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: const Color(0xFFEEF0F2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: StockStyle.secondary, size: 20),
           ),
-          child: Icon(icon, color: accent),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _movementLabel(movement),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _formatDateTime(movement.createdAt),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Stok ${QuantityFormatter.format(movement.quantityBefore)} -> ${QuantityFormatter.format(movement.quantityAfter)}',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              if ((movement.notes ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  movement.notes!,
-                  style: Theme.of(context).textTheme.bodySmall,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                Row(
+                  spacing: 8,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Text(label, style: StockStyle.title),
+                    ),
+                    Flexible(
+                      flex: 2,
+                      child: Align(
+                        alignment: Alignment.topRight,
+                        child: Text(
+                          '$direction${stockQuantityWithUnit(change, unitLabel)}',
+                          textAlign: TextAlign.end,
+                          style: StockStyle.title.copyWith(
+                            color: deltaColor,
+                            fontFeatures: StockStyle.numbers,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                Row(
+                  spacing: 8,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _formatDateTime(movement.createdAt),
+                        style: StockStyle.secondaryText,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        transition,
+                        textAlign: TextAlign.end,
+                        style: StockStyle.secondaryText.copyWith(
+                          fontFeatures: StockStyle.numbers,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (reference != null)
+                  Text(
+                    movement.referenceType == 'transaction' ||
+                            movement.movementType == 'sale'
+                        ? 'Transaksi #$reference'
+                        : 'Referensi #$reference',
+                    style: StockStyle.secondaryText,
+                  ),
+                if (notes != null && notes.isNotEmpty)
+                  Text(notes, style: StockStyle.secondaryText),
               ],
-            ],
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          quantityLabel,
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: accent,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -381,9 +445,8 @@ class _AdjustmentSheetState extends ConsumerState<_AdjustmentSheet> {
             children: [
               Text(
                 'Sesuaikan Stok',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
               Text(
@@ -506,9 +569,8 @@ class _AdjustmentSheetState extends ConsumerState<_AdjustmentSheet> {
         return;
       }
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) {
         setState(() => _isSubmitting = false);
@@ -518,7 +580,9 @@ class _AdjustmentSheetState extends ConsumerState<_AdjustmentSheet> {
 }
 
 class _MissingItemState extends StatelessWidget {
-  const _MissingItemState();
+  const _MissingItemState({required this.onBack});
+
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -540,10 +604,7 @@ class _MissingItemState extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.of(context).maybePop(),
-              child: const Text('Kembali'),
-            ),
+            FilledButton(onPressed: onBack, child: const Text('Kembali')),
           ],
         ),
       ),
@@ -552,9 +613,10 @@ class _MissingItemState extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.message});
+  const _ErrorState({required this.title, required this.onRetry});
 
-  final String message;
+  final String title;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -566,41 +628,12 @@ class _ErrorState extends StatelessWidget {
           children: [
             const Icon(Icons.warning_amber_rounded, size: 48),
             const SizedBox(height: 16),
-            const Text(
-              'Gagal memuat detail stok',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(message, textAlign: TextAlign.center),
+            Text(title, style: StockStyle.title, textAlign: TextAlign.center),
+            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
         ),
       ),
     );
-  }
-}
-
-String _movementLabel(StockMovement movement) {
-  switch (movement.movementType) {
-    case 'manual_add':
-      return 'Tambah stok manual';
-    case 'manual_reduce':
-      return 'Kurangi stok manual';
-    case 'set_balance':
-      return 'Set stok akhir';
-    case 'stock_in':
-      return movement.referenceType == 'initial_stock'
-          ? 'Stok awal katalog'
-          : 'Tambah stok dari katalog';
-    case 'stock_out':
-      return 'Kurangi stok dari katalog';
-    case 'catalog_edit':
-      return 'Perubahan stok dari katalog';
-    case 'sale':
-      return movement.referenceId == null
-          ? 'Transaksi penjualan'
-          : 'Terjual pada transaksi #${movement.referenceId}';
-    default:
-      return 'Pergerakan stok';
   }
 }
 
