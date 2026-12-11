@@ -369,6 +369,10 @@ void main() {
     '720 dp keeps both panes available and a failed service save can be retried',
     (tester) async {
       await openCheckout(tester, width: 720);
+      final grid = tester.widget<GridView>(find.byType(GridView));
+      final columns =
+          grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(columns.crossAxisCount, 2);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Jasa'));
       await tester.pumpAndSettle();
       await tapText(tester, 'Bungkus Kado');

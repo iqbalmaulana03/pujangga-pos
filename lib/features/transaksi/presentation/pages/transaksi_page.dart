@@ -550,7 +550,10 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                     children: [
                       Expanded(
                         flex: 6,
-                        child: _buildCatalogPane(state, isMobile: false),
+                        child: _buildCatalogPane(
+                          state,
+                          columnCount: constraints.maxWidth >= 840 ? 3 : 2,
+                        ),
                       ),
                       const VerticalDivider(
                         width: 1,
@@ -566,7 +569,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                 } else {
                   return Scaffold(
                     backgroundColor: CatalogTheme.background,
-                    body: _buildCatalogPane(state, isMobile: true),
+                    body: _buildCatalogPane(state, columnCount: 2),
                     bottomNavigationBar: state.cartItems.isNotEmpty
                         ? _buildMobileStickyBottomBar(state)
                         : null,
@@ -624,7 +627,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     );
   }
 
-  Widget _buildCatalogPane(TransaksiState state, {required bool isMobile}) {
+  Widget _buildCatalogPane(TransaksiState state, {required int columnCount}) {
     final quantities = {
       for (final line in state.cartItems) line.item.id: line.quantity,
     };
@@ -771,7 +774,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                 : GridView.builder(
                     padding: const EdgeInsets.all(16),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: isMobile ? 2 : 3,
+                      crossAxisCount: columnCount,
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
                       mainAxisExtent:
