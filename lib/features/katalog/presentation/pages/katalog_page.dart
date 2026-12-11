@@ -28,7 +28,6 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
-  final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   KatalogController get _controller =>
       ref.read(katalogControllerProvider.notifier);
@@ -58,24 +57,21 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       value: SystemUiOverlayStyle.dark,
       child: Theme(
         data: CatalogTheme.of(context),
-        child: ScaffoldMessenger(
-          key: _messenger,
-          child: Scaffold(
-            backgroundColor: CatalogTheme.background,
-            body: SafeArea(
-              bottom: false,
-              child: catalog.when(
-                data: (state) =>
-                    _buildCatalog(state, isReloading: catalog.isLoading),
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, _) => Center(
-                  child: _CatalogMessage(
-                    icon: Icons.warning_amber_rounded,
-                    title: 'Gagal memuat katalog',
-                    action: FilledButton(
-                      onPressed: _controller.refresh,
-                      child: const Text('Muat Ulang'),
-                    ),
+        child: Scaffold(
+          backgroundColor: CatalogTheme.background,
+          body: SafeArea(
+            bottom: false,
+            child: catalog.when(
+              data: (state) =>
+                  _buildCatalog(state, isReloading: catalog.isLoading),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (_, _) => Center(
+                child: _CatalogMessage(
+                  icon: Icons.warning_amber_rounded,
+                  title: 'Gagal memuat katalog',
+                  action: FilledButton(
+                    onPressed: _controller.refresh,
+                    child: const Text('Muat Ulang'),
                   ),
                 ),
               ),
@@ -408,8 +404,8 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   }
 
   void _showStatusResult(String message, {bool failed = false}) {
-    _messenger.currentState
-      ?..removeCurrentSnackBar()
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
