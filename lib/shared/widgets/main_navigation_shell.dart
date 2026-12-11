@@ -8,6 +8,7 @@ import '../../app/router/app_router.dart';
 import '../../app/theme/catalog_theme.dart';
 import '../../core/services/app_startup_service.dart';
 import '../../features/beranda/presentation/beranda_style.dart';
+import '../../features/laporan/presentation/laporan_style.dart';
 
 class MainNavigationShell extends ConsumerWidget {
   const MainNavigationShell({required this.navigationShell, super.key});
@@ -21,7 +22,8 @@ class MainNavigationShell extends ConsumerWidget {
     final isCatalog = currentIndex == 1;
     final isTransaction = currentIndex == 2;
     final isStock = currentIndex == 3;
-    final usesOutlineIcons = isHome;
+    final isReport = currentIndex == 4;
+    final usesOutlineIcons = isHome || isReport;
     final destinations = [
       NavigationDestination(
         icon: const Icon(Icons.home_outlined),
@@ -30,7 +32,9 @@ class MainNavigationShell extends ConsumerWidget {
       ),
       NavigationDestination(
         icon: Icon(
-          usesOutlineIcons
+          isReport
+              ? Icons.inventory_2_outlined
+              : usesOutlineIcons
               ? Icons.grid_view_outlined
               : Icons.inventory_2_outlined,
         ),
@@ -55,9 +59,13 @@ class MainNavigationShell extends ConsumerWidget {
         selectedIcon: const Icon(Icons.warehouse),
         label: 'Stok',
       ),
-      const NavigationDestination(
-        icon: Icon(Icons.bar_chart_outlined),
-        selectedIcon: Icon(Icons.bar_chart),
+      NavigationDestination(
+        icon: Icon(
+          isReport ? Icons.insert_chart_outlined : Icons.bar_chart_outlined,
+        ),
+        selectedIcon: Icon(
+          isReport ? Icons.insert_chart_outlined : Icons.bar_chart,
+        ),
         label: 'Laporan',
       ),
     ];
@@ -71,80 +79,54 @@ class MainNavigationShell extends ConsumerWidget {
     }
 
     final navigation = NavigationBar(
-      height: isHome ? 64 : null,
-      backgroundColor: isHome ? Colors.white : null,
-      indicatorColor: isHome ? BerandaStyle.tint : null,
+      height: isHome || isReport ? 64 : null,
+      backgroundColor: isHome || isReport ? Colors.white : null,
+      indicatorColor: isReport
+          ? LaporanStyle.selection
+          : isHome
+          ? BerandaStyle.tint
+          : null,
       selectedIndex: currentIndex,
       destinations: destinations,
       onDestinationSelected: selectDestination,
     );
 
     return Scaffold(
-      backgroundColor: isHome ? BerandaStyle.background : null,
+      backgroundColor: isReport
+          ? LaporanStyle.background
+          : isHome
+          ? BerandaStyle.background
+          : null,
       appBar: isCatalog || isTransaction
           ? null
           : isHome || isStock
           ? _BerandaHeader(name: profile?.businessName, logoPath: logoPath)
           : AppBar(
-              toolbarHeight: 48,
-              backgroundColor: const Color(0xFFF8FAF8),
+              automaticallyImplyLeading: false,
+              toolbarHeight: 44,
+              titleSpacing: 16,
+              backgroundColor: LaporanStyle.background,
               elevation: 0,
               scrolledUnderElevation: 0,
-              titleSpacing: 16,
-              leadingWidth: 48,
-              leading: IconButton(
-                icon: const Icon(Icons.menu, color: Color(0xFF0D5C56)),
-                onPressed: () {
-                  context.push(AppRoutes.settings);
-                },
-              ),
               title: const Text(
-                'Pujangga-POS',
+                'Laporan',
                 style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0D5C56),
-                ),
-              ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: Tooltip(
-                    message: 'Pengaturan',
-                    child: GestureDetector(
-                      onTap: () => context.push(AppRoutes.settings),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFBEC9C6)),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: BusinessLogo(path: logoPath, iconSize: 18),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(1),
-                child: Divider(
-                  height: 1,
-                  thickness: 1,
-                  color: Color(0xFFBEC9C6),
+                  fontFamily: 'Geist',
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: LaporanStyle.ink,
                 ),
               ),
             ),
       body: navigationShell,
-      bottomNavigationBar: isHome
+      bottomNavigationBar: isHome || isReport
           ? DecoratedBox(
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: BerandaStyle.line)),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: isReport ? LaporanStyle.outline : BerandaStyle.line,
+                  ),
+                ),
               ),
               child: NavigationBarTheme(
                 data: NavigationBarThemeData(
@@ -152,8 +134,12 @@ class MainNavigationShell extends ConsumerWidget {
                     (states) => IconThemeData(
                       size: 21,
                       color: states.contains(WidgetState.selected)
-                          ? BerandaStyle.primary
-                          : BerandaStyle.muted,
+                          ? (isReport
+                                ? LaporanStyle.accent
+                                : BerandaStyle.primary)
+                          : (isReport
+                                ? LaporanStyle.secondary
+                                : BerandaStyle.muted),
                     ),
                   ),
                   labelTextStyle: WidgetStateProperty.resolveWith(
@@ -162,8 +148,12 @@ class MainNavigationShell extends ConsumerWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: states.contains(WidgetState.selected)
-                          ? BerandaStyle.primary
-                          : BerandaStyle.muted,
+                          ? (isReport
+                                ? LaporanStyle.accent
+                                : BerandaStyle.primary)
+                          : (isReport
+                                ? LaporanStyle.secondary
+                                : BerandaStyle.muted),
                     ),
                   ),
                 ),
