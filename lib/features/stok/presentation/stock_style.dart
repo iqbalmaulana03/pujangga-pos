@@ -96,10 +96,13 @@ class StockBadge extends StatelessWidget {
   );
 }
 
-String stockQuantityWithUnit(double quantity, String? unitLabel) {
+String stockUnitLabel(String? unitLabel) {
   final unit = unitLabel?.trim();
-  return '${QuantityFormatter.format(quantity)} ${unit == null || unit.isEmpty ? 'pcs' : unit}';
+  return unit == null || unit.isEmpty ? 'pcs' : unit;
 }
+
+String stockQuantityWithUnit(double quantity, String? unitLabel) =>
+    '${QuantityFormatter.format(quantity)} ${stockUnitLabel(unitLabel)}';
 
 String stockItemMetadata(StockItem item) {
   final sku = item.sku?.trim();

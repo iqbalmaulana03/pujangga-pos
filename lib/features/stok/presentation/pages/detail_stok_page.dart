@@ -5,11 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
-import '../../domain/entities/stock_adjustment_request.dart';
 import '../../domain/entities/stock_item.dart';
 import '../../domain/entities/stock_movement.dart';
 import '../controllers/stok_controller.dart';
 import '../stock_style.dart';
+import '../widgets/stock_adjustment_sheet.dart';
 
 class DetailStokPage extends ConsumerWidget {
   const DetailStokPage({required this.itemId, super.key});
@@ -53,11 +53,8 @@ class DetailStokPage extends ConsumerWidget {
                     children: [
                       _ItemSummaryCard(
                         item: item,
-                        onAdjust: () => showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          builder: (_) => _AdjustmentSheet(item: item),
-                        ),
+                        onAdjust: () =>
+                            StockAdjustmentSheet.show(context, item),
                       ),
                       const SizedBox(height: 24),
                       Text(
@@ -404,178 +401,6 @@ class _MovementTile extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-class _AdjustmentSheet extends ConsumerStatefulWidget {
-  const _AdjustmentSheet({required this.item});
-
-  final StockItem item;
-
-  @override
-  ConsumerState<_AdjustmentSheet> createState() => _AdjustmentSheetState();
-}
-
-class _AdjustmentSheetState extends ConsumerState<_AdjustmentSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _quantityController = TextEditingController();
-  final _notesController = TextEditingController();
-  String _adjustmentType = 'manual_add';
-  bool _isSubmitting = false;
-
-  @override
-  void dispose() {
-    _quantityController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Sesuaikan Stok',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                widget.item.name,
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 20),
-              DropdownButtonFormField<String>(
-                initialValue: _adjustmentType,
-                decoration: const InputDecoration(
-                  labelText: 'Jenis penyesuaian',
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'manual_add',
-                    child: Text('Tambah stok'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'manual_reduce',
-                    child: Text('Kurangi stok'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'set_balance',
-                    child: Text('Set stok akhir'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() => _adjustmentType = value);
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _quantityController,
-                keyboardType: TextInputType.numberWithOptions(
-                  decimal: true,
-                  signed: _adjustmentType == 'set_balance',
-                ),
-                decoration: InputDecoration(
-                  labelText: _adjustmentType == 'set_balance'
-                      ? 'Stok akhir'
-                      : 'Jumlah penyesuaian',
-                ),
-                validator: (value) {
-                  final quantity = QuantityFormatter.parse(
-                    value,
-                    allowNegative: _adjustmentType == 'set_balance',
-                  );
-                  if (quantity == null) {
-                    return 'Masukkan angka yang valid.';
-                  }
-                  if (_adjustmentType != 'set_balance' && quantity == 0) {
-                    return 'Jumlah harus lebih dari 0.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _notesController,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Catatan',
-                  hintText: 'Contoh: stok opname, barang rusak, restock pagi',
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _isSubmitting ? null : _submit,
-                  child: Text(
-                    _isSubmitting ? 'Menyimpan...' : 'Simpan Penyesuaian',
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    setState(() => _isSubmitting = true);
-    try {
-      await ref
-          .read(stokControllerProvider.notifier)
-          .submitAdjustment(
-            StockAdjustmentRequest(
-              itemId: widget.item.id,
-              adjustmentType: _adjustmentType,
-              quantity: QuantityFormatter.parse(
-                _quantityController.text,
-                allowNegative: _adjustmentType == 'set_balance',
-              )!,
-              notes: _notesController.text.trim().isEmpty
-                  ? null
-                  : _notesController.text.trim(),
-            ),
-          );
-
-      if (!mounted) {
-        return;
-      }
-
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Penyesuaian stok berhasil disimpan.')),
-      );
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
   }
 }
 
