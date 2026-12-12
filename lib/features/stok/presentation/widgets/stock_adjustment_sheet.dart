@@ -5,6 +5,7 @@ import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../../../core/utils/scaled_arithmetic.dart';
+import '../../../pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
 import '../../domain/entities/stock_adjustment_request.dart';
 import '../../domain/entities/stock_item.dart';
 import '../controllers/stok_controller.dart';
@@ -83,9 +84,17 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     final item = widget.item;
     final unit = stockUnitLabel(item.unitLabel);
     final isSetBalance = _adjustmentType == 'set_balance';
+    final isReduction = _adjustmentType == 'manual_reduce';
+    final settings = isReduction ? ref.watch(appSettingsProvider) : null;
     final quantityLabel = isSetBalance ? 'Stok akhir' : 'Jumlah penyesuaian';
-    final input = _readQuantity();
+    final input = _readQuantity(
+      allowNegativeStock: switch (settings) {
+        AsyncData(:final value, isLoading: false) => value.stockAllowNegative,
+        _ => null,
+      },
+    );
     final nextStock = input.nextStock;
+    final quantity = input.quantity;
 
     return PopScope(
       canPop: !_isSubmitting,
@@ -167,6 +176,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                     onChanged: _isSubmitting
                         ? null
                         : (value) => setState(() {
+                            if (isSetBalance != (value == 'set_balance')) {
+                              _quantityController.clear();
+                              _quantityEdited = false;
+                            }
                             _adjustmentType = value!;
                             _saveError = null;
                           }),
@@ -218,7 +231,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                       ),
                     ],
                   ),
-                  if (nextStock != null) ...[
+                  if (isSetBalance || isReduction || nextStock != null) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -243,8 +256,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                                 maxWidth: constraints.maxWidth * 0.45,
                               ),
                               child: Text(
-                                '${QuantityFormatter.format(item.currentStock)} → '
-                                '${stockQuantityWithUnit(nextStock, item.unitLabel)}',
+                                nextStock == null && !isSetBalance
+                                    ? '—'
+                                    : '${QuantityFormatter.format(item.currentStock)} → '
+                                          '${nextStock == null ? '—' : stockQuantityWithUnit(nextStock, item.unitLabel)}',
                                 textAlign: TextAlign.end,
                                 style: StockStyle.title.copyWith(
                                   fontFeatures: StockStyle.numbers,
@@ -266,9 +281,20 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                       enabled: !_isSubmitting,
                       minLines: 2,
                       maxLines: 4,
-                      decoration: _inputDecoration,
+                      decoration: isReduction
+                          ? _inputDecoration.copyWith(
+                              hintText: 'Tambahkan catatan penyesuaian...',
+                            )
+                          : _inputDecoration,
                     ),
                   ),
+                  if (settings?.hasError == true)
+                    TextButton(
+                      onPressed: () => ref.invalidate(appSettingsProvider),
+                      child: const Text(
+                        'Gagal memuat pengaturan stok. Coba lagi',
+                      ),
+                    ),
                   if (_saveError case final error?) ...[
                     const SizedBox(height: 12),
                     Semantics(
@@ -287,9 +313,9 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                         borderRadius: BorderRadius.all(Radius.circular(8)),
                       ),
                     ),
-                    onPressed: _isSubmitting || input.quantity == null
+                    onPressed: _isSubmitting || quantity == null
                         ? null
-                        : () => _submit(input.quantity!),
+                        : () => _submit(quantity),
                     child: Text(
                       _isSubmitting ? 'Menyimpan...' : 'Simpan Penyesuaian',
                     ),
@@ -309,7 +335,9 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     borderRadius: BorderRadius.circular(8),
   );
 
-  ({double? quantity, double? nextStock, String? error}) _readQuantity() {
+  ({double? quantity, double? nextStock, String? error}) _readQuantity({
+    required bool? allowNegativeStock,
+  }) {
     final isSetBalance = _adjustmentType == 'set_balance';
     final quantity = QuantityFormatter.parse(
       _quantityController.text,
@@ -329,15 +357,31 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
         error: 'Jumlah harus lebih dari 0.',
       );
     }
-    if (_adjustmentType != 'manual_add') {
-      return (quantity: quantity, nextStock: null, error: null);
-    }
     try {
       final normalized = ScaledArithmetic.inputQuantity(quantity);
-      final nextStock = ScaledArithmetic.addQuantity(
-        widget.item.currentStock,
-        normalized,
-      );
+      if (isSetBalance) {
+        return (quantity: normalized, nextStock: normalized, error: null);
+      }
+      final item = widget.item;
+      final isReduction = _adjustmentType == 'manual_reduce';
+      if (isReduction) {
+        if (allowNegativeStock == null) {
+          return (quantity: null, nextStock: null, error: null);
+        }
+        if (!allowNegativeStock && normalized > item.currentStock) {
+          final available = stockQuantityWithUnit(
+            item.currentStock,
+            item.unitLabel,
+          );
+          return (
+            quantity: null,
+            nextStock: null,
+            error: 'Jumlah melebihi stok yang tersedia ($available).',
+          );
+        }
+      }
+      final delta = isReduction ? -normalized : normalized;
+      final nextStock = ScaledArithmetic.addQuantity(item.currentStock, delta);
       return (quantity: normalized, nextStock: nextStock, error: null);
     } on FormatException catch (error) {
       return (quantity: null, nextStock: null, error: error.message);
