@@ -48,7 +48,7 @@ Use these locked Stitch screens as the implementation baseline:
 - New Transaction: `Transaksi Baru` - `20c72054c3824a1ab13cf4a2497158be`
 - Transaction Success: `Transaksi Berhasil (Refined)` - `5850c03fe09249a58f10b4d3073297d1`
 - Stock: `Manajemen Stok (Refined)` - `492ac73ccb0c49a7aa4277b70cef2b67`
-- Reports: `Laporan (Margin Refined)` - `0b87761dc37d4db3a89f40a1fdca0232`
+- Reports: `Laporan — Fokus Transaksi (Ringkas)` - `f7a19b1b62bd444c93b8cb8598d854ab`
 - Transaction History: `Riwayat Transaksi (Refined)` - `bc9d71eefe764dabbb279f9f8cadb250`
 - Transaction History Empty State: `Riwayat Transaksi (Kosong)` - `fe7da2c17da346fd929e40456b61eae1`
 - Transaction Detail: `Detail Transaksi` - `4d7d925fe610423880d0eafb586073ba`

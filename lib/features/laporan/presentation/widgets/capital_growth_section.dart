@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
 import '../controllers/laporan_controller.dart';
+import '../laporan_style.dart';
 
 class CapitalGrowthSection extends ConsumerWidget {
   const CapitalGrowthSection({super.key});
@@ -20,13 +21,20 @@ class CapitalGrowthSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(label: Text('Kumulatif')),
+            ),
+            const SizedBox(height: 8),
             // ROI Card
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBEC9C6).withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: LaporanStyle.outline.withValues(alpha: 0.3),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.02),
@@ -38,40 +46,53 @@ class CapitalGrowthSection extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       const Text(
-                        'Return on Capital (ROI)',
+                        'Pengembalian Modal (ROI)',
                         style: TextStyle(
-                          fontFamily: 'Inter',
+                          fontFamily: 'Geist',
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF3F4947),
+                          color: LaporanStyle.secondary,
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: isPositive ? const Color(0xFFDDEEE7) : const Color(0xFFFFDAD6),
+                          color: isPositive
+                              ? LaporanStyle.selection
+                              : const Color(0xFFFFDAD6),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              isPositive ? Icons.trending_up : Icons.trending_down,
+                              isPositive
+                                  ? Icons.trending_up
+                                  : Icons.trending_down,
                               size: 14,
-                              color: isPositive ? const Color(0xFF0D5C56) : const Color(0xFFBA1A1A),
+                              color: isPositive
+                                  ? LaporanStyle.accent
+                                  : LaporanStyle.negative,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${roi.abs().toStringAsFixed(1)}%',
+                              '${roi.toStringAsFixed(1).replaceAll('.', ',')}%',
                               style: TextStyle(
-                                fontFamily: 'Inter',
+                                fontFamily: 'Geist',
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: isPositive ? const Color(0xFF0D5C56) : const Color(0xFFBA1A1A),
+                                color: isPositive
+                                    ? LaporanStyle.accent
+                                    : LaporanStyle.negative,
                               ),
                             ),
                           ],
@@ -81,37 +102,43 @@ class CapitalGrowthSection extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    CurrencyFormatter.format(metrics.netCapitalValue - metrics.initialCapital),
+                    CurrencyFormatter.format(
+                      metrics.netCapitalValue - metrics.initialCapital,
+                    ),
                     style: const TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: 'Geist',
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF191C1C),
+                      color: LaporanStyle.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Laba Bersih Berjalan',
+                    'Pertumbuhan Kapital',
                     style: TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: 'Geist',
                       fontSize: 11,
-                      color: Color(0xFF3F4947),
+                      color: LaporanStyle.secondary,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF4F7F6),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      'Total Kapital (Kas+Stok): ${CurrencyFormatter.format(metrics.netCapitalValue)}',
+                      'Modal Tercatat: ${CurrencyFormatter.format(metrics.initialCapital)}\n'
+                      'Nilai Modal Saat Ini (Kas + Stok): ${CurrencyFormatter.format(metrics.netCapitalValue)}',
                       style: const TextStyle(
-                        fontFamily: 'Inter',
+                        fontFamily: 'Geist',
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF3F4947),
+                        color: LaporanStyle.secondary,
                       ),
                     ),
                   ),
@@ -126,18 +153,20 @@ class CapitalGrowthSection extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFBEC9C6).withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: LaporanStyle.outline.withValues(alpha: 0.3),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Pertumbuhan Kapital',
+                    'Riwayat Pertumbuhan Kapital',
                     style: TextStyle(
-                      fontFamily: 'Inter',
+                      fontFamily: 'Geist',
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF191C1C),
+                      color: LaporanStyle.ink,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -149,9 +178,13 @@ class CapitalGrowthSection extends ConsumerWidget {
                         for (final cap in metrics.historicalCapitals) {
                           if (cap > maxY) maxY = cap;
                         }
-                        
+
                         final groups = <BarChartGroupData>[];
-                        for (int i = 0; i < metrics.historicalCapitals.length; i++) {
+                        for (
+                          int i = 0;
+                          i < metrics.historicalCapitals.length;
+                          i++
+                        ) {
                           final cap = metrics.historicalCapitals[i];
                           groups.add(
                             BarChartGroupData(
@@ -159,24 +192,30 @@ class CapitalGrowthSection extends ConsumerWidget {
                               barRods: [
                                 BarChartRodData(
                                   toY: cap,
-                                  color: const Color(0xFFBEC9C6),
+                                  color: LaporanStyle.outline,
                                   width: 20,
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(4),
+                                  ),
                                 ),
                               ],
                             ),
                           );
                         }
-                        
+
                         groups.add(
                           BarChartGroupData(
                             x: metrics.historicalCapitals.length,
                             barRods: [
                               BarChartRodData(
                                 toY: metrics.netCapitalValue,
-                                color: isPositive ? const Color(0xFF0D5C56) : const Color(0xFFBA1A1A),
+                                color: isPositive
+                                    ? LaporanStyle.accent
+                                    : LaporanStyle.negative,
                                 width: 20,
-                                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(4),
+                                ),
                               ),
                             ],
                           ),
@@ -189,18 +228,19 @@ class CapitalGrowthSection extends ConsumerWidget {
                             barTouchData: BarTouchData(
                               enabled: true,
                               touchTooltipData: BarTouchTooltipData(
-                                getTooltipColor: (_) => const Color(0xFF191C1C),
-                                getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                                  return BarTooltipItem(
-                                    CurrencyFormatter.format(rod.toY),
-                                    const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      fontFamily: 'Inter',
-                                    ),
-                                  );
-                                },
+                                getTooltipColor: (_) => LaporanStyle.ink,
+                                getTooltipItem:
+                                    (group, groupIndex, rod, rodIndex) {
+                                      return BarTooltipItem(
+                                        CurrencyFormatter.format(rod.toY),
+                                        const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          fontFamily: 'Geist',
+                                        ),
+                                      );
+                                    },
                               ),
                             ),
                             titlesData: FlTitlesData(
@@ -211,11 +251,14 @@ class CapitalGrowthSection extends ConsumerWidget {
                                   getTitlesWidget: (value, meta) {
                                     final index = value.toInt();
                                     String text = '';
-                                    if (index == 0 && metrics.historicalCapitals.length == 1) {
+                                    if (index == 0 &&
+                                        metrics.historicalCapitals.length ==
+                                            1) {
                                       text = 'Modal';
                                     } else if (index == 0) {
                                       text = 'Awal';
-                                    } else if (index == metrics.historicalCapitals.length) {
+                                    } else if (index ==
+                                        metrics.historicalCapitals.length) {
                                       text = 'Skrg';
                                     } else {
                                       text = 'H-$index';
@@ -225,10 +268,10 @@ class CapitalGrowthSection extends ConsumerWidget {
                                       child: Text(
                                         text,
                                         style: const TextStyle(
-                                          color: Color(0xFF3F4947),
+                                          color: LaporanStyle.secondary,
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
-                                          fontFamily: 'Inter',
+                                          fontFamily: 'Geist',
                                         ),
                                       ),
                                     );
@@ -260,7 +303,7 @@ class CapitalGrowthSection extends ConsumerWidget {
                             barGroups: groups,
                           ),
                         );
-                      }
+                      },
                     ),
                   ),
                 ],
@@ -269,19 +312,21 @@ class CapitalGrowthSection extends ConsumerWidget {
           ],
         );
       },
-      loading: () => const Center(child: Padding(
-        padding: EdgeInsets.all(24.0),
-        child: CircularProgressIndicator(),
-      )),
-      error: (error, _) => Container(
+      loading: () => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.0),
+          child: CircularProgressIndicator(),
+        ),
+      ),
+      error: (_, _) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: const Color(0xFFFFDAD6),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
-          'Gagal memuat metrik kapital: $error',
-          style: const TextStyle(color: Color(0xFFBA1A1A)),
+          'Gagal memuat metrik kapital.',
+          style: const TextStyle(color: LaporanStyle.negative),
         ),
       ),
     );
