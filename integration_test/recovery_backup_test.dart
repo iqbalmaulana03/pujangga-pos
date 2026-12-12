@@ -118,6 +118,11 @@ void main() {
       final database = _DisposableDatabase(p.join(root.path, 'active.sqlite'));
       expect(p.isWithin(root.path, await database.databasePath()), isTrue);
       final db = await database.database();
+      expect(
+        (await db.rawQuery('PRAGMA database_list'))
+            .singleWhere((row) => row['name'] == 'main')['file'],
+        await database.databasePath(),
+      );
       final stamp = DateTime.now().toIso8601String();
       await db.insert('business_profile', {
         'business_name': 'Issue 56 Synthetic',
@@ -255,6 +260,8 @@ void main() {
       };
       await scrollTo('Pulihkan Data');
       await tester.tap(find.text('Pulihkan Data').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih File Cadangan'));
       await waitFor(() => find.text('Pulihkan Data?').evaluate().isNotEmpty);
       await tester.tap(find.widgetWithText(FilledButton, 'Pulihkan Data'));
       await confirmRecoverySnapshot(tester);
@@ -315,6 +322,8 @@ void main() {
       await settings();
       await scrollTo('Pulihkan Data');
       await tester.tap(find.text('Pulihkan Data').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih File Cadangan'));
       await waitFor(() => find.text('Pulihkan Data?').evaluate().isNotEmpty);
       await tester.tap(find.widgetWithText(FilledButton, 'Pulihkan Data'));
       await confirmRecoverySnapshot(tester);
@@ -379,7 +388,9 @@ void main() {
         hasLength(1),
       );
       await settings();
-      await scrollTo('Cadangan Pemulihan');
+      await scrollTo('Pulihkan Data');
+      await tester.tap(find.text('Pulihkan Data'));
+      await tester.pumpAndSettle();
       await screenshot('settings');
       await tester.tap(find.text('Cadangan Pemulihan'));
       await waitFor(

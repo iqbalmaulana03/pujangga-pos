@@ -155,7 +155,7 @@ void main() {
 
     Future<void> settings() async {
       if (find.byType(PengaturanPage).evaluate().isEmpty) {
-        await tester.tap(find.byIcon(Icons.menu).first);
+        await tester.tap(find.byTooltip('Pengaturan'));
         await tester.pumpAndSettle();
       }
       await tester.scrollUntilVisible(
@@ -179,6 +179,8 @@ void main() {
               file.endsWith('/valid-schema-16.json'));
       await settings();
       await tapText('Pulihkan Data');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih File Cadangan'));
       await waitFor(
         () => !container.read(pengaturanRestoreControllerProvider).isLoading,
         'backup inspection completes',
