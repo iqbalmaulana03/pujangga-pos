@@ -275,7 +275,9 @@ void main() {
   }
 
   Future<void> openCurrencyDialog(WidgetTester tester) async {
-    await tester.tap(find.text('Mata Uang'));
+    // The dialog completes with a selection, then the page saves through FFI.
+    // Register that continuation outside the widget test's fake clock.
+    await tester.runAsync(() => tester.tap(find.text('Mata Uang')));
     await tester.pumpAndSettle();
   }
 
@@ -348,6 +350,8 @@ void main() {
         await openCurrencyDialog(tester);
         await tester.runAsync(() async {
           await tester.tap(find.text(r'US Dollar (USD) - $'));
+          // Let the dialog result reach the page before reading the save future.
+          await Future<void>.delayed(Duration.zero);
           // Wait on the actual controller operation rather than a timer.
           await ref
               .read(pengaturanSettingsControllerProvider.future)
