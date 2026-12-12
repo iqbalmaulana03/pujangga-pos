@@ -165,6 +165,11 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Terkait issue: `#104`
   - [Proyek Stitch](https://stitch.withgoogle.com/projects/17270849819780921036)
 
+- [`Pilih Mata Uang`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=b1d6b210a2424bc2a1fc46238a3e5c7f)
+  - Screen ID: `b1d6b210a2424bc2a1fc46238a3e5c7f`
+  - Fungsi: dialog IDR, USD, dan SGD dari Preferensi Operasional dengan pembatasan perubahan mata uang dari #73.
+  - Terkait issue: `#106`
+
 ## 2. Aturan Navigasi Final
 
 - Bottom navigation final harus konsisten dengan 5 item:
