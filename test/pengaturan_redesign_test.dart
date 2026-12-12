@@ -96,7 +96,91 @@ void main() {
     expect(repository.value.defaultTaxPercent, 11.25);
     expect(repository.value.autoPrintReceipt, isTrue);
     expect(find.text('11.25%'), findsOneWidget);
+
+    await tester.tap(tax);
+    await tester.pumpAndSettle();
+    expect(find.text('11.25'), findsOneWidget);
   });
+
+  testWidgets(
+    'Pajak Default menolak input tidak valid dan Batal tidak menulis',
+    (tester) async {
+      final repository = _SettingsRepository();
+      await _openSettings(tester, repository: repository);
+      final tax = find.text('Pajak Default');
+      await _showRow(tester, tax);
+      await tester.tap(tax);
+      await tester.pumpAndSettle();
+
+      final field = find.byType(TextFormField);
+      final input = tester.widget<TextField>(find.byType(TextField));
+      final save = find.widgetWithText(FilledButton, 'Simpan');
+      expect(
+        input.keyboardType,
+        const TextInputType.numberWithOptions(decimal: true),
+      );
+      expect(find.text('%'), findsOneWidget);
+      expect(find.text('Masukkan angka 0–100.'), findsOneWidget);
+
+      for (final invalid in ['', '-1', '100,01', 'abc', 'NaN', 'Infinity']) {
+        await tester.enterText(field, invalid);
+        await tester.pumpAndSettle();
+        expect(find.text('Masukkan angka valid 0–100.'), findsOneWidget);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      }
+
+      await tester.enterText(field, '11.25');
+      await tester.pumpAndSettle();
+      expect(find.text('Masukkan angka valid 0–100.'), findsNothing);
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(repository.writes, 0);
+      expect(find.text('7.5%'), findsOneWidget);
+    },
+  );
+
+  for (final (size, rate) in [
+    (const Size(360, 640), 0),
+    (const Size(390, 844), 100),
+  ]) {
+    testWidgets('Pajak Default menyimpan $rate% dengan keyboard pada $size', (
+      tester,
+    ) async {
+      final repository = _SettingsRepository();
+      await _openSettings(tester, size: size, repository: repository);
+      addTearDown(tester.view.resetViewInsets);
+      final tax = find.text('Pajak Default');
+      await _showRow(tester, tax);
+      await tester.tap(tax);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextFormField), '$rate');
+      final keyboardHeight = 300 * tester.view.devicePixelRatio;
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboardHeight);
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Simpan');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.widgetWithText(TextButton, 'Batal').hitTestable(),
+        findsOneWidget,
+      );
+      expect(save.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomRight(save).dy,
+        lessThanOrEqualTo(size.height - 300),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(save);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(repository.writes, 1);
+      expect(repository.value.defaultTaxPercent, rate);
+      expect(find.text('$rate%'), findsOneWidget);
+    });
+  }
 }
 
 Future<void> _showRow(WidgetTester tester, Finder row) async {
@@ -142,6 +226,8 @@ Future<void> _openSettings(
 }
 
 class _SettingsRepository implements SettingsRepository {
+  int writes = 0;
+
   AppSettings value = const AppSettings(
     currencyCode: 'IDR',
     currencySymbol: 'Rp',
@@ -154,6 +240,7 @@ class _SettingsRepository implements SettingsRepository {
 
   @override
   Future<void> saveSettings(AppSettings settings) async {
+    writes++;
     value = settings;
   }
 }

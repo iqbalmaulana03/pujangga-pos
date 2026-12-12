@@ -21,6 +21,7 @@ import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
+import '../widgets/default_tax_dialog.dart';
 import 'edit_profil_usaha_page.dart';
 
 // Colors from the Settings frame. Geist and the blue accent match Katalog.
@@ -568,60 +569,12 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   String _taxText(double percent) =>
       percent.toString().replaceFirst(RegExp(r'\.0$'), '');
 
-  double? _parseTax(String? input) =>
-      double.tryParse((input ?? '').trim().replaceAll(',', '.'));
-
   Future<void> _showTaxDialog(AppSettings settings) async {
-    final formKey = GlobalKey<FormState>();
-
     final parsedTax = await showDialog<double>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text(
-            'Atur Pajak Default (%)',
-            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold),
-          ),
-          content: Form(
-            key: formKey,
-            child: TextFormField(
-              initialValue: _taxText(settings.defaultTaxPercent),
-              onSaved: (value) => Navigator.pop(context, _parseTax(value)),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Persentase Pajak'),
-              validator: (v) {
-                final val = _parseTax(v);
-                if (val == null || !val.isFinite || val < 0 || val > 100) {
-                  return 'Masukkan angka valid 0 - 100';
-                }
-                return null;
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: Color(0xFF3F4947)),
-              ),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  formKey.currentState!.save();
-                }
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D5C56),
-              ),
-              child: const Text('Simpan'),
-            ),
-          ],
-        );
-      },
+      barrierColor: const Color(0x59051E2C),
+      builder: (context) =>
+          DefaultTaxDialog(initialValue: _taxText(settings.defaultTaxPercent)),
     );
     if (mounted && parsedTax != null) {
       await _handleSettingsSubmit(
