@@ -21,6 +21,7 @@ import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
+import '../widgets/modal_awal_usaha_dialog.dart';
 import 'edit_profil_usaha_page.dart';
 
 // Colors from the Settings frame. Geist and the blue accent match Katalog.
@@ -41,31 +42,6 @@ class PengaturanPage extends ConsumerStatefulWidget {
 }
 
 class _PengaturanPageState extends ConsumerState<PengaturanPage> {
-  Future<bool> _handleProfileSubmit(BusinessProfile profile) async {
-    try {
-      await ref.read(pengaturanProfilControllerProvider.notifier).save(profile);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profil usaha berhasil diperbarui.')),
-        );
-      }
-      return true;
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e is AppException
-                  ? e.message
-                  : 'Profil belum tersimpan. Coba lagi.',
-            ),
-          ),
-        );
-      }
-      return false;
-    }
-  }
-
   Future<void> _handleSettingsSubmit(AppSettings settings) async {
     try {
       await ref
@@ -427,75 +403,28 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     }
   }
 
-  void _showModalAwalUsahaDialog(BusinessProfile profile) {
-    final controller = TextEditingController(
-      text: profile.modalAwalUsaha?.toStringAsFixed(0) ?? '',
-    );
-    final formKey = GlobalKey<FormState>();
-
-    showDialog(
+  Future<void> _showModalAwalUsahaDialog(
+    BusinessProfile profile,
+    AppSettings settings,
+  ) async {
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          title: const Text(
-            'Modal Awal Usaha',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0D5C56),
-            ),
-          ),
-          content: Form(
-            key: formKey,
-            child: TextFormField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Jumlah Modal (${CurrencyFormatter.symbol})',
-                hintText: 'e.g. 5000000',
-              ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Modal awal wajib diisi';
-                }
-                final parsed = double.tryParse(v.trim());
-                if (parsed == null || parsed < 0) {
-                  return 'Modal awal harus berupa angka >= 0';
-                }
-                return null;
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: Color(0xFF3F4947)),
-              ),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (formKey.currentState!.validate()) {
-                  final parsed = double.parse(controller.text.trim());
-                  _handleProfileSubmit(
-                    profile.copyWith(modalAwalUsaha: parsed),
-                  );
-                  Navigator.pop(context);
-                }
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D5C56),
-              ),
-              child: const Text('Simpan'),
-            ),
-          ],
-        );
-      },
+      barrierDismissible: false,
+      barrierColor: const Color(0x59051E2C),
+      builder: (_) => ModalAwalUsahaDialog(
+        initialAmount: profile.modalAwalUsaha,
+        currencyCode: settings.currencyCode,
+        currencySymbol: settings.currencySymbol,
+        onSave: (amount) => ref
+            .read(pengaturanProfilControllerProvider.notifier)
+            .save(profile.copyWith(modalAwalUsaha: amount)),
+      ),
     );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Modal awal usaha berhasil diperbarui.')),
+      );
+    }
   }
 
   void _showCurrencyDialog(AppSettings settings) {
@@ -879,7 +808,10 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                           ),
                           onTap: profile == null
                               ? null
-                              : () => _showModalAwalUsahaDialog(profile),
+                              : () => _showModalAwalUsahaDialog(
+                                  profile,
+                                  settings,
+                                ),
                         ),
                       ]),
                       const SizedBox(height: 16),
