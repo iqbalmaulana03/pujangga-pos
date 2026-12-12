@@ -180,7 +180,7 @@ void main() {
     }
 
     Future<void> openSettings() async {
-      await tester.tap(find.byIcon(Icons.menu).first);
+      await tester.tap(find.byTooltip('Pengaturan'));
       await tester.pumpAndSettle();
       expect(find.byType(PengaturanPage), findsOneWidget);
     }
@@ -204,6 +204,8 @@ void main() {
       await openSettings();
       await scrollTo('Pulihkan Data');
       await tester.tap(find.text('Pulihkan Data').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih File Cadangan'));
       await waitFor(
         () => find.text('Pulihkan Data?').evaluate().isNotEmpty,
         'restore confirmation',

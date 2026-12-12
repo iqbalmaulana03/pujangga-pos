@@ -169,7 +169,7 @@ void main() {
 
       Future<void> settings() async {
         if (find.byType(PengaturanPage).evaluate().isEmpty) {
-          await tester.tap(find.byIcon(Icons.menu).first);
+          await tester.tap(find.byTooltip('Pengaturan'));
           await tester.pumpAndSettle();
         }
         await tester.scrollUntilVisible(
@@ -203,6 +203,8 @@ void main() {
         debugPrint('E2E_MEASURE_START: ${path.basename(file)}');
         try {
           await tapText('Pulihkan Data');
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Pilih File Cadangan'));
           await waitFor(
             () =>
                 !container.read(pengaturanRestoreControllerProvider).isLoading,

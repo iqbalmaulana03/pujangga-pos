@@ -169,7 +169,7 @@ void main() {
 
       Future<void> settings() async {
         if (find.byType(PengaturanPage).evaluate().isEmpty) {
-          await tester.tap(find.byIcon(Icons.menu).first);
+          await tester.tap(find.byTooltip('Pengaturan'));
           await tester.pumpAndSettle();
         }
         await tester.scrollUntilVisible(
@@ -253,6 +253,8 @@ void main() {
         await settings();
         picker.selected = file;
         await tester.tap(find.text('Pulihkan Data').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Pilih File Cadangan'));
         await waitFor(
           () =>
               find.byType(BackupPasswordDialog).evaluate().isNotEmpty ||
@@ -401,6 +403,8 @@ void main() {
       await settings();
       debugPrint('E2E_PICK_NATIVE');
       await tester.tap(find.text('Pulihkan Data').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pilih File Cadangan'));
       await waitFor(
         () => find.byType(BackupPasswordDialog).evaluate().isNotEmpty,
         'native picker returns encrypted file',
