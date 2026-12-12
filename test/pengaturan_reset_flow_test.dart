@@ -29,6 +29,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            appDatabaseProvider.overrideWith(
+              (ref) => throw StateError('No database in reset widget test'),
+            ),
             appRecoveryServiceProvider.overrideWith(
               (ref) => _FakeRecoveryService(
                 onReset: () async {
@@ -93,7 +96,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          'Tindakan destruktif. Cadangkan data terlebih dahulu jika masih dibutuhkan.',
+          'Hapus semua data Pujangga-POS dari perangkat ini secara permanen.',
         ),
         findsOneWidget,
       );

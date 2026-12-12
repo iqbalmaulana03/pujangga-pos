@@ -153,10 +153,11 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 
 ### Alur Pengaturan
 
-- `Pengaturan (Capital Feature)`
-  - Screen ID: `575d0f627212423f83fa661c29db4395`
+- [`Pengaturan — Pujangga-POS`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=a756a254619c4dbbb837968bf674b766)
+  - Screen ID: `a756a254619c4dbbb837968bf674b766`
   - Fungsi: pengaturan usaha dengan modal awal usaha, preferensi operasional, dan manajemen data lokal tanpa konsep login atau logout
-  - Terkait issue: `#7`
+  - Cadangan Pemulihan tetap tersedia melalui Pulihkan Data.
+  - Terkait issue: `#7`, `#103`
 
 ## 2. Aturan Navigasi Final
 
@@ -201,6 +202,7 @@ Screen berikut tidak dipakai sebagai referensi utama jika sudah ada versi refine
 - `Pengaturan` - `0030e516d208429c827c3a444beea7fe`
 - `Pengaturan (Refined)` - `19b70ffb87c84cf2a3878aefa3f825d3`
 - `Pengaturan (Refined Local-First)` - `3eadc083cfe94d7a8210c1f1e82e3cfe`
+- `Pengaturan (Capital Feature)` - `575d0f627212423f83fa661c29db4395`
 
 ## 4. Status Final
 
