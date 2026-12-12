@@ -22,7 +22,7 @@ import 'package:pujangga_pos/features/pengaturan/domain/entities/app_backup_rest
 import 'package:pujangga_pos/features/setup_usaha/data/datasources/business_profile_local_data_source.dart';
 import 'package:pujangga_pos/features/setup_usaha/data/repositories/business_profile_repository_impl.dart';
 import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profile.dart';
-import 'package:pujangga_pos/features/setup_usaha/presentation/widgets/business_profile_dialog.dart';
+import 'package:pujangga_pos/features/pengaturan/presentation/pages/edit_profil_usaha_page.dart';
 import 'package:pujangga_pos/shared/widgets/business_logo.dart';
 import 'package:pujangga_pos/shared/widgets/logo_picker.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -64,13 +64,17 @@ class _FailingLogoStore extends BusinessLogoService {
 }
 
 class _FailingProfileRepository implements BusinessProfileRepository {
+  BusinessProfile? submitted;
+
   @override
   Future<bool> hasProfile() async => true;
   @override
   Future<BusinessProfile?> getProfile() async => null;
   @override
-  Future<void> saveProfile(BusinessProfile profile) async =>
-      throw const AppException('qa_failure', 'Synthetic save failure');
+  Future<void> saveProfile(BusinessProfile profile) async {
+    submitted = profile;
+    throw const AppException('qa_failure', 'Synthetic save failure');
+  }
 }
 
 class _SuccessfulProfileRepository extends _FailingProfileRepository {
@@ -563,22 +567,19 @@ void main() {
   );
 
   testWidgets(
-    'picker cancellation and failed save preserve the dialog and existing logo',
+    'picker cancellation and failed save preserve the form and existing logo',
     (tester) async {
-      BusinessProfile? submitted;
+      final repository = _FailingProfileRepository();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             businessLogoServiceProvider.overrideWithValue(logos),
             logoFilePickerProvider.overrideWithValue(() async => null),
+            businessProfileRepositoryProvider.overrideWithValue(repository),
           ],
           child: MaterialApp(
-            home: BusinessProfileDialog(
+            home: EditProfilUsahaPage(
               profile: profile.copyWith(logoPath: 'unchanged'),
-              onSave: (value) async {
-                submitted = value;
-                return false;
-              },
             ),
           ),
         ),
@@ -588,14 +589,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
-      expect(submitted!.logoPath, 'unchanged');
+      expect(repository.submitted!.logoPath, 'unchanged');
       expect(find.text('Edit Profil Usaha'), findsOneWidget);
+      expect(find.text('Synthetic save failure'), findsOneWidget);
       await tester.ensureVisible(find.text('Hapus Logo'));
       await tester.tap(find.text('Hapus Logo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
-      expect(submitted!.logoPath, isNull);
+      expect(repository.submitted!.logoPath, isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

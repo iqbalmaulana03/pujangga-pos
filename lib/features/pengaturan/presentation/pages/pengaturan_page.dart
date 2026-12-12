@@ -1,5 +1,3 @@
-import '../../../setup_usaha/presentation/widgets/business_profile_dialog.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +8,7 @@ import '../../../../core/errors/app_exception.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/services/app_startup_service.dart';
+import '../../../../shared/widgets/business_logo.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/app_backup_restore_candidate.dart';
 import '../../../setup_usaha/domain/entities/business_profile.dart';
@@ -21,6 +20,7 @@ import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
+import 'edit_profil_usaha_page.dart';
 
 class PengaturanPage extends ConsumerStatefulWidget {
   const PengaturanPage({super.key});
@@ -33,7 +33,6 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   Future<bool> _handleProfileSubmit(BusinessProfile profile) async {
     try {
       await ref.read(pengaturanProfilControllerProvider.notifier).save(profile);
-      ref.invalidate(businessProfileProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Profil usaha berhasil diperbarui.')),
@@ -377,13 +376,15 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     }
   }
 
-  void _showEditProfileDialog(BusinessProfile? profile) {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) =>
-          BusinessProfileDialog(profile: profile, onSave: _handleProfileSubmit),
+  Future<void> _openEditProfile(BusinessProfile? profile) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditProfilUsahaPage(profile: profile)),
     );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil usaha berhasil diperbarui.')),
+      );
+    }
   }
 
   void _showModalAwalUsahaDialog(BusinessProfile? profile) {
@@ -830,68 +831,72 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                                 width: 1,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.storefront,
-                              size: 32,
-                              color: Color(0xFF3F4947),
+                            child: ClipOval(
+                              child: BusinessLogo(path: profile?.logoPath),
                             ),
                           ),
                           const SizedBox(width: 16),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  profile?.businessName ??
-                                      'Nama Usaha Belum Diisi',
-                                  style: const TextStyle(
-                                    fontFamily: 'Inter',
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF191C1C),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.local_cafe,
-                                      size: 14,
-                                      color: Color(0xFF3F4947),
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 48),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    profile?.businessName ??
+                                        'Nama Usaha Belum Diisi',
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF191C1C),
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      profile?.businessType ?? 'Kategori Usaha',
-                                      style: const TextStyle(
-                                        fontFamily: 'Inter',
-                                        fontSize: 13,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.local_cafe,
+                                        size: 14,
                                         color: Color(0xFF3F4947),
                                       ),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          profile?.businessType ??
+                                              'Kategori Usaha',
+                                          style: const TextStyle(
+                                            fontFamily: 'Inter',
+                                            fontSize: 13,
+                                            color: Color(0xFF3F4947),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (profile?.ownerName != null) ...[
+                                    _buildProfileDetailRow(
+                                      Icons.person,
+                                      profile!.ownerName!,
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  if (profile?.contactNumber != null) ...[
+                                    _buildProfileDetailRow(
+                                      Icons.phone,
+                                      profile!.contactNumber!,
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  if (profile?.address != null) ...[
+                                    _buildProfileDetailRow(
+                                      Icons.location_on,
+                                      profile!.address!,
                                     ),
                                   ],
-                                ),
-                                const SizedBox(height: 12),
-                                if (profile?.ownerName != null) ...[
-                                  _buildProfileDetailRow(
-                                    Icons.person,
-                                    profile!.ownerName!,
-                                  ),
-                                  const SizedBox(height: 4),
                                 ],
-                                if (profile?.contactNumber != null) ...[
-                                  _buildProfileDetailRow(
-                                    Icons.phone,
-                                    profile!.contactNumber!,
-                                  ),
-                                  const SizedBox(height: 4),
-                                ],
-                                if (profile?.address != null) ...[
-                                  _buildProfileDetailRow(
-                                    Icons.location_on,
-                                    profile!.address!,
-                                  ),
-                                ],
-                              ],
+                              ),
                             ),
                           ),
                         ],
@@ -900,11 +905,12 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         top: 0,
                         right: 0,
                         child: IconButton(
+                          tooltip: 'Edit Profil',
                           icon: const Icon(
                             Icons.edit,
                             color: Color(0xFF0D5C56),
                           ),
-                          onPressed: () => _showEditProfileDialog(profile),
+                          onPressed: () => _openEditProfile(profile),
                         ),
                       ),
                     ],

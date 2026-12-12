@@ -158,6 +158,12 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Fungsi: pengaturan usaha dengan modal awal usaha, preferensi operasional, dan manajemen data lokal tanpa konsep login atau logout
   - Terkait issue: `#7`
 
+- `Edit Profil Usaha — Pujangga-POS`
+  - Screen ID: `5d30f6caa2ff4f9eb3ba7181935e3964`
+  - Fungsi: formulir layar penuh untuk memperbarui identitas dan logo usaha dari kartu profil di Pengaturan
+  - Terkait issue: `#104`
+  - [Proyek Stitch](https://stitch.withgoogle.com/projects/17270849819780921036)
+
 ## 2. Aturan Navigasi Final
 
 - Bottom navigation final harus konsisten dengan 5 item:

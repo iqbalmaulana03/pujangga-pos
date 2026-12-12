@@ -36,11 +36,13 @@ class LogoPicker extends ConsumerStatefulWidget {
     required this.onChanged,
     this.enabled = true,
     this.onBusyChanged,
+    this.compact = false,
   });
   final String? path;
   final ValueChanged<String?> onChanged;
   final bool enabled;
   final ValueChanged<bool>? onBusyChanged;
+  final bool compact;
 
   @override
   ConsumerState<LogoPicker> createState() => _LogoPickerState();
@@ -100,54 +102,103 @@ class _LogoPickerState extends ConsumerState<LogoPicker> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Column(
+  Widget _preview() => BusinessLogo(
+    path: widget.path,
+    onError: (context, error, stack) => const Tooltip(
+      message: 'Logo tidak dapat dibaca. Pilih logo kembali.',
+      child: Center(child: Icon(Icons.broken_image_outlined)),
+    ),
+  );
+
+  Widget? _errorText(BuildContext context) {
+    final error = _error;
+    if (error == null) return null;
+    return Text(
+      error,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    );
+  }
+
+  Widget _compactPicker(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('Logo usaha (opsional)'),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: 64,
-        height: 64,
-        child: BusinessLogo(
-          path: widget.path,
-          onError: (context, error, stack) => const Tooltip(
-            message: 'Logo tidak dapat dibaca. Pilih logo kembali.',
-            child: Center(child: Icon(Icons.broken_image_outlined)),
-          ),
-        ),
-      ),
-      Wrap(
-        spacing: 8,
+      Row(
         children: [
-          TextButton.icon(
-            onPressed: widget.enabled && !_busy ? _pick : null,
-            icon: _busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.image_outlined),
-            label: const Text('Pilih Logo'),
-          ),
-          if (widget.path != null)
-            TextButton(
-              onPressed: widget.enabled && !_busy
-                  ? () => widget.onChanged(null)
-                  : null,
-              child: const Text('Hapus Logo'),
+          SizedBox.square(
+            dimension: 48,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: widget.path == null
+                  ? const ColoredBox(
+                      color: Color(0xFFDBE1FF),
+                      child: Icon(
+                        Icons.storefront_outlined,
+                        color: Color(0xFF2157D5),
+                      ),
+                    )
+                  : _preview(),
             ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(child: Text('Logo Usaha (opsional)')),
+          const SizedBox(width: 12),
+          OutlinedButton(
+            onPressed: widget.enabled && !_busy ? _pick : null,
+            child: Text(_busy ? 'Memproses…' : 'Pilih Logo'),
+          ),
         ],
       ),
-      const Text(
-        'PNG, JPEG, atau WebP statis, maksimal 10 MiB. Pilih ulang jika logo tidak terbaca.',
-      ),
-      if (_error != null)
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
+      if (widget.path != null)
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: widget.enabled && !_busy
+                ? () => widget.onChanged(null)
+                : null,
+            child: const Text('Hapus Logo'),
+          ),
         ),
+      ?_errorText(context),
     ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.compact) return _compactPicker(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Logo usaha (opsional)'),
+        const SizedBox(height: 8),
+        SizedBox(width: 64, height: 64, child: _preview()),
+        Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: widget.enabled && !_busy ? _pick : null,
+              icon: _busy
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.image_outlined),
+              label: const Text('Pilih Logo'),
+            ),
+            if (widget.path != null)
+              TextButton(
+                onPressed: widget.enabled && !_busy
+                    ? () => widget.onChanged(null)
+                    : null,
+                child: const Text('Hapus Logo'),
+              ),
+          ],
+        ),
+        const Text(
+          'PNG, JPEG, atau WebP statis, maksimal 10 MiB. Pilih ulang jika logo tidak terbaca.',
+        ),
+        ?_errorText(context),
+      ],
+    );
+  }
 }
