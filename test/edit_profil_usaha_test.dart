@@ -65,7 +65,7 @@ void main() {
       await tester.pumpAndSettle();
 
       Future<void> openEditor() async {
-        await tester.tap(find.byTooltip('Edit Profil'));
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Edit Profil'));
         await tester.pumpAndSettle();
         expect(find.byType(EditProfilUsahaPage), findsOneWidget);
       }

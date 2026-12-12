@@ -52,7 +52,7 @@ Use these locked Stitch screens as the implementation baseline:
 - Transaction History: `Riwayat Transaksi (Refined)` - `bc9d71eefe764dabbb279f9f8cadb250`
 - Transaction History Empty State: `Riwayat Transaksi (Kosong)` - `fe7da2c17da346fd929e40456b61eae1`
 - Transaction Detail: `Detail Transaksi` - `4d7d925fe610423880d0eafb586073ba`
-- Settings: `Pengaturan (Capital Feature)` - `575d0f627212423f83fa661c29db4395`
+- Settings: `Pengaturan — Pujangga-POS` - `a756a254619c4dbbb837968bf674b766`
 
 ## Locked Navigation Rules
 

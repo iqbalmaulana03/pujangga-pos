@@ -253,6 +253,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          appDatabaseProvider.overrideWith(
+            (ref) => throw StateError('No database in settings profile test'),
+          ),
           appStartupProvider.overrideWith((ref) async {
             return const AppStartupState(hasBusinessProfile: true);
           }),
@@ -300,14 +303,18 @@ void main() {
     expect(find.text('Pengaturan'), findsOneWidget);
     expect(find.text('Kedai Pujangga'), findsOneWidget);
     expect(find.text('Kedai Kopi'), findsOneWidget);
+    await tester.tap(find.text('Edit Profil'));
+    await tester.pumpAndSettle();
     expect(find.text('Iqbal'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
     final scrollable = find.byType(Scrollable).first;
     await tester.dragUntilVisible(
-      find.text('PREFERENSI OPERASIONAL'),
+      find.text('Preferensi Operasional'),
       scrollable,
       const Offset(0, -300),
     );
-    expect(find.text('PREFERENSI OPERASIONAL'), findsOneWidget);
+    expect(find.text('Preferensi Operasional'), findsOneWidget);
     expect(find.text('Rupiah (IDR)'), findsOneWidget);
   });
 }

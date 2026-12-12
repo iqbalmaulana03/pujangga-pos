@@ -48,6 +48,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = if (
+                providers.environmentVariable("PUJANGGA_SETTINGS_E2E").orNull == "1"
+            ) ".issue103e2e" else if (
                 providers.environmentVariable("PUJANGGA_SET_BALANCE_E2E").orNull == "1"
             ) ".issue101e2e" else if (
                 providers.environmentVariable("PUJANGGA_CANCELLATION_E2E").orNull == "1"

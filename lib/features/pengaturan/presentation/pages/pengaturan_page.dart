@@ -7,6 +7,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/app_startup_service.dart';
 import '../../../../shared/widgets/business_logo.dart';
 import '../../domain/entities/app_settings.dart';
@@ -21,6 +22,16 @@ import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
 import 'edit_profil_usaha_page.dart';
+
+// Colors from the Settings frame. Geist and the blue accent match Katalog.
+const _background = Color(0xFFFAF9F5);
+const _ink = Color(0xFF1B1C1A);
+const _secondary = Color(0xFF434654);
+const _outline = Color(0xFFC3C6D6);
+const _divider = Color(0xFFD8DAE4);
+const _resetInk = Color(0xFF93000A);
+
+enum _RestoreSource { file, recovery }
 
 class PengaturanPage extends ConsumerStatefulWidget {
   const PengaturanPage({super.key});
@@ -197,6 +208,35 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
       ),
     );
     if (saved == true && mounted) await _handleResetDatabase();
+  }
+
+  Future<void> _showRestoreOptions() async {
+    final source = await showDialog<_RestoreSource>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Pulihkan Data'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, _RestoreSource.file),
+            child: const Text('Pilih File Cadangan'),
+          ),
+          SimpleDialogOption(
+            onPressed: () =>
+                Navigator.pop(dialogContext, _RestoreSource.recovery),
+            child: const Text('Cadangan Pemulihan'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (source) {
+      case _RestoreSource.file:
+        await _handlePickRestoreFile();
+      case _RestoreSource.recovery:
+        await _showRecoverySnapshots();
+      case null:
+        return;
+    }
   }
 
   Future<void> _showRecoverySnapshots() async {
@@ -387,11 +427,9 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     }
   }
 
-  void _showModalAwalUsahaDialog(BusinessProfile? profile) {
+  void _showModalAwalUsahaDialog(BusinessProfile profile) {
     final controller = TextEditingController(
-      text: profile?.modalAwalUsaha != null
-          ? profile!.modalAwalUsaha!.toStringAsFixed(0)
-          : '',
+      text: profile.modalAwalUsaha?.toStringAsFixed(0) ?? '',
     );
     final formKey = GlobalKey<FormState>();
 
@@ -444,7 +482,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                 if (formKey.currentState!.validate()) {
                   final parsed = double.parse(controller.text.trim());
                   _handleProfileSubmit(
-                    profile!.copyWith(modalAwalUsaha: parsed),
+                    profile.copyWith(modalAwalUsaha: parsed),
                   );
                   Navigator.pop(context);
                 }
@@ -527,13 +565,16 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     );
   }
 
-  void _showTaxDialog(AppSettings settings) {
-    final taxCtrl = TextEditingController(
-      text: settings.defaultTaxPercent.toStringAsFixed(0),
-    );
+  String _taxText(double percent) =>
+      percent.toString().replaceFirst(RegExp(r'\.0$'), '');
+
+  double? _parseTax(String? input) =>
+      double.tryParse((input ?? '').trim().replaceAll(',', '.'));
+
+  Future<void> _showTaxDialog(AppSettings settings) async {
     final formKey = GlobalKey<FormState>();
 
-    showDialog(
+    final parsedTax = await showDialog<double>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -544,12 +585,15 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
           content: Form(
             key: formKey,
             child: TextFormField(
-              controller: taxCtrl,
-              keyboardType: TextInputType.number,
+              initialValue: _taxText(settings.defaultTaxPercent),
+              onSaved: (value) => Navigator.pop(context, _parseTax(value)),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(labelText: 'Persentase Pajak'),
               validator: (v) {
-                final val = double.tryParse(v ?? '');
-                if (val == null || val < 0 || val > 100) {
+                final val = _parseTax(v);
+                if (val == null || !val.isFinite || val < 0 || val > 100) {
                   return 'Masukkan angka valid 0 - 100';
                 }
                 return null;
@@ -567,19 +611,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
             FilledButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) {
-                  final parsedTax = double.parse(taxCtrl.text);
-                  Navigator.pop(context);
-                  _handleSettingsSubmit(
-                    AppSettings(
-                      currencyCode: settings.currencyCode,
-                      currencySymbol: settings.currencySymbol,
-                      defaultTaxPercent: parsedTax,
-                      stockAllowNegative: settings.stockAllowNegative,
-                      autoPrintReceipt: settings.autoPrintReceipt,
-                      receiptHeader: settings.receiptHeader,
-                      receiptFooter: settings.receiptFooter,
-                    ),
-                  );
+                  formKey.currentState!.save();
                 }
               },
               style: FilledButton.styleFrom(
@@ -591,7 +623,36 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
         );
       },
     );
+    if (mounted && parsedTax != null) {
+      await _handleSettingsSubmit(
+        AppSettings(
+          currencyCode: settings.currencyCode,
+          currencySymbol: settings.currencySymbol,
+          defaultTaxPercent: parsedTax,
+          stockAllowNegative: settings.stockAllowNegative,
+          autoPrintReceipt: settings.autoPrintReceipt,
+          receiptHeader: settings.receiptHeader,
+          receiptFooter: settings.receiptFooter,
+        ),
+      );
+    }
   }
+
+  Future<void> _saveSwitch(
+    AppSettings settings, {
+    bool? autoPrintReceipt,
+    bool? stockAllowNegative,
+  }) => _handleSettingsSubmit(
+    AppSettings(
+      currencyCode: settings.currencyCode,
+      currencySymbol: settings.currencySymbol,
+      defaultTaxPercent: settings.defaultTaxPercent,
+      stockAllowNegative: stockAllowNegative ?? settings.stockAllowNegative,
+      autoPrintReceipt: autoPrintReceipt ?? settings.autoPrintReceipt,
+      receiptHeader: settings.receiptHeader,
+      receiptFooter: settings.receiptFooter,
+    ),
+  );
 
   void _showResetConfirmDialog() {
     final isResetting = ref.read(pengaturanResetControllerProvider).isLoading;
@@ -750,665 +811,310 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final profileAsync = ref.watch(businessProfileProvider);
-    final settingsAsync = ref.watch(appSettingsProvider);
-    final backupState = ref.watch(pengaturanBackupControllerProvider);
-    final resetState = ref.watch(pengaturanResetControllerProvider);
-    final restoreState = ref.watch(pengaturanRestoreControllerProvider);
-    final exportState = ref.watch(
-      pengaturanSalesReportExportControllerProvider,
-    );
-    final isBackingUp = backupState.isLoading;
-    final isResetting = resetState.isLoading;
-    final isRestoring = restoreState.isLoading;
-    final recoverySnapshots = ref.watch(recoverySnapshotsProvider);
-    final isExporting = exportState.isLoading;
+    final profileState = ref.watch(businessProfileProvider);
+    final settingsState = ref.watch(appSettingsProvider);
+    final saving = ref.watch(pengaturanSettingsControllerProvider).isLoading;
+    final backingUp = ref.watch(pengaturanBackupControllerProvider).isLoading;
+    final restoring = ref.watch(pengaturanRestoreControllerProvider).isLoading;
+    final resetting = ref.watch(pengaturanResetControllerProvider).isLoading;
+    final exporting = ref
+        .watch(pengaturanSalesReportExportControllerProvider)
+        .isLoading;
+    // Keep the app on this screen while its dataset is being replaced.
+    final replacing = restoring || resetting;
 
-    // Keep the single-user app on this screen until replacement completes:
-    // otherwise a sale/profile edit could land after the recovery snapshot.
-    final replacing = isRestoring || isResetting;
-    final scaffold = Scaffold(
-      backgroundColor: const Color(0xFFF8FAF8),
-      appBar: AppBar(
-        toolbarHeight: 56,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0D5C56)),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'Pengaturan',
-          style: TextStyle(
-            fontFamily: 'Inter',
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF0D5C56),
-          ),
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: Color(0xFFBEC9C6)),
-        ),
-      ),
-      body: profileAsync.when(
-        data: (profile) => settingsAsync.when(
-          data: (settings) {
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-              children: [
-                // Business Profile Card
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.02),
-                        blurRadius: 4,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
+    return PopScope(
+      canPop: !replacing,
+      child: AbsorbPointer(
+        absorbing: replacing,
+        child: Theme(
+          data: CatalogTheme.of(context),
+          child: Scaffold(
+            backgroundColor: _background,
+            appBar: AppBar(
+              toolbarHeight: 63,
+              backgroundColor: _background,
+              foregroundColor: _ink,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              leading: BackButton(
+                onPressed: replacing ? null : () => context.pop(),
+              ),
+              title: const Text(
+                'Pengaturan',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              ),
+              bottom: const PreferredSize(
+                preferredSize: Size.fromHeight(1),
+                child: Divider(height: 1, color: _outline),
+              ),
+            ),
+            body: profileState.when(
+              data: (profile) => settingsState.when(
+                data: (settings) => SafeArea(
+                  top: false,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECEEED),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFBEC9C6),
-                                width: 1,
-                              ),
-                            ),
-                            child: ClipOval(
-                              child: BusinessLogo(path: profile?.logoPath),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 48),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    profile?.businessName ??
-                                        'Nama Usaha Belum Diisi',
-                                    style: const TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF191C1C),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.local_cafe,
-                                        size: 14,
-                                        color: Color(0xFF3F4947),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          profile?.businessType ??
-                                              'Kategori Usaha',
-                                          style: const TextStyle(
-                                            fontFamily: 'Inter',
-                                            fontSize: 13,
-                                            color: Color(0xFF3F4947),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  if (profile?.ownerName != null) ...[
-                                    _buildProfileDetailRow(
-                                      Icons.person,
-                                      profile!.ownerName!,
-                                    ),
-                                    const SizedBox(height: 4),
-                                  ],
-                                  if (profile?.contactNumber != null) ...[
-                                    _buildProfileDetailRow(
-                                      Icons.phone,
-                                      profile!.contactNumber!,
-                                    ),
-                                    const SizedBox(height: 4),
-                                  ],
-                                  if (profile?.address != null) ...[
-                                    _buildProfileDetailRow(
-                                      Icons.location_on,
-                                      profile!.address!,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: IconButton(
-                          tooltip: 'Edit Profil',
-                          icon: const Icon(
-                            Icons.edit,
-                            color: Color(0xFF0D5C56),
-                          ),
-                          onPressed: () => _openEditProfile(profile),
+                      _buildProfileCard(profile),
+                      const SizedBox(height: 16),
+                      _section('Administrasi Bisnis', [
+                        _row(
+                          Icons.badge_outlined,
+                          'Karyawan',
+                          description: 'Komisi transaksi dan gaji bulanan',
+                          onTap: () => context.push(AppRoutes.employees),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Business Administration Card
-                _buildSectionHeader('ADMINISTRASI BISNIS'),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildRowAction(
-                        icon: Icons.groups,
-                        title: 'Karyawan',
-                        subtitle: 'Atur komisi transaksi dan gaji bulanan',
-                        onTap: () => context.push(AppRoutes.employees),
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.receipt_long_outlined,
-                        title: 'Pengeluaran',
-                        subtitle: 'Biaya operasional, komisi, dan gaji',
-                        onTap: () => context.push(AppRoutes.expenses),
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.account_balance_wallet,
-                        title: 'Modal Awal Usaha',
-                        value: profile?.modalAwalUsaha != null
-                            ? CurrencyFormatter.format(profile!.modalAwalUsaha!)
-                            : '${CurrencyFormatter.symbol} 0',
-                        onTap: () => _showModalAwalUsahaDialog(profile),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Operational Preferences Card
-                _buildSectionHeader('PREFERENSI OPERASIONAL'),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildRowAction(
-                        icon: Icons.payments,
-                        title: 'Mata Uang',
-                        value: _getCurrencyLabel(settings.currencyCode),
-                        onTap: () => _showCurrencyDialog(settings),
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.receipt,
-                        title: 'Pajak Default',
-                        value:
-                            '${settings.defaultTaxPercent.toStringAsFixed(0)}%',
-                        onTap: () => _showTaxDialog(settings),
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildSwitchRow(
-                        icon: Icons.print,
-                        title: 'Cetak Struk Otomatis',
-                        value: settings.autoPrintReceipt,
-                        onChanged: (val) {
-                          _handleSettingsSubmit(
-                            AppSettings(
-                              currencyCode: settings.currencyCode,
-                              currencySymbol: settings.currencySymbol,
-                              defaultTaxPercent: settings.defaultTaxPercent,
-                              stockAllowNegative: settings.stockAllowNegative,
-                              autoPrintReceipt: val,
-                              receiptHeader: settings.receiptHeader,
-                              receiptFooter: settings.receiptFooter,
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildSwitchRow(
-                        icon: Icons.exposure_neg_1,
-                        title: 'Izinkan Stok Minus',
-                        value: settings.stockAllowNegative,
-                        onChanged: (val) {
-                          _handleSettingsSubmit(
-                            AppSettings(
-                              currencyCode: settings.currencyCode,
-                              currencySymbol: settings.currencySymbol,
-                              defaultTaxPercent: settings.defaultTaxPercent,
-                              stockAllowNegative: val,
-                              autoPrintReceipt: settings.autoPrintReceipt,
-                              receiptHeader: settings.receiptHeader,
-                              receiptFooter: settings.receiptFooter,
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // Local Data Management Card
-                _buildSectionHeader('MANAJEMEN DATA LOKAL'),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildRowAction(
-                        icon: Icons.cloud_upload,
-                        iconColor: const Color(0xFF0D5C56),
-                        title: 'Cadangkan Data',
-                        trailing: isBackingUp
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : null,
-                        onTap: isBackingUp || isRestoring || isResetting
-                            ? null
-                            : _handleCreateBackup,
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.cloud_download,
-                        iconColor: const Color(0xFF0D5C56),
-                        title: 'Pulihkan Data',
-                        trailing: isRestoring
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : null,
-                        onTap: isBackingUp || isRestoring || isResetting
-                            ? null
-                            : _handlePickRestoreFile,
-                      ),
-                      _buildRowAction(
-                        icon: Icons.history,
-                        iconColor: const Color(0xFF0D5C56),
-                        title: 'Cadangan Pemulihan',
-                        subtitle: recoverySnapshots.when(
-                          data: (files) => files.isEmpty
-                              ? 'Belum ada cadangan sebelum restore'
-                              : '${files.length} cadangan sebelum restore tersedia',
-                          loading: () => 'Memeriksa cadangan lokal…',
-                          error: (_, _) => 'Tidak dapat membaca cadangan lokal',
+                        _row(
+                          Icons.receipt_long_outlined,
+                          'Pengeluaran',
+                          description: 'Biaya operasional, komisi, dan gaji',
+                          onTap: () => context.push(AppRoutes.expenses),
                         ),
-                        onTap: isRestoring || isResetting || isBackingUp
-                            ? null
-                            : _showRecoverySnapshots,
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.ios_share,
-                        iconColor: const Color(0xFF0D5C56),
-                        title: 'Ekspor Laporan Penjualan (CSV)',
-                        trailing: isExporting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                        _row(
+                          Icons.account_balance_wallet_outlined,
+                          'Modal Awal Usaha',
+                          value: CurrencyFormatter.format(
+                            profile?.modalAwalUsaha ?? 0,
+                          ),
+                          onTap: profile == null
+                              ? null
+                              : () => _showModalAwalUsahaDialog(profile),
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+                      _section('Preferensi Operasional', [
+                        _row(
+                          Icons.payments_outlined,
+                          'Mata Uang',
+                          value: _getCurrencyLabel(settings.currencyCode),
+                          onTap: saving
+                              ? null
+                              : () => _showCurrencyDialog(settings),
+                        ),
+                        _row(
+                          Icons.percent,
+                          'Pajak Default',
+                          value: '${_taxText(settings.defaultTaxPercent)}%',
+                          onTap: saving ? null : () => _showTaxDialog(settings),
+                        ),
+                        _switchRow(
+                          Icons.print_outlined,
+                          'Cetak Struk Otomatis',
+                          settings.autoPrintReceipt,
+                          saving
+                              ? null
+                              : (value) => _saveSwitch(
+                                  settings,
+                                  autoPrintReceipt: value,
                                 ),
-                              )
-                            : null,
-                        onTap: isExporting ? null : _handleExportSalesReportCsv,
+                        ),
+                        _switchRow(
+                          Icons.inventory_2_outlined,
+                          'Izinkan Stok Minus',
+                          settings.stockAllowNegative,
+                          saving
+                              ? null
+                              : (value) => _saveSwitch(
+                                  settings,
+                                  stockAllowNegative: value,
+                                ),
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+                      _section('Manajemen Data Lokal', [
+                        _row(
+                          Icons.sd_storage_outlined,
+                          'Cadangkan Data',
+                          busy: backingUp,
+                          onTap: backingUp || replacing
+                              ? null
+                              : _handleCreateBackup,
+                        ),
+                        _row(
+                          Icons.restore_page_outlined,
+                          'Pulihkan Data',
+                          busy: restoring,
+                          onTap: backingUp || replacing
+                              ? null
+                              : _showRestoreOptions,
+                        ),
+                        _row(
+                          Icons.description_outlined,
+                          'Ekspor Laporan Penjualan (CSV)',
+                          busy: exporting,
+                          onTap: exporting ? null : _handleExportSalesReportCsv,
+                        ),
+                      ]),
+                      const SizedBox(height: 16),
+                      _buildResetCard(
+                        busy: resetting,
+                        onTap: replacing || backingUp
+                            ? null
+                            : _showResetConfirmDialog,
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3F1),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFF2B8B5).withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 14, 16, 0),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              size: 16,
-                              color: Color(0xFFBA1A1A),
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Tindakan destruktif. Cadangkan data terlebih dahulu jika masih dibutuhkan.',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  color: Color(0xFFBA1A1A),
-                                  fontWeight: FontWeight.w600,
+                      const SizedBox(height: 16),
+                      _section('Tentang Aplikasi', [
+                        _row(
+                          Icons.help_outline,
+                          'Pusat Bantuan',
+                          onTap: () => ScaffoldMessenger.of(context)
+                              .showSnackBar(
+                                const SnackBar(
+                                  content: Text('Membuka pusat bantuan...'),
                                 ),
                               ),
-                            ),
-                          ],
                         ),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.delete_forever,
-                        trailing: isResetting
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : null,
-                        enabled: !isResetting && !isRestoring && !isBackingUp,
-                        backgroundColor: const Color(0xFFFFF3F1),
-                        iconColor: const Color(0xFFBA1A1A),
-                        title: 'Reset Data Aplikasi',
-                        titleColor: const Color(0xFFBA1A1A),
-                        subtitle: 'Hapus seluruh data lokal dan kembalikan aplikasi ke kondisi awal.',
-                        onTap: _showResetConfirmDialog,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // About App Card
-                _buildSectionHeader('TENTANG APLIKASI'),
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: const Color(0xFFBEC9C6).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildRowAction(
-                        icon: Icons.help,
-                        title: 'Pusat Bantuan',
-                        trailing: const Icon(
-                          Icons.open_in_new,
-                          size: 16,
-                          color: Color(0xFF3F4947),
-                        ),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Membuka pusat bantuan...'),
-                            ),
-                          );
-                        },
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      _buildRowAction(
-                        icon: Icons.info,
-                        title: 'Tentang Pujangga-POS',
-                        onTap: () {
-                          showAboutDialog(
+                        _row(
+                          Icons.info_outline,
+                          'Tentang Pujangga-POS',
+                          onTap: () => showAboutDialog(
                             context: context,
                             applicationName: 'Pujangga-POS',
                             applicationVersion: AppConstants.appVersion,
                             applicationLegalese:
                                 '© 2026 Advanced Agentic Coding Team.',
-                          );
-                        },
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: Color(0xFFF2F4F2),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
+                          ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Versi Aplikasi',
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                color: Color(0xFF191C1C),
-                              ),
-                            ),
-                            Text(
-                              AppConstants.appVersion,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF3F4947),
-                              ),
-                            ),
-                          ],
+                        _row(
+                          Icons.verified_outlined,
+                          'Versi Aplikasi',
+                          value: AppConstants.appVersion,
+                          readOnly: true,
                         ),
-                      ),
+                      ]),
                     ],
                   ),
                 ),
-              ],
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _buildErrorScreen(
-            error.toString(),
-            () => ref.invalidate(appSettingsProvider),
-          ),
-        ),
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => _buildErrorScreen(
-          error.toString(),
-          () => ref.invalidate(businessProfileProvider),
-        ),
-      ),
-    );
-    return PopScope(
-      canPop: !replacing,
-      child: AbsorbPointer(absorbing: replacing, child: scaffold),
-    );
-  }
-
-  Widget _buildProfileDetailRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: const Color(0xFF3F4947)),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 13,
-              color: Color(0xFF3F4947),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => _buildErrorScreen(
+                  error.toString(),
+                  () => ref.invalidate(appSettingsProvider),
+                ),
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => _buildErrorScreen(
+                error.toString(),
+                () => ref.invalidate(businessProfileProvider),
+              ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildSectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF3F4947),
-          letterSpacing: 0.8,
+  Widget _buildProfileCard(BusinessProfile? profile) {
+    final logoPath = profile?.logoPath;
+    return _card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            if (logoPath == null || logoPath.isEmpty)
+              _icon(Icons.storefront_outlined, size: 40)
+            else
+              SizedBox.square(
+                dimension: 40,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: BusinessLogo(
+                    path: logoPath,
+                    onError: (context, error, stackTrace) =>
+                        _icon(Icons.storefront_outlined, size: 40),
+                  ),
+                ),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    profile?.businessName ?? 'Nama Usaha Belum Diisi',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (profile != null)
+                    Text(
+                      profile.businessType,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _secondary, fontSize: 13),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: OutlinedButton(
+                onPressed: () => _openEditProfile(profile),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _ink,
+                  side: const BorderSide(color: _outline),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  minimumSize: const Size(0, 40),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text('Edit Profil', textAlign: TextAlign.center),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildRowAction({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    String? value,
-    Color? iconColor,
-    Color? titleColor,
-    Color? backgroundColor,
-    Widget? trailing,
-    bool enabled = true,
-    VoidCallback? onTap,
-  }) {
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(16),
-        ),
+  Widget _buildResetCard({required bool busy, required VoidCallback? onTap}) {
+    return _card(
+      color: const Color(0xFFFCE4DF),
+      borderColor: const Color(0xFFEFB5B0),
+      child: InkWell(
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.all(16),
           child: Row(
-            crossAxisAlignment: subtitle != null
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 20, color: iconColor ?? const Color(0xFF3F4947)),
+              _icon(Icons.delete_forever_outlined, destructive: true),
               const SizedBox(width: 12),
-              Expanded(
+              const Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      'Reset Data Aplikasi',
                       style: TextStyle(
-                        fontFamily: 'Inter',
+                        color: _resetInk,
+                        fontWeight: FontWeight.w600,
                         fontSize: 14,
-                        color: titleColor ?? const Color(0xFF191C1C),
                       ),
                     ),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 12,
-                          height: 1.4,
-                          color: Color(0xFF5B6663),
-                        ),
-                      ),
-                    ],
+                    SizedBox(height: 2),
+                    Text(
+                      'Hapus semua data Pujangga-POS dari perangkat ini secara permanen.',
+                      style: TextStyle(color: Color(0xFFA72B2B), fontSize: 13),
+                    ),
                   ],
                 ),
               ),
-              if (value != null) ...[
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: Color(0xFF3F4947),
-                  ),
+              if (busy) ...[
+                const SizedBox(width: 12),
+                const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                const SizedBox(width: 4),
               ],
-              trailing ??
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: Color(0xFF3F4947),
-                  ),
             ],
           ),
         ),
@@ -1416,78 +1122,197 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     );
   }
 
-  Widget _buildSwitchRow({
-    required IconData icon,
-    required String title,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: const Color(0xFF3F4947)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 14,
-                color: Color(0xFF191C1C),
-              ),
-            ),
-          ),
-          Switch.adaptive(
-            value: value,
-            activeTrackColor: const Color(0xFF0D5C56),
-            onChanged: onChanged,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildErrorScreen(String errorMsg, VoidCallback onRetry) {
+  Widget _buildErrorScreen(String message, VoidCallback onRetry) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.warning_amber_rounded,
-              size: 48,
-              color: Color(0xFFBA1A1A),
-            ),
+            const Icon(Icons.warning_amber_rounded, size: 48, color: _resetInk),
             const SizedBox(height: 16),
             const Text(
               'Gagal memuat pengaturan',
-              style: TextStyle(
-                fontFamily: 'Inter',
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF191C1C),
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
-            Text(
-              errorMsg,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Inter',
-                color: Color(0xFF3F4947),
-              ),
-            ),
+            Text(message, textAlign: TextAlign.center),
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D5C56),
-              ),
-              child: const Text('Muat Ulang'),
-            ),
+            FilledButton(onPressed: onRetry, child: const Text('Muat Ulang')),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title, List<Widget> rows) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: _secondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+        _card(
+          child: Column(
+            children: [
+              for (var index = 0; index < rows.length; index++) ...[
+                if (index > 0)
+                  const Divider(
+                    height: 1,
+                    indent: 64,
+                    endIndent: 16,
+                    color: _divider,
+                  ),
+                rows[index],
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _card({
+    required Widget child,
+    Color color = Colors.white,
+    Color borderColor = _divider,
+  }) {
+    return Material(
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+
+  Widget _icon(IconData icon, {double size = 36, bool destructive = false}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: destructive ? const Color(0xFFFFDAD6) : const Color(0xFFDBE1FF),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(
+        icon,
+        size: size == 40 ? 22 : 20,
+        color: destructive ? _resetInk : CatalogTheme.accent,
+      ),
+    );
+  }
+
+  Widget _row(
+    IconData icon,
+    String label, {
+    String? description,
+    String? value,
+    VoidCallback? onTap,
+    bool busy = false,
+    bool readOnly = false,
+    Widget? control,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      excludeFromSemantics: control != null,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              _icon(icon),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (description != null)
+                      Text(
+                        description,
+                        style: const TextStyle(color: _secondary, fontSize: 13),
+                      ),
+                  ],
+                ),
+              ),
+              if (value != null) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * .40,
+                  ),
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      color: _secondary,
+                      fontSize: 14,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+              if (control != null) ...[
+                const SizedBox(width: 8),
+                control,
+              ] else if (!readOnly) ...[
+                const SizedBox(width: 6),
+                if (busy)
+                  const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  const Icon(Icons.chevron_right, size: 20, color: _secondary),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _switchRow(
+    IconData icon,
+    String label,
+    bool value,
+    ValueChanged<bool>? onChanged,
+  ) {
+    return MergeSemantics(
+      child: _row(
+        icon,
+        label,
+        onTap: onChanged == null ? null : () => onChanged(!value),
+        control: Switch(
+          value: value,
+          onChanged: onChanged,
+          activeTrackColor: CatalogTheme.accent,
+          activeThumbColor: Colors.white,
+          inactiveTrackColor: const Color(0xFFE3E2DF),
+          inactiveThumbColor: Colors.white,
+          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+          trackOutlineWidth: const WidgetStatePropertyAll(0),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
     );
