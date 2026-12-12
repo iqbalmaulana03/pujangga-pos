@@ -663,7 +663,8 @@ class _Disclosure extends StatelessWidget {
                 ),
                 if (caption != null) ...[
                   const SizedBox(width: 8),
-                  Flexible(
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
                     child: Text(
                       caption,
                       textAlign: TextAlign.end,
@@ -755,7 +756,7 @@ class _ValueRow extends StatelessWidget {
         children: [
           Expanded(child: Text(label)),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
             child: Text(
               value,
               textAlign: TextAlign.end,

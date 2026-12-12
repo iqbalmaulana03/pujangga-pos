@@ -52,9 +52,7 @@ class MainNavigationShell extends ConsumerWidget {
       ),
       NavigationDestination(
         icon: Icon(
-          usesOutlineIcons
-              ? Icons.inventory_2_outlined
-              : Icons.warehouse_outlined,
+          isHome ? Icons.inventory_2_outlined : Icons.warehouse_outlined,
         ),
         selectedIcon: const Icon(Icons.warehouse),
         label: 'Stok',

@@ -53,6 +53,15 @@ void main() {
       ]) {
         expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
       }
+      final trendsHeader = find.widgetWithText(InkWell, 'Tren & Pembayaran');
+      final trendsIcon = find.descendant(
+        of: trendsHeader,
+        matching: find.byIcon(Icons.expand_more),
+      );
+      expect(
+        tester.getRect(trendsHeader).right - tester.getRect(trendsIcon).right,
+        lessThan(20),
+      );
       await tester.ensureVisible(find.text('Kinerja Karyawan'));
       await tester.pumpAndSettle();
       expect(find.text('Kinerja Karyawan').hitTestable(), findsOneWidget);
