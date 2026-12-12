@@ -189,10 +189,12 @@ void main() {
         // The restore controller remains loading while requesting a password.
         // Its background spinner intentionally never settles until submission.
         await tester.pump(const Duration(milliseconds: 350));
-        final fields = find.descendant(
-          of: find.byType(BackupPasswordDialog),
-          matching: find.byType(TextFormField),
-        );
+        final fields = creating
+            ? find.descendant(
+                of: find.byType(BackupPasswordDialog),
+                matching: find.byType(TextFormField),
+              )
+            : find.byType(TextField);
         await tester.enterText(fields.first, value);
         if (creating) await tester.enterText(fields.last, value);
         FocusManager.instance.primaryFocus?.unfocus();
@@ -257,7 +259,7 @@ void main() {
         await tester.tap(find.text('Pilih File Cadangan'));
         await waitFor(
           () =>
-              find.byType(BackupPasswordDialog).evaluate().isNotEmpty ||
+              find.text('Buka Cadangan Terenkripsi').evaluate().isNotEmpty ||
               find.text('Pulihkan Data?').evaluate().isNotEmpty ||
               container.read(pengaturanRestoreControllerProvider).hasError,
           'password, preview, or restore inspection error',
@@ -344,19 +346,17 @@ void main() {
       await pick(encrypted);
       await enterPassword('wrong synthetic password');
       await tester.tap(find.widgetWithText(FilledButton, 'Buka Cadangan'));
-      await waitFor(
-        () => container.read(pengaturanRestoreControllerProvider).hasError,
-        'wrong password rejected',
+      final authenticationError = find.text(
+        'Kata sandi tidak cocok. Coba lagi.',
       );
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining(
-          'Kata sandi salah atau file cadangan telah berubah.',
-        ),
-        findsOneWidget,
+      await waitFor(
+        () => authenticationError.evaluate().isNotEmpty,
+        'wrong password rejected',
       );
       expect(await snapshot(), expected);
       await shot('wrong-password-rejected');
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
       final envelope = jsonDecode(raw) as Map<String, dynamic>;
       final bytes = base64Decode(envelope['ciphertext'] as String);
       bytes[0] ^= 1;
@@ -368,9 +368,10 @@ void main() {
       await enterPassword(password);
       await tester.tap(find.widgetWithText(FilledButton, 'Buka Cadangan'));
       await waitFor(
-        () => container.read(pengaturanRestoreControllerProvider).hasError,
+        () => authenticationError.evaluate().isNotEmpty,
         'tamper rejected',
       );
+      await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();
       expect(await snapshot(), expected);
       expect(find.text('Pulihkan Data?'), findsNothing);
@@ -406,7 +407,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pilih File Cadangan'));
       await waitFor(
-        () => find.byType(BackupPasswordDialog).evaluate().isNotEmpty,
+        () => find.text('Buka Cadangan Terenkripsi').evaluate().isNotEmpty,
         'native picker returns encrypted file',
       );
       await enterPassword(password);
@@ -438,7 +439,7 @@ void main() {
         'business_name': 'PR65 Changed Sentinel',
       });
       await pick(legacy);
-      expect(find.byType(BackupPasswordDialog), findsNothing);
+      expect(find.text('Buka Cadangan Terenkripsi'), findsNothing);
       await confirmRestore();
       expect(await snapshot(), expected);
       debugPrint(

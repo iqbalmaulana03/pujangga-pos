@@ -165,6 +165,10 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Terkait issue: `#104`
   - [Proyek Stitch](https://stitch.withgoogle.com/projects/17270849819780921036)
 
+- Pulihkan Data (issue `#108`)
+  - [Kata Sandi](https://stitch.withgoogle.com/projects/17270849819780921036?screen=f8d80260d7594bde8a9708bdc37a1859) dan [Kata Sandi Salah](https://stitch.withgoogle.com/projects/17270849819780921036?screen=4365fa09443942c58b0ebca3467f22be) memakai panel bawah untuk berkas terenkripsi.
+  - [Konfirmasi](https://stitch.withgoogle.com/projects/17270849819780921036?screen=df27a358e37a4bc1bde7e953cc7545e6) menampilkan ringkasan berkas dan peringatan penimpaan. Aplikasi kemudian meminta kata sandi untuk membuat cadangan pemulihan terenkripsi sebelum data aktif diganti.
+
 ## 2. Aturan Navigasi Final
 
 - Bottom navigation final harus konsisten dengan 5 item:
