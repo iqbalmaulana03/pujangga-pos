@@ -9,10 +9,10 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/app_startup_service.dart';
+import '../../../../shared/widgets/business_logo.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/app_backup_restore_candidate.dart';
 import '../../../setup_usaha/domain/entities/business_profile.dart';
-import '../../../setup_usaha/presentation/widgets/business_profile_dialog.dart';
 import '../controllers/pengaturan_backup_controller.dart';
 import '../controllers/app_recovery_provider.dart';
 import '../controllers/pengaturan_profil_controller.dart';
@@ -21,6 +21,7 @@ import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
+import 'edit_profil_usaha_page.dart';
 
 // Colors from the Settings frame. Geist and the blue accent match Katalog.
 const _background = Color(0xFFFAF9F5);
@@ -43,7 +44,6 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   Future<bool> _handleProfileSubmit(BusinessProfile profile) async {
     try {
       await ref.read(pengaturanProfilControllerProvider.notifier).save(profile);
-      ref.invalidate(businessProfileProvider);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Profil usaha berhasil diperbarui.')),
@@ -416,13 +416,15 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     }
   }
 
-  void _showEditProfileDialog(BusinessProfile? profile) {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) =>
-          BusinessProfileDialog(profile: profile, onSave: _handleProfileSubmit),
+  Future<void> _openEditProfile(BusinessProfile? profile) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditProfilUsahaPage(profile: profile)),
     );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil usaha berhasil diperbarui.')),
+      );
+    }
   }
 
   void _showModalAwalUsahaDialog(BusinessProfile profile) {
@@ -1003,12 +1005,26 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   Widget _buildProfileCard(BusinessProfile? profile) {
+    final logoPath = profile?.logoPath;
     return _card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            _icon(Icons.storefront_outlined, size: 40),
+            if (logoPath == null || logoPath.isEmpty)
+              _icon(Icons.storefront_outlined, size: 40)
+            else
+              SizedBox.square(
+                dimension: 40,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: BusinessLogo(
+                    path: logoPath,
+                    onError: (context, error, stackTrace) =>
+                        _icon(Icons.storefront_outlined, size: 40),
+                  ),
+                ),
+              ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -1037,7 +1053,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
             const SizedBox(width: 12),
             Flexible(
               child: OutlinedButton(
-                onPressed: () => _showEditProfileDialog(profile),
+                onPressed: () => _openEditProfile(profile),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _ink,
                   side: const BorderSide(color: _outline),
