@@ -176,6 +176,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                     onChanged: _isSubmitting
                         ? null
                         : (value) => setState(() {
+                            if (isSetBalance != (value == 'set_balance')) {
+                              _quantityController.clear();
+                              _quantityEdited = false;
+                            }
                             _adjustmentType = value!;
                             _saveError = null;
                           }),
@@ -227,7 +231,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                       ),
                     ],
                   ),
-                  if (isReduction || nextStock != null) ...[
+                  if (isSetBalance || isReduction || nextStock != null) ...[
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -252,10 +256,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                                 maxWidth: constraints.maxWidth * 0.45,
                               ),
                               child: Text(
-                                nextStock == null
+                                nextStock == null && !isSetBalance
                                     ? '—'
                                     : '${QuantityFormatter.format(item.currentStock)} → '
-                                          '${stockQuantityWithUnit(nextStock, item.unitLabel)}',
+                                          '${nextStock == null ? '—' : stockQuantityWithUnit(nextStock, item.unitLabel)}',
                                 textAlign: TextAlign.end,
                                 style: StockStyle.title.copyWith(
                                   fontFeatures: StockStyle.numbers,
@@ -353,11 +357,11 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
         error: 'Jumlah harus lebih dari 0.',
       );
     }
-    if (isSetBalance) {
-      return (quantity: quantity, nextStock: null, error: null);
-    }
     try {
       final normalized = ScaledArithmetic.inputQuantity(quantity);
+      if (isSetBalance) {
+        return (quantity: normalized, nextStock: normalized, error: null);
+      }
       final item = widget.item;
       final isReduction = _adjustmentType == 'manual_reduce';
       if (isReduction) {
