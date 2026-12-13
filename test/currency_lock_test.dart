@@ -250,6 +250,93 @@ void main() {
     expect((await source.getSettings())!.currencyCode, 'SGD');
   });
 
+  Future<void> pumpSettingsPage(
+    WidgetTester tester,
+    ProviderContainer ref,
+  ) async {
+    await tester.runAsync(() async {
+      await ref.read(appSettingsProvider.future);
+      await ref.read(pengaturanSettingsControllerProvider.future);
+    });
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: ref,
+        child: ProviderScope(
+          overrides: [
+            businessProfileProvider.overrideWith((ref) async => null),
+            recoverySnapshotsProvider.overrideWith((ref) async => []),
+          ],
+          child: const MaterialApp(home: PengaturanPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Mata Uang'), 300);
+  }
+
+  Future<void> openCurrencyDialog(WidgetTester tester) async {
+    // The dialog completes with a selection, then the page saves through FFI.
+    // Register that continuation outside the widget test's fake clock.
+    await tester.runAsync(() => tester.tap(find.text('Mata Uang')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('360 dp currency picker shows the saved choice and can dismiss', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.runAsync(() => save('SGD', tax: 11));
+    final writesBefore = await tester.runAsync(
+      () => db.rawQuery('SELECT total_changes() AS writes'),
+    );
+    final ref = container();
+    await pumpSettingsPage(tester, ref);
+    await openCurrencyDialog(tester);
+
+    expect(find.text('Pilih Mata Uang'), findsOneWidget);
+    for (final label in [
+      'Rupiah (IDR) - Rp',
+      r'US Dollar (USD) - $',
+      r'Singapore Dollar (SGD) - S$',
+    ]) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.inMutuallyExclusiveGroup == true &&
+                widget.properties.checked == label.startsWith('Singapore'),
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih Mata Uang'), findsNothing);
+
+    await openCurrencyDialog(tester);
+    await tester.tap(find.text(r'Singapore Dollar (SGD) - S$'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih Mata Uang'), findsNothing);
+    expect(
+      find.text('Preferensi operasional berhasil diperbarui.'),
+      findsNothing,
+    );
+    expect(
+      await tester.runAsync(
+        () => db.rawQuery('SELECT total_changes() AS writes'),
+      ),
+      writesBefore,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final hasData in [true, false]) {
     testWidgets(
       'currency dialog reports ${hasData ? 'failure' : 'success'} honestly',
@@ -259,28 +346,12 @@ void main() {
           await tester.runAsync(() => addSale());
         }
         final ref = container();
-        await tester.runAsync(() async {
-          await ref.read(appSettingsProvider.future);
-          await ref.read(pengaturanSettingsControllerProvider.future);
-        });
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: ref,
-            child: ProviderScope(
-              overrides: [
-                businessProfileProvider.overrideWith((ref) async => null),
-                recoverySnapshotsProvider.overrideWith((ref) async => []),
-              ],
-              child: const MaterialApp(home: PengaturanPage()),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(find.text('Mata Uang'), 300);
-        await tester.tap(find.text('Mata Uang'));
-        await tester.pumpAndSettle();
+        await pumpSettingsPage(tester, ref);
+        await openCurrencyDialog(tester);
         await tester.runAsync(() async {
           await tester.tap(find.text(r'US Dollar (USD) - $'));
+          // Let the dialog result reach the page before reading the save future.
+          await Future<void>.delayed(Duration.zero);
           // Wait on the actual controller operation rather than a timer.
           await ref
               .read(pengaturanSettingsControllerProvider.future)

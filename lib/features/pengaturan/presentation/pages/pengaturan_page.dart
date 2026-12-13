@@ -34,6 +34,146 @@ const _resetInk = Color(0xFF93000A);
 
 enum _RestoreSource { file, recovery }
 
+enum _CurrencyOption {
+  rupiah('IDR', 'Rupiah (IDR)', 'Rp'),
+  usDollar('USD', 'US Dollar (USD)', r'$'),
+  singaporeDollar('SGD', 'Singapore Dollar (SGD)', r'S$');
+
+  const _CurrencyOption(this.code, this.label, this.symbol);
+
+  final String code;
+  final String label;
+  final String symbol;
+
+  String get displayLabel => '$label - $symbol';
+}
+
+class _CurrencyDialog extends StatelessWidget {
+  const _CurrencyDialog({required this.currentCode});
+
+  final String currentCode;
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: CatalogTheme.of(context),
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        constraints: const BoxConstraints(maxWidth: 358),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: _outline),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Semantics(
+                  header: true,
+                  child: const Text(
+                    'Pilih Mata Uang',
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 18,
+                      height: 24 / 18,
+                      fontWeight: FontWeight.w600,
+                      color: _ink,
+                    ),
+                  ),
+                ),
+              ),
+              for (final option in _CurrencyOption.values) ...[
+                if (option != _CurrencyOption.values.first)
+                  const Divider(
+                    height: 1,
+                    indent: 20,
+                    endIndent: 20,
+                    color: _outline,
+                  ),
+                _optionRow(context, option),
+              ],
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: CatalogTheme.accent,
+                      minimumSize: const Size(48, 48),
+                      textStyle: const TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Batal'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _optionRow(BuildContext context, _CurrencyOption option) {
+    final selected = option.code == currentCode;
+    return MergeSemantics(
+      child: Semantics(
+        checked: selected,
+        inMutuallyExclusiveGroup: true,
+        child: InkWell(
+          onTap: () => Navigator.of(context).pop(option),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      option.displayLabel,
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 16,
+                        height: 1.5,
+                        fontWeight: selected
+                            ? FontWeight.w500
+                            : FontWeight.w400,
+                        color: _ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    size: 20,
+                    color: selected ? CatalogTheme.accent : _secondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class PengaturanPage extends ConsumerStatefulWidget {
   const PengaturanPage({super.key});
 
@@ -427,70 +567,28 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     }
   }
 
-  void _showCurrencyDialog(AppSettings settings) {
-    showDialog(
+  Future<void> _showCurrencyDialog(AppSettings settings) async {
+    final selected = await showDialog<_CurrencyOption>(
       context: context,
-      builder: (context) {
-        return SimpleDialog(
-          title: const Text(
-            'Pilih Mata Uang',
-            style: TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.bold),
-          ),
-          children: [
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context);
-                _handleSettingsSubmit(
-                  AppSettings(
-                    currencyCode: 'IDR',
-                    currencySymbol: 'Rp',
-                    defaultTaxPercent: settings.defaultTaxPercent,
-                    stockAllowNegative: settings.stockAllowNegative,
-                    autoPrintReceipt: settings.autoPrintReceipt,
-                    receiptHeader: settings.receiptHeader,
-                    receiptFooter: settings.receiptFooter,
-                  ),
-                );
-              },
-              child: const Text('Rupiah (IDR) - Rp'),
-            ),
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context);
-                _handleSettingsSubmit(
-                  AppSettings(
-                    currencyCode: 'USD',
-                    currencySymbol: '\$',
-                    defaultTaxPercent: settings.defaultTaxPercent,
-                    stockAllowNegative: settings.stockAllowNegative,
-                    autoPrintReceipt: settings.autoPrintReceipt,
-                    receiptHeader: settings.receiptHeader,
-                    receiptFooter: settings.receiptFooter,
-                  ),
-                );
-              },
-              child: const Text('US Dollar (USD) - \$'),
-            ),
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context);
-                _handleSettingsSubmit(
-                  AppSettings(
-                    currencyCode: 'SGD',
-                    currencySymbol: 'S\$',
-                    defaultTaxPercent: settings.defaultTaxPercent,
-                    stockAllowNegative: settings.stockAllowNegative,
-                    autoPrintReceipt: settings.autoPrintReceipt,
-                    receiptHeader: settings.receiptHeader,
-                    receiptFooter: settings.receiptFooter,
-                  ),
-                );
-              },
-              child: const Text('Singapore Dollar (SGD) - S\$'),
-            ),
-          ],
-        );
-      },
+      barrierColor: const Color(0x660D1D29),
+      builder: (context) => _CurrencyDialog(currentCode: settings.currencyCode),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected.code == settings.currencyCode) {
+      return;
+    }
+
+    await _handleSettingsSubmit(
+      AppSettings(
+        currencyCode: selected.code,
+        currencySymbol: selected.symbol,
+        defaultTaxPercent: settings.defaultTaxPercent,
+        stockAllowNegative: settings.stockAllowNegative,
+        autoPrintReceipt: settings.autoPrintReceipt,
+        receiptHeader: settings.receiptHeader,
+        receiptFooter: settings.receiptFooter,
+      ),
     );
   }
 
@@ -726,16 +824,10 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   String _getCurrencyLabel(String code) {
-    switch (code) {
-      case 'IDR':
-        return 'Rupiah (IDR)';
-      case 'USD':
-        return 'US Dollar (USD)';
-      case 'SGD':
-        return 'Singapore Dollar (SGD)';
-      default:
-        return code;
+    for (final option in _CurrencyOption.values) {
+      if (option.code == code) return option.label;
     }
+    return code;
   }
 
   @override
