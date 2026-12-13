@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:pujangga_pos/app/app.dart';
-import 'package:pujangga_pos/core/constants/app_constants.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
@@ -139,7 +139,11 @@ void main() {
       findsOneWidget,
     );
     await showSetting('Versi Aplikasi', 180);
-    expect(find.text(AppConstants.appVersion).hitTestable(), findsOneWidget);
+    final info = await tester.runAsync(PackageInfo.fromPlatform);
+    expect(
+      find.text('v${info!.version}+${info.buildNumber}').hitTestable(),
+      findsOneWidget,
+    );
     expect(tester.getTopLeft(appBar), appBarPosition);
     expect(find.byType(BackButton).hitTestable(), findsOneWidget);
     await screenshot('bawah');
