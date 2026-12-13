@@ -199,32 +199,71 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      List<String> exportFiles() =>
+          directory
+              .listSync()
+              .whereType<File>()
+              .map((file) => path.basename(file.path))
+              .where((name) => name.startsWith('pujangga_pos_backup_'))
+              .toList()
+            ..sort();
+
+      Future<void> openBackupProtection() async {
+        await settings();
+        await tester.tap(find.text('Cadangkan Data'));
+        await tester.pumpAndSettle();
+      }
+
       Future<String> exportUI({required bool encrypted}) async {
         final previous = container
             .read(pengaturanBackupControllerProvider)
             .asData
             ?.value
             ?.filePath;
-        await settings();
-        await tester.tap(find.text('Cadangkan Data'));
-        await tester.pumpAndSettle();
+        final before = exportFiles();
+        await openBackupProtection();
         expect(find.byType(TextFormField), findsNWidgets(2));
         if (encrypted) {
+          final fields = find.byType(TextField);
+          expect(tester.widget<TextField>(fields.first).obscureText, isTrue);
+          expect(tester.widget<TextField>(fields.last).obscureText, isTrue);
+          await shot('encrypted-password-dialog');
+          await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+          await tester.pumpAndSettle();
+          expect(tester.widget<TextField>(fields.first).obscureText, isFalse);
+          expect(tester.widget<TextField>(fields.last).obscureText, isTrue);
+          await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Buat Cadangan'));
           await tester.pumpAndSettle();
           expect(find.text('Masukkan kata sandi.'), findsOneWidget);
-          final fields = find.byType(TextFormField);
           await tester.enterText(fields.first, password);
+          await tester.enterText(fields.last, 'synthetic mismatch');
+          await tester.tap(find.text('Buat Cadangan'));
+          await tester.pumpAndSettle();
+          expect(find.text('Kata sandi tidak sama.'), findsOneWidget);
+          expect(exportFiles(), before);
           await tester.enterText(fields.last, password);
           FocusManager.instance.primaryFocus?.unfocus();
           await tester.pumpAndSettle();
-          await shot('encrypted-password-dialog');
           await tester.tap(find.text('Buat Cadangan'));
         } else {
           await tester.tap(find.text('Tanpa kata sandi'));
           await tester.pumpAndSettle();
+          expect(find.byType(TextFormField), findsNothing);
           expect(find.textContaining('dapat membaca isinya'), findsOneWidget);
+          expect(exportFiles(), before);
           await shot('plaintext-warning');
+          await tester.tap(find.text('Batal'));
+          await tester.pumpAndSettle();
+          expect(exportFiles(), before);
+          await openBackupProtection();
+          expect(find.byType(TextFormField), findsNWidgets(2));
+          await tester.tap(find.text('Tanpa kata sandi'));
+          await tester.pumpAndSettle();
+          debugPrint(
+            'E2E_PASS: switching protection and cancel create no file',
+          );
           await tester.tap(find.text('Buat Cadangan'));
         }
         await waitFor(() {
