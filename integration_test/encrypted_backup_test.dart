@@ -168,7 +168,14 @@ void main() {
 
       Future<void> settings() async {
         if (find.byType(PengaturanPage).evaluate().isEmpty) {
-          await tester.tap(find.byTooltip('Pengaturan'));
+          final settingsButton = find.byTooltip('Pengaturan');
+          if (settingsButton.evaluate().isEmpty) {
+            await tester.tap(
+              find.widgetWithText(NavigationDestination, 'Beranda'),
+            );
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(settingsButton);
           await tester.pumpAndSettle();
         }
         await tester.scrollUntilVisible(
