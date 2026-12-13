@@ -21,6 +21,7 @@ import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
+import '../widgets/backup_protection_sheet.dart';
 import '../widgets/default_tax_dialog.dart';
 import '../widgets/modal_awal_usaha_dialog.dart';
 import '../widgets/restore_backup_dialogs.dart';
@@ -243,10 +244,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   Future<bool> _handleCreateBackup() async {
-    final protection = await showDialog<BackupProtection>(
-      context: context,
-      builder: (_) => const BackupPasswordDialog(creating: true),
-    );
+    final protection = await showBackupProtectionSheet(context);
     if (!mounted || protection == null) return false;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
