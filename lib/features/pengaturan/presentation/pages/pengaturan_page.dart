@@ -5,7 +5,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/errors/app_exception.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/app_startup_service.dart';
@@ -15,11 +14,13 @@ import '../../domain/entities/app_backup_restore_candidate.dart';
 import '../../../setup_usaha/domain/entities/business_profile.dart';
 import '../controllers/pengaturan_backup_controller.dart';
 import '../controllers/app_recovery_provider.dart';
+import '../controllers/app_version_provider.dart';
 import '../controllers/pengaturan_profil_controller.dart';
 import '../controllers/pengaturan_reset_controller.dart';
 import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
+import '../widgets/about_app_dialog.dart';
 import '../widgets/backup_password_dialog.dart';
 import '../widgets/default_tax_dialog.dart';
 import '../widgets/modal_awal_usaha_dialog.dart';
@@ -739,6 +740,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   Widget build(BuildContext context) {
     final profileState = ref.watch(businessProfileProvider);
     final settingsState = ref.watch(appSettingsProvider);
+    final appVersion = ref.watch(appVersionLabelProvider);
     final saving = ref.watch(pengaturanSettingsControllerProvider).isLoading;
     final backingUp = ref.watch(pengaturanBackupControllerProvider).isLoading;
     final restoring = ref.watch(pengaturanRestoreControllerProvider).isLoading;
@@ -897,18 +899,16 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         _row(
                           Icons.info_outline,
                           'Tentang Pujangga-POS',
-                          onTap: () => showAboutDialog(
+                          onTap: () => showDialog<void>(
                             context: context,
-                            applicationName: 'Pujangga-POS',
-                            applicationVersion: AppConstants.appVersion,
-                            applicationLegalese:
-                                '© 2026 Advanced Agentic Coding Team.',
+                            barrierColor: const Color(0x59051E2C),
+                            builder: (_) => const AboutAppDialog(),
                           ),
                         ),
                         _row(
                           Icons.verified_outlined,
                           'Versi Aplikasi',
-                          value: AppConstants.appVersion,
+                          value: appVersion,
                           readOnly: true,
                         ),
                       ]),

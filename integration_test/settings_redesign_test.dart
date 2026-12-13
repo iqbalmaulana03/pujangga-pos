@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:pujangga_pos/app/app.dart';
-import 'package:pujangga_pos/core/constants/app_constants.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
@@ -139,10 +139,45 @@ void main() {
       findsOneWidget,
     );
     await showSetting('Versi Aplikasi', 180);
-    expect(find.text(AppConstants.appVersion).hitTestable(), findsOneWidget);
+    final info = await tester.runAsync(PackageInfo.fromPlatform);
+    final installedVersion = 'v${info!.version}+${info.buildNumber}';
+    expect(find.text(installedVersion).hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(appBar), appBarPosition);
     expect(find.byType(BackButton).hitTestable(), findsOneWidget);
     await screenshot('bawah');
+
+    const aboutTitle = 'Tentang Pujangga-POS';
+    await showSetting(aboutTitle, -140);
+    final aboutRow = find.text(aboutTitle);
+    final aboutRowPosition = tester.getTopLeft(aboutRow);
+    await tester.tap(aboutRow);
+    await tester.pumpAndSettle();
+    final aboutDialog = find.byType(Dialog);
+    for (final label in [
+      aboutTitle,
+      'Pujangga-POS',
+      installedVersion,
+      '© 2026 Advanced Agentic Coding Team.',
+      'Tutup',
+    ]) {
+      expect(
+        find
+            .descendant(of: aboutDialog, matching: find.text(label))
+            .hitTestable(),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await screenshot('tentang');
+
+    await tap(find.text('Tutup'));
+    expect(aboutDialog, findsNothing);
+    expect(aboutRow.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(aboutRow), aboutRowPosition);
+    await screenshot('setelah-tutup');
+    debugPrint(
+      'ABOUT_E2E_PASS: $sizeLabel, $installedVersion, scroll preserved',
+    );
 
     await showSetting('Reset Data Aplikasi', -140);
     await tap(find.text('Reset Data Aplikasi'));
