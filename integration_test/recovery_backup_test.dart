@@ -397,11 +397,15 @@ void main() {
         () => find.textContaining('Sebelum restore:').evaluate().isNotEmpty,
       );
       await tester.tap(find.textContaining('Sebelum restore:').first);
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byType(TextFormField),
-        'Synthetic recovery 56',
+      await waitFor(
+        () => find
+            .widgetWithText(FilledButton, 'Buka Cadangan')
+            .hitTestable()
+            .evaluate()
+            .isNotEmpty,
+        settle: false,
       );
+      await tester.enterText(find.byType(TextField), 'Synthetic recovery 56');
       await tester.tap(find.widgetWithText(FilledButton, 'Buka Cadangan'));
       await waitFor(() => find.text('Pulihkan Data?').evaluate().isNotEmpty);
       await confirmRestore();

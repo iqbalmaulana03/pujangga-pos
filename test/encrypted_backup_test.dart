@@ -248,7 +248,8 @@ void main() {
       final before = await snapshot();
       var prompts = 0;
       final cancelled = await controller.pickBackupFile(
-        requestPassword: () async {
+        openEncryptedBackup: (fileName, inspect) async {
+          expect(fileName, encrypted.fileName);
           prompts++;
           return null;
         },
@@ -260,9 +261,10 @@ void main() {
       );
       expect(await snapshot(), before);
       final candidate = await controller.pickBackupFile(
-        requestPassword: () async {
+        openEncryptedBackup: (fileName, inspect) async {
+          expect(fileName, encrypted.fileName);
           prompts++;
-          return _password;
+          return inspect(_password);
         },
       );
       expect(candidate?.recordCounts['employees'], 1);
@@ -274,7 +276,7 @@ void main() {
       picker.selected = legacy.filePath;
       expect(
         await controller.pickBackupFile(
-          requestPassword: () async {
+          openEncryptedBackup: (fileName, inspect) async {
             fail('Legacy imports must not request a password');
           },
         ),

@@ -4,10 +4,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:path/path.dart' as path;
+import 'package:pujangga_pos/app/router/app_router.dart';
 import 'package:pujangga_pos/core/constants/app_constants.dart';
+import 'package:pujangga_pos/core/errors/app_exception.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
+import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
 import 'package:pujangga_pos/features/pengaturan/data/services/app_recovery_service.dart';
+import 'package:pujangga_pos/features/pengaturan/data/services/app_restore_service.dart';
 import 'package:pujangga_pos/features/pengaturan/data/services/backup_file_picker_service.dart';
+import 'package:pujangga_pos/features/pengaturan/domain/entities/app_backup_restore_candidate.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/repositories/settings_repository.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_recovery_provider.dart';
@@ -18,6 +25,8 @@ import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profi
 import 'package:pujangga_pos/features/setup_usaha/domain/repositories/business_profile_repository.dart';
 
 void main() {
+  setUpAll(initializeAppDateFormatting);
+
   for (final size in [const Size(360, 640), const Size(390, 844)]) {
     testWidgets(
       'Pengaturan dapat digulir pada ${size.width} × ${size.height} dp',
@@ -57,7 +66,7 @@ void main() {
   testWidgets('Pulihkan Data mempertahankan kedua sumber cadangan', (
     tester,
   ) async {
-    final picker = _CanceledPicker();
+    final picker = _Picker();
     final recovery = _Recovery();
     await _openSettings(tester, picker: picker, recovery: recovery);
     expect(find.text('Cadangan Pemulihan'), findsNothing);
@@ -79,6 +88,173 @@ void main() {
     expect(picker.calls, 1);
     expect(recovery.calls, 1);
   });
+
+  testWidgets('Kata sandi salah bisa dicoba lagi dengan keyboard pada 360 dp', (
+    tester,
+  ) async {
+    final picker = _Picker(selected: 'cadangan-terenkripsi.json');
+    final restore = _Restore(encrypted: true);
+    final recovery = _Recovery();
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      picker: picker,
+      restore: restore,
+      recovery: recovery,
+    );
+    await _pickRestoreFile(tester);
+    expect(find.text('cadangan-terenkripsi.json'), findsOneWidget);
+    final field = find.byType(TextField);
+    expect(tester.widget<TextField>(field).obscureText, isTrue);
+    await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).obscureText, isFalse);
+    await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+    await tester.pump();
+    expect(tester.widget<TextField>(field).obscureText, isTrue);
+
+    await tester.enterText(field, 'salah');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    final open = find.widgetWithText(FilledButton, 'Buka Cadangan');
+    final cancel = find.widgetWithText(OutlinedButton, 'Batal');
+    expect(open.hitTestable(), findsOneWidget);
+    expect(cancel.hitTestable(), findsOneWidget);
+    expect(tester.getBottomRight(open).dy, lessThanOrEqualTo(340));
+    await tester.tap(open);
+    await tester.pump();
+    expect(find.text('Kata sandi tidak cocok. Coba lagi.'), findsOneWidget);
+    final title = find.text('Buka Cadangan Terenkripsi');
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(0));
+    expect(tester.getBottomRight(title).dy, lessThan(340));
+    expect(open.hitTestable(), findsOneWidget);
+    expect(cancel.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(field, _filePassword);
+    await tester.pump();
+    expect(find.text('Kata sandi tidak cocok. Coba lagi.'), findsNothing);
+    await tester.tap(open);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.text('Pulihkan Data?'), findsOneWidget);
+    expect(find.text('cadangan-terenkripsi.json'), findsOneWidget);
+    expect(find.text('12 Mei 2026, 14:30 • 3 data'), findsOneWidget);
+    expect(picker.calls, 1);
+    expect(restore.attempts, [
+      ('cadangan-terenkripsi.json', null),
+      ('cadangan-terenkripsi.json', 'salah'),
+      ('cadangan-terenkripsi.json', _filePassword),
+    ]);
+    expect(recovery.restores, isEmpty);
+  });
+
+  testWidgets('Batal membuka cadangan pemulihan tidak menulis data', (
+    tester,
+  ) async {
+    final restore = _Restore(encrypted: true);
+    final file = File('pujangga_backup_1760000000000000_encrypted.json');
+    final recovery = _Recovery(snapshotFiles: [file]);
+    await _openSettings(tester, restore: restore, recovery: recovery);
+    await _selectRestoreSource(tester, 'Cadangan Pemulihan');
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Sebelum restore:'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(path.basename(file.path)), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pulihkan Data?'), findsNothing);
+    expect(restore.attempts, [(file.path, null)]);
+    expect(recovery.restores, isEmpty);
+  });
+
+  testWidgets(
+    'Kesalahan format setelah membuka file dilaporkan di Pengaturan',
+    (tester) async {
+      const message = 'Isi cadangan tidak valid.';
+      final recovery = _Recovery();
+      await _openSettings(
+        tester,
+        picker: _Picker(selected: 'cadangan-terenkripsi.json'),
+        restore: _Restore(
+          encrypted: true,
+          validationError: const AppException('backup_invalid', message),
+        ),
+        recovery: recovery,
+      );
+      await _pickRestoreFile(tester);
+      await tester.enterText(find.byType(TextField), _filePassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Buka Cadangan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gagal membaca file backup: $message'), findsOneWidget);
+      expect(find.text('Pulihkan Data?'), findsNothing);
+      expect(recovery.restores, isEmpty);
+    },
+  );
+
+  testWidgets('JSON lama langsung diulas dan bisa dibatalkan pada dua tahap', (
+    tester,
+  ) async {
+    final picker = _Picker(selected: 'cadangan-lama.json');
+    final recovery = _Recovery();
+    await _openSettings(
+      tester,
+      picker: picker,
+      restore: _Restore(),
+      recovery: recovery,
+    );
+    await _pickRestoreFile(tester);
+    expect(find.text('Buka Cadangan Terenkripsi'), findsNothing);
+    expect(find.text('Pulihkan Data?'), findsOneWidget);
+    expect(find.textContaining('akan ditimpa'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(recovery.restores, isEmpty);
+
+    await _pickRestoreFile(tester);
+    await _confirmOverwrite(tester);
+    expect(find.text('Lindungi Cadangan'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(recovery.restores, isEmpty);
+  });
+
+  testWidgets(
+    'Pemulihan memakai kata sandi cadangan yang baru setelah konfirmasi',
+    (tester) async {
+      final recovery = _Recovery();
+      await _openSettings(
+        tester,
+        picker: _Picker(selected: 'cadangan-terenkripsi.json'),
+        restore: _Restore(encrypted: true),
+        recovery: recovery,
+        withNavigation: true,
+      );
+      await _pickRestoreFile(tester);
+      await tester.enterText(find.byType(TextField), _filePassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Buka Cadangan'));
+      await tester.pumpAndSettle();
+      expect(recovery.restores, isEmpty);
+
+      await _confirmOverwrite(tester);
+      const recoveryPassword = 'kata sandi pemulihan';
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.first, recoveryPassword);
+      await tester.enterText(fields.last, recoveryPassword);
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Cadangkan Terenkripsi'),
+      );
+      await tester.pumpAndSettle();
+      expect(recovery.restores, [
+        ('cadangan-terenkripsi.json', recoveryPassword),
+      ]);
+      expect(find.text('Beranda pengujian'), findsOneWidget);
+    },
+  );
 
   testWidgets('Pajak Default menampilkan dan menyimpan persentase pecahan', (
     tester,
@@ -311,16 +487,54 @@ Future<void> _showRow(WidgetTester tester, Finder row) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _selectRestoreSource(WidgetTester tester, String source) async {
+  final restore = find.text('Pulihkan Data');
+  await _showRow(tester, restore);
+  await tester.tap(restore);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(source));
+}
+
+Future<void> _pickRestoreFile(WidgetTester tester) async {
+  await _selectRestoreSource(tester, 'Pilih File Cadangan');
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> _confirmOverwrite(WidgetTester tester) async {
+  await tester.tap(find.widgetWithText(FilledButton, 'Pulihkan Data'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openSettings(
   WidgetTester tester, {
   Size size = const Size(390, 844),
-  _CanceledPicker? picker,
+  _Picker? picker,
+  _Restore? restore,
   _Recovery? recovery,
   _SettingsRepository? repository,
   _BusinessProfileRepository? profiles,
+  bool withNavigation = false,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
+  final GoRouter? router = withNavigation
+      ? GoRouter(
+          initialLocation: AppRoutes.settings,
+          routes: [
+            GoRoute(
+              path: AppRoutes.settings,
+              builder: (_, _) => const PengaturanPage(),
+            ),
+            GoRoute(
+              path: AppRoutes.home,
+              builder: (_, _) =>
+                  const Scaffold(body: Text('Beranda pengujian')),
+            ),
+          ],
+        )
+      : null;
+  if (router != null) addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -333,12 +547,14 @@ Future<void> _openSettings(
         settingsRepositoryProvider.overrideWithValue(
           repository ?? _SettingsRepository(),
         ),
-        backupFilePickerServiceProvider.overrideWithValue(
-          picker ?? _CanceledPicker(),
-        ),
+        backupFilePickerServiceProvider.overrideWithValue(picker ?? _Picker()),
+        if (restore != null)
+          appRestoreServiceProvider.overrideWithValue(restore),
         appRecoveryServiceProvider.overrideWithValue(recovery ?? _Recovery()),
       ],
-      child: const MaterialApp(home: PengaturanPage()),
+      child: router == null
+          ? const MaterialApp(home: PengaturanPage())
+          : MaterialApp.router(routerConfig: router),
     ),
   );
   await tester.pumpAndSettle();
@@ -392,22 +608,76 @@ class _SettingsRepository implements SettingsRepository {
   }
 }
 
-class _CanceledPicker extends BackupFilePickerService {
+class _Picker extends BackupFilePickerService {
+  _Picker({this.selected});
+
+  final String? selected;
   int calls = 0;
 
   @override
   Future<String?> pickBackupFile() async {
     calls++;
-    return null;
+    return selected;
+  }
+}
+
+const _filePassword = 'kata sandi file';
+
+class _Restore extends Fake implements AppRestoreService {
+  _Restore({this.encrypted = false, this.validationError});
+
+  final bool encrypted;
+  final AppException? validationError;
+  final attempts = <(String, String?)>[];
+
+  @override
+  Future<AppBackupRestoreCandidate> inspectBackupFile(
+    String filePath, {
+    String? password,
+  }) async {
+    attempts.add((filePath, password));
+    if (encrypted && password == null) {
+      throw const AppException(
+        'backup_password_required',
+        'Masukkan kata sandi.',
+      );
+    }
+    if (encrypted && password != _filePassword) {
+      throw const AppException(
+        'backup_authentication_failed',
+        'Kata sandi salah.',
+      );
+    }
+    if (validationError case final error?) throw error;
+    return AppBackupRestoreCandidate(
+      filePath: filePath,
+      fileName: path.basename(filePath),
+      generatedAt: DateTime(2026, 5, 12, 14, 30),
+      schemaVersion: AppConstants.databaseVersion,
+      recordCounts: const {'business_profile': 1, 'items': 2},
+      tables: const {},
+    );
   }
 }
 
 class _Recovery extends Fake implements AppRecoveryService {
+  _Recovery({this.snapshotFiles = const []});
+
+  final List<File> snapshotFiles;
+  final restores = <(String, String)>[];
   int calls = 0;
 
   @override
   Future<List<File>> snapshots() async {
     calls++;
-    return [];
+    return snapshotFiles;
+  }
+
+  @override
+  Future<void> restoreWithSnapshot(
+    AppBackupRestoreCandidate candidate, {
+    required String password,
+  }) async {
+    restores.add((candidate.filePath, password));
   }
 }

@@ -23,6 +23,7 @@ import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/backup_password_dialog.dart';
 import '../widgets/default_tax_dialog.dart';
 import '../widgets/modal_awal_usaha_dialog.dart';
+import '../widgets/restore_backup_dialogs.dart';
 import 'edit_profil_usaha_page.dart';
 
 // Colors from the Settings frame. Geist and the blue accent match Katalog.
@@ -383,21 +384,15 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
         ),
       );
       if (!mounted || selected == null) return;
-      final protection = await showDialog<BackupProtection>(
-        context: context,
-        builder: (_) => const BackupPasswordDialog(creating: false),
-      );
-      if (!mounted || protection?.password == null) return;
       final candidate = await ref
-          .read(appRestoreServiceProvider)
-          .inspectBackupFile(selected, password: protection!.password);
-      if (mounted) _showRestoreConfirmDialog(candidate);
+          .read(pengaturanRestoreControllerProvider.notifier)
+          .inspectRecoverySnapshot(
+            selected,
+            openEncryptedBackup: _openEncryptedBackup,
+          );
+      if (mounted && candidate != null) await _confirmRestore(candidate);
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal membuka cadangan pemulihan: $error')),
-        );
-      }
+      _showRestoreError('Gagal membuka cadangan pemulihan', error);
     }
   }
 
@@ -465,36 +460,38 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     try {
       final candidate = await ref
           .read(pengaturanRestoreControllerProvider.notifier)
-          .pickBackupFile(
-            requestPassword: () async {
-              if (!mounted) return null;
-              final protection = await showDialog<BackupProtection>(
-                context: context,
-                builder: (_) => const BackupPasswordDialog(creating: false),
-              );
-              return protection?.password;
-            },
-          );
-
-      if (!mounted || candidate == null) {
-        return;
-      }
-
-      _showRestoreConfirmDialog(candidate);
+          .pickBackupFile(openEncryptedBackup: _openEncryptedBackup);
+      if (mounted && candidate != null) await _confirmRestore(candidate);
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal membaca file backup: ${error.toString()}'),
-        ),
-      );
+      _showRestoreError('Gagal membaca file backup', error);
     }
   }
 
-  Future<void> _handleRestoreBackup(AppBackupRestoreCandidate candidate) async {
+  Future<AppBackupRestoreCandidate?> _openEncryptedBackup(
+    String fileName,
+    Future<AppBackupRestoreCandidate> Function(String password) inspect,
+  ) async {
+    if (!mounted) return null;
+    return showEncryptedBackupSheet(
+      context,
+      fileName: fileName,
+      inspect: inspect,
+    );
+  }
+
+  void _showRestoreError(String title, Object error) {
+    if (!mounted) return;
+    final message = error is AppException
+        ? error.message
+        : 'Silakan coba lagi.';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('$title: $message')));
+  }
+
+  Future<void> _confirmRestore(AppBackupRestoreCandidate candidate) async {
+    final confirmed = await showRestoreBackupConfirmation(context, candidate);
+    if (!mounted || confirmed != true) return;
+
     final protection = await showDialog<BackupProtection>(
       context: context,
       builder: (_) =>
@@ -523,13 +520,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
         ),
       );
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memulihkan data: ${error.toString()}')),
-      );
+      _showRestoreError('Gagal memulihkan data', error);
     }
   }
 
@@ -707,68 +698,6 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                       ),
                     )
                   : const Text('Reset Semua Data'),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showRestoreConfirmDialog(AppBackupRestoreCandidate candidate) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Text(
-            'Pulihkan Data?',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF0D5C56),
-            ),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Backup terpilih: ${candidate.fileName}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-              Text('Dibuat pada ${candidate.generatedAt.toIso8601String()}'),
-              const SizedBox(height: 8),
-              Text('Total data: ${candidate.totalRecords} record'),
-              const SizedBox(height: 12),
-              const Text(
-                'Data aktif aplikasi akan ditimpa seluruhnya oleh isi backup ini. Sebelum penggantian, buat kata sandi untuk cadangan pemulihan otomatis. Cadangan tersedia di Manajemen Data Lokal. Simpan kata sandinya agar dapat dipulihkan.',
-                style: TextStyle(
-                  color: Color(0xFFBA1A1A),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: Color(0xFF3F4947)),
-              ),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                _handleRestoreBackup(candidate);
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF0D5C56),
-              ),
-              child: const Text('Pulihkan Data'),
             ),
           ],
         );
