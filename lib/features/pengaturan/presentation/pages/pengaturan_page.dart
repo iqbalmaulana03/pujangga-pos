@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -184,6 +185,66 @@ class PengaturanPage extends ConsumerStatefulWidget {
 }
 
 class _PengaturanPageState extends ConsumerState<PengaturanPage> {
+  static const _supportEmail = 'maulanamasiqbal@gmail.com';
+  static const _supportEmailChannel = MethodChannel(
+    'pujangga_pos/support_email',
+  );
+  bool _openingSupport = false;
+
+  Future<void> _openSupport() async {
+    if (_openingSupport) return;
+    _openingSupport = true;
+    try {
+      if (await _composeSupportEmail() || !mounted) return;
+
+      final copy = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Pusat Bantuan'),
+          content: const SelectableText(_supportEmail),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Tutup'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Salin alamat email'),
+            ),
+          ],
+        ),
+      );
+      if (copy != true || !mounted) return;
+
+      var message = 'Alamat email disalin.';
+      try {
+        await Clipboard.setData(const ClipboardData(text: _supportEmail));
+      } on PlatformException {
+        message = 'Alamat email gagal disalin. Coba lagi.';
+      }
+      if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      _openingSupport = false;
+    }
+  }
+
+  Future<bool> _composeSupportEmail() async {
+    try {
+      final opened = await _supportEmailChannel.invokeMethod<bool>(
+        'composeEmail',
+        _supportEmail,
+      );
+      return opened == true;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   Future<void> _handleSettingsSubmit(AppSettings settings) async {
     try {
       await ref
@@ -864,12 +925,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         _row(
                           Icons.help_outline,
                           'Pusat Bantuan',
-                          onTap: () => ScaffoldMessenger.of(context)
-                              .showSnackBar(
-                                const SnackBar(
-                                  content: Text('Membuka pusat bantuan...'),
-                                ),
-                              ),
+                          onTap: _openSupport,
                         ),
                         _row(
                           Icons.info_outline,

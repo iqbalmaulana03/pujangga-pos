@@ -392,6 +392,11 @@ Memungkinkan pengguna memperbarui identitas usaha dan preferensi dasar aplikasi.
 - Mata uang default
 - Format tampilan struk sederhana
 
+### Pusat Bantuan
+
+- Di bagian `Tentang Aplikasi`, ketuk `Pusat Bantuan` untuk membuka draf email dukungan di aplikasi email Android.
+- Jika draf tidak dapat dibuka, gunakan `Salin alamat email` untuk menyalin alamat dukungan.
+
 ### Outcome
 
 - Informasi usaha selalu bisa disesuaikan tanpa mengulang setup awal.
