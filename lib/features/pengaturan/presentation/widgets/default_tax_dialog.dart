@@ -90,6 +90,8 @@ class _DefaultTaxDialogState extends State<DefaultTaxDialog> {
                     ),
                     decoration: InputDecoration(
                       isDense: true,
+                      filled: true,
+                      fillColor: Colors.white,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 14,
