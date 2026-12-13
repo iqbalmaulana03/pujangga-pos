@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:pujangga_pos/app/router/app_router.dart';
 import 'package:pujangga_pos/core/constants/app_constants.dart';
@@ -19,11 +20,15 @@ import 'package:pujangga_pos/features/pengaturan/domain/entities/app_backup_rest
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/repositories/settings_repository.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_recovery_provider.dart';
+import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_version_provider.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_restore_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/pages/pengaturan_page.dart';
 import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profile.dart';
 import 'package:pujangga_pos/features/setup_usaha/domain/repositories/business_profile_repository.dart';
+
+const _testVersion = '8.2.1';
+const _testBuildNumber = '17';
 
 void main() {
   setUpAll(initializeAppDateFormatting);
@@ -135,7 +140,7 @@ void main() {
         await _showRow(tester, find.text('Versi Aplikasi'));
 
         expect(
-          find.text(AppConstants.appVersion).hitTestable(),
+          find.text('v$_testVersion+$_testBuildNumber').hitTestable(),
           findsOneWidget,
         );
         expect(find.text('Pengaturan').hitTestable(), findsOneWidget);
@@ -143,6 +148,76 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  testWidgets('Dialog Tentang terbaca pada lebar 360 dp dan bisa ditutup', (
+    tester,
+  ) async {
+    await _openSettings(tester, size: const Size(360, 640));
+    final row = find.text('Tentang Pujangga-POS');
+    await _showRow(tester, row);
+    final rowPosition = tester.getTopLeft(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(Dialog);
+    for (final label in [
+      'Tentang Pujangga-POS',
+      'Pujangga-POS',
+      'v$_testVersion+$_testBuildNumber',
+      '© 2026 Advanced Agentic Coding Team.',
+      'Tutup',
+    ]) {
+      expect(
+        find.descendant(of: dialog, matching: find.text(label)).hitTestable(),
+        findsOneWidget,
+      );
+    }
+    final dialogSurface = find.descendant(
+      of: dialog,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Material && widget.type == MaterialType.card,
+      ),
+    );
+    final bounds = tester.getRect(dialogSurface);
+    expect(bounds.left, greaterThanOrEqualTo(16));
+    expect(bounds.right, lessThanOrEqualTo(344));
+    final close = find.widgetWithText(TextButton, 'Tutup');
+    expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(row.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(row), rowPosition);
+    expect(find.text('Pengaturan').hitTestable(), findsOneWidget);
+  });
+
+  for (final (description, version, buildNumber, expected) in [
+    ('nomor build kosong', '8.2.1', '', 'v8.2.1'),
+    ('versi kosong', '', '17', 'Versi tidak tersedia'),
+    ('pembacaan metadata gagal', null, '', 'Versi tidak tersedia'),
+  ]) {
+    testWidgets('Dialog dan baris versi saat $description', (tester) async {
+      await _openSettings(
+        tester,
+        readPackageInfo: () async {
+          if (version == null) throw StateError('Metadata tidak tersedia');
+          return _packageInfo(version, buildNumber);
+        },
+      );
+      await _showRow(tester, find.text('Versi Aplikasi'));
+      expect(find.text(expected).hitTestable(), findsOneWidget);
+      final row = find.text('Tentang Pujangga-POS');
+      await _showRow(tester, row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: find.byType(Dialog), matching: find.text(expected)),
+        findsOneWidget,
+      );
+    });
   }
 
   testWidgets('Pulihkan Data mempertahankan kedua sumber cadangan', (
@@ -588,6 +663,13 @@ Future<void> _confirmOverwrite(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+PackageInfo _packageInfo(String version, String buildNumber) => PackageInfo(
+  appName: 'Pujangga-POS',
+  packageName: 'com.pujanggapos.pujangga_pos.test',
+  version: version,
+  buildNumber: buildNumber,
+);
+
 Future<void> _openSettings(
   WidgetTester tester, {
   Size size = const Size(390, 844),
@@ -597,6 +679,7 @@ Future<void> _openSettings(
   _SettingsRepository? repository,
   _BusinessProfileRepository? profiles,
   bool withNavigation = false,
+  Future<PackageInfo> Function()? readPackageInfo,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -620,6 +703,11 @@ Future<void> _openSettings(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        packageInfoProvider.overrideWith(
+          (ref) async => readPackageInfo == null
+              ? _packageInfo(_testVersion, _testBuildNumber)
+              : readPackageInfo(),
+        ),
         appDatabaseProvider.overrideWith(
           (ref) => throw StateError('No database in settings widget tests'),
         ),
