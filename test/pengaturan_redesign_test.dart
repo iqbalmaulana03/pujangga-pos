@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +32,87 @@ const _testBuildNumber = '17';
 
 void main() {
   setUpAll(initializeAppDateFormatting);
+
+  group('Pusat Bantuan', () {
+    const channel = MethodChannel('pujangga_pos/support_email');
+    const supportEmail = 'maulanamasiqbal@gmail.com';
+
+    testWidgets('membuka satu draf saat Pusat Bantuan diketuk berulang', (
+      tester,
+    ) async {
+      final launch = Completer<bool>();
+      final requests = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) {
+        requests.add(call);
+        return launch.future;
+      });
+
+      await _openSettings(tester);
+      final help = find.text('Pusat Bantuan');
+      await _showRow(tester, help);
+      await tester.tap(help);
+      await tester.tap(help);
+      await tester.pump();
+      launch.complete(true);
+      await tester.pumpAndSettle();
+
+      expect(requests, hasLength(1));
+      expect(requests.single.method, 'composeEmail');
+      expect(requests.single.arguments, supportEmail);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+
+    testWidgets('menawarkan salin alamat saat aplikasi email tidak tersedia', (
+      tester,
+    ) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      final copies = <Object?>[];
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copies.add(call.arguments);
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await _openSettings(tester);
+      final help = find.text('Pusat Bantuan');
+      await _showRow(tester, help);
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(SelectableText, supportEmail), findsOneWidget);
+      await tester.tap(find.text('Salin alamat email'));
+      await tester.pumpAndSettle();
+      expect(copies, [
+        {'text': supportEmail},
+      ]);
+      expect(find.text('Alamat email disalin.'), findsOneWidget);
+    });
+
+    testWidgets('dialog bantuan dapat ditutup saat peluncuran gagal', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        (_) async => throw PlatformException(code: 'launch_failed'),
+      );
+
+      await _openSettings(tester);
+      final help = find.text('Pusat Bantuan');
+      await _showRow(tester, help);
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(SelectableText, supportEmail), findsOneWidget);
+
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  });
 
   for (final size in [const Size(360, 640), const Size(390, 844)]) {
     testWidgets(
