@@ -167,18 +167,19 @@ class _EncryptedBackupSheetState extends State<_EncryptedBackupSheet> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
     return PopScope(
       canPop: !_opening,
       child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: keyboardHeight),
         child: SafeArea(
           top: false,
           child: LayoutBuilder(
             builder: (context, constraints) => ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight * .9,
+                maxHeight: keyboardHeight > 0
+                    ? constraints.maxHeight
+                    : constraints.maxHeight * .9,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -196,17 +197,22 @@ class _EncryptedBackupSheetState extends State<_EncryptedBackupSheet> {
                       ),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Buka Cadangan Terenkripsi',
+                        style: textTheme.titleLarge,
+                      ),
+                    ),
+                  ),
                   Flexible(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            'Buka Cadangan Terenkripsi',
-                            style: textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 16),
                           _BackupFileCard(
                             icon: Icons.lock_outline,
                             name: widget.fileName,

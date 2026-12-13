@@ -125,6 +125,9 @@ void main() {
     await tester.tap(open);
     await tester.pump();
     expect(find.text('Kata sandi tidak cocok. Coba lagi.'), findsOneWidget);
+    final title = find.text('Buka Cadangan Terenkripsi');
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(0));
+    expect(tester.getBottomRight(title).dy, lessThan(340));
     expect(open.hitTestable(), findsOneWidget);
     expect(cancel.hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
