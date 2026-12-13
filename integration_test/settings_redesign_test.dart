@@ -140,13 +140,44 @@ void main() {
     );
     await showSetting('Versi Aplikasi', 180);
     final info = await tester.runAsync(PackageInfo.fromPlatform);
-    expect(
-      find.text('v${info!.version}+${info.buildNumber}').hitTestable(),
-      findsOneWidget,
-    );
+    final installedVersion = 'v${info!.version}+${info.buildNumber}';
+    expect(find.text(installedVersion).hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(appBar), appBarPosition);
     expect(find.byType(BackButton).hitTestable(), findsOneWidget);
     await screenshot('bawah');
+
+    const aboutTitle = 'Tentang Pujangga-POS';
+    await showSetting(aboutTitle, -140);
+    final aboutRow = find.text(aboutTitle);
+    final aboutRowPosition = tester.getTopLeft(aboutRow);
+    await tester.tap(aboutRow);
+    await tester.pumpAndSettle();
+    final aboutDialog = find.byType(Dialog);
+    for (final label in [
+      aboutTitle,
+      'Pujangga-POS',
+      installedVersion,
+      '© 2026 Advanced Agentic Coding Team.',
+      'Tutup',
+    ]) {
+      expect(
+        find
+            .descendant(of: aboutDialog, matching: find.text(label))
+            .hitTestable(),
+        findsOneWidget,
+      );
+    }
+    expect(tester.takeException(), isNull);
+    await screenshot('tentang');
+
+    await tap(find.text('Tutup'));
+    expect(aboutDialog, findsNothing);
+    expect(aboutRow.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(aboutRow), aboutRowPosition);
+    await screenshot('setelah-tutup');
+    debugPrint(
+      'ABOUT_E2E_PASS: $sizeLabel, $installedVersion, scroll preserved',
+    );
 
     await showSetting('Reset Data Aplikasi', -140);
     await tap(find.text('Reset Data Aplikasi'));
