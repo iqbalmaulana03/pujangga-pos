@@ -165,6 +165,11 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Terkait issue: `#104`
   - [Proyek Stitch](https://stitch.withgoogle.com/projects/17270849819780921036)
 
+- [`Modal Awal Usaha`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=86c349e0d65a45e4af2962f26f707eef)
+  - Screen ID: `86c349e0d65a45e4af2962f26f707eef`
+  - Fungsi: dialog untuk memperbarui nominal modal awal dari Administrasi Bisnis di Pengaturan dengan mata uang aktif.
+  - Terkait issue: `#105`
+
 ## 2. Aturan Navigasi Final
 
 - Bottom navigation final harus konsisten dengan 5 item:
