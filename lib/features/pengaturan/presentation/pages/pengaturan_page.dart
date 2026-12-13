@@ -5,7 +5,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/errors/app_exception.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/app_startup_service.dart';
@@ -15,11 +14,13 @@ import '../../domain/entities/app_backup_restore_candidate.dart';
 import '../../../setup_usaha/domain/entities/business_profile.dart';
 import '../controllers/pengaturan_backup_controller.dart';
 import '../controllers/app_recovery_provider.dart';
+import '../controllers/app_version_provider.dart';
 import '../controllers/pengaturan_profil_controller.dart';
 import '../controllers/pengaturan_reset_controller.dart';
 import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
+import '../widgets/about_app_dialog.dart';
 import '../widgets/backup_password_dialog.dart';
 import '../widgets/backup_protection_sheet.dart';
 import '../widgets/default_tax_dialog.dart';
@@ -36,6 +37,8 @@ const _divider = Color(0xFFD8DAE4);
 const _resetInk = Color(0xFF93000A);
 
 enum _RestoreSource { file, recovery }
+
+enum _ResetAction { exportBackup, reset }
 
 enum _CurrencyOption {
   rupiah('IDR', 'Rupiah (IDR)', 'Rp'),
@@ -623,84 +626,105 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     ),
   );
 
-  void _showResetConfirmDialog() {
-    final isResetting = ref.read(pengaturanResetControllerProvider).isLoading;
+  Future<void> _showResetConfirmDialog() async {
+    if (ref.read(pengaturanResetControllerProvider).isLoading) return;
 
-    showDialog(
+    final action = await showDialog<_ResetAction>(
       context: context,
-      barrierDismissible: !isResetting,
+      barrierColor: const Color(0x591B1C1A),
       builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Text(
-            'Reset Data Aplikasi?',
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontWeight: FontWeight.bold,
-              color: Color(0xFFBA1A1A),
+        return Theme(
+          data: CatalogTheme.of(context),
+          child: AlertDialog(
+            scrollable: true,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 24,
             ),
-          ),
-          content: const Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Semua data inti akan dihapus permanen dari perangkat ini, termasuk profil usaha, pengaturan, katalog, transaksi, dan histori stok.',
+            constraints: const BoxConstraints(maxWidth: 358),
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: const BorderSide(color: _outline),
+            ),
+            titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            actionsOverflowDirection: VerticalDirection.down,
+            actionsOverflowButtonSpacing: 8,
+            title: const Text(
+              'Reset Data Aplikasi?',
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 18,
+                height: 24 / 18,
+                fontWeight: FontWeight.w600,
+                color: _ink,
               ),
-              SizedBox(height: 12),
-              Text(
-                'Tindakan ini tidak bisa dibatalkan. Sebaiknya cadangkan data terlebih dahulu jika masih dibutuhkan. Semua cadangan lokal aplikasi, termasuk cadangan pemulihan, juga dihapus. File yang sudah diekspor ke luar aplikasi tetap ada.',
-                style: TextStyle(
-                  color: Color(0xFFBA1A1A),
-                  fontWeight: FontWeight.w600,
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Profil usaha, pengaturan, katalog, transaksi, dan riwayat stok Pujangga-POS akan dihapus permanen dari perangkat ini.',
+                  style: TextStyle(color: _secondary, height: 20 / 14),
                 ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Semua cadangan lokal aplikasi, termasuk cadangan pemulihan, juga akan dihapus. File yang sudah diekspor ke penyimpanan di luar aplikasi tetap ada.',
+                  style: TextStyle(color: _secondary, height: 20 / 14),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () =>
+                      Navigator.pop(context, _ResetAction.exportBackup),
+                  child: const Text('Cadangkan dan Ekspor Dulu'),
+                ),
+              ],
+            ),
+            actions: [
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _ink,
+                  side: const BorderSide(color: _outline),
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, _ResetAction.reset),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF871E2C),
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text('Reset Semua Data'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: isResetting
-                  ? null
-                  : () {
-                      Navigator.pop(context);
-                      _exportBeforeReset();
-                    },
-              child: const Text('Cadangkan dan Ekspor Dulu'),
-            ),
-            TextButton(
-              onPressed: isResetting ? null : () => Navigator.pop(context),
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: Color(0xFF3F4947)),
-              ),
-            ),
-            FilledButton(
-              onPressed: isResetting
-                  ? null
-                  : () {
-                      Navigator.pop(context);
-                      _handleResetDatabase();
-                    },
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFBA1A1A),
-              ),
-              child: isResetting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Reset Semua Data'),
-            ),
-          ],
         );
       },
     );
+    if (!mounted) return;
+
+    switch (action) {
+      case _ResetAction.exportBackup:
+        await _exportBeforeReset();
+      case _ResetAction.reset:
+        await _handleResetDatabase();
+      case null:
+        return;
+    }
   }
 
   String _getCurrencyLabel(String code) {
@@ -714,6 +738,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   Widget build(BuildContext context) {
     final profileState = ref.watch(businessProfileProvider);
     final settingsState = ref.watch(appSettingsProvider);
+    final appVersion = ref.watch(appVersionLabelProvider);
     final saving = ref.watch(pengaturanSettingsControllerProvider).isLoading;
     final backingUp = ref.watch(pengaturanBackupControllerProvider).isLoading;
     final restoring = ref.watch(pengaturanRestoreControllerProvider).isLoading;
@@ -872,18 +897,16 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         _row(
                           Icons.info_outline,
                           'Tentang Pujangga-POS',
-                          onTap: () => showAboutDialog(
+                          onTap: () => showDialog<void>(
                             context: context,
-                            applicationName: 'Pujangga-POS',
-                            applicationVersion: AppConstants.appVersion,
-                            applicationLegalese:
-                                '© 2026 Advanced Agentic Coding Team.',
+                            barrierColor: const Color(0x59051E2C),
+                            builder: (_) => const AboutAppDialog(),
                           ),
                         ),
                         _row(
                           Icons.verified_outlined,
                           'Versi Aplikasi',
-                          value: AppConstants.appVersion,
+                          value: appVersion,
                           readOnly: true,
                         ),
                       ]),

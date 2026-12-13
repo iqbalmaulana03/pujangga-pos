@@ -45,6 +45,7 @@ dependencies:
   sqflite: ^2.4.3
   fl_chart: ^1.2.0
   cryptography: ^2.9.0
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   integration_test:
