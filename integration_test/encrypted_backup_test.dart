@@ -22,7 +22,6 @@ import 'package:pujangga_pos/features/pengaturan/data/services/backup_input_limi
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_backup_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_restore_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/pages/pengaturan_page.dart';
-import 'package:pujangga_pos/features/pengaturan/presentation/widgets/backup_password_dialog.dart';
 import 'package:pujangga_pos/features/transaksi/presentation/pages/transaksi_berhasil_page.dart';
 
 const password = 'PR65 synthetic password';
@@ -169,7 +168,14 @@ void main() {
 
       Future<void> settings() async {
         if (find.byType(PengaturanPage).evaluate().isEmpty) {
-          await tester.tap(find.byTooltip('Pengaturan'));
+          final settingsButton = find.byTooltip('Pengaturan');
+          if (settingsButton.evaluate().isEmpty) {
+            await tester.tap(
+              find.widgetWithText(NavigationDestination, 'Beranda'),
+            );
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(settingsButton);
           await tester.pumpAndSettle();
         }
         await tester.scrollUntilVisible(
@@ -185,18 +191,11 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      Future<void> enterPassword(String value, {bool creating = false}) async {
+      Future<void> enterPassword(String value) async {
         // The restore controller remains loading while requesting a password.
         // Its background spinner intentionally never settles until submission.
         await tester.pump(const Duration(milliseconds: 350));
-        final fields = creating
-            ? find.descendant(
-                of: find.byType(BackupPasswordDialog),
-                matching: find.byType(TextFormField),
-              )
-            : find.byType(TextField);
-        await tester.enterText(fields.first, value);
-        if (creating) await tester.enterText(fields.last, value);
+        await tester.enterText(find.byType(TextField).first, value);
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pump(const Duration(milliseconds: 350));
       }
@@ -207,32 +206,72 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      List<String> exportFiles() =>
+          directory
+              .listSync()
+              .whereType<File>()
+              .map((file) => path.basename(file.path))
+              .where((name) => name.startsWith('pujangga_pos_backup_'))
+              .toList()
+            ..sort();
+
+      Future<void> openBackupProtection() async {
+        await settings();
+        await tester.tap(find.text('Cadangkan Data'));
+        await tester.pumpAndSettle();
+      }
+
       Future<String> exportUI({required bool encrypted}) async {
         final previous = container
             .read(pengaturanBackupControllerProvider)
             .asData
             ?.value
             ?.filePath;
-        await settings();
-        await tester.tap(find.text('Cadangkan Data'));
-        await tester.pumpAndSettle();
-        expect(
-          tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-          isTrue,
-        );
+        final before = exportFiles();
+        await openBackupProtection();
+        expect(find.byType(TextFormField), findsNWidgets(2));
         if (encrypted) {
-          await tester.tap(find.text('Cadangkan Terenkripsi'));
+          final fields = find.byType(TextField);
+          expect(tester.widget<TextField>(fields.first).obscureText, isTrue);
+          expect(tester.widget<TextField>(fields.last).obscureText, isTrue);
+          await shot('encrypted-password-dialog');
+          await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+          await tester.pumpAndSettle();
+          expect(tester.widget<TextField>(fields.first).obscureText, isFalse);
+          expect(tester.widget<TextField>(fields.last).obscureText, isTrue);
+          await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Buat Cadangan'));
           await tester.pumpAndSettle();
           expect(find.text('Masukkan kata sandi.'), findsOneWidget);
-          await enterPassword(password, creating: true);
-          await shot('encrypted-password-dialog');
-          await tester.tap(find.text('Cadangkan Terenkripsi'));
-        } else {
-          await tester.tap(find.byType(SwitchListTile));
+          await tester.enterText(fields.first, password);
+          await tester.enterText(fields.last, 'synthetic mismatch');
+          await tester.tap(find.text('Buat Cadangan'));
           await tester.pumpAndSettle();
-          expect(find.textContaining('gaji karyawan'), findsOneWidget);
+          expect(find.text('Kata sandi tidak sama.'), findsOneWidget);
+          expect(exportFiles(), before);
+          await tester.enterText(fields.last, password);
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Buat Cadangan'));
+        } else {
+          await tester.tap(find.text('Tanpa kata sandi'));
+          await tester.pumpAndSettle();
+          expect(find.byType(TextFormField), findsNothing);
+          expect(find.textContaining('dapat membaca isinya'), findsOneWidget);
+          expect(exportFiles(), before);
           await shot('plaintext-warning');
-          await tester.tap(find.text('Cadangkan Tanpa Enkripsi'));
+          await tester.tap(find.text('Batal'));
+          await tester.pumpAndSettle();
+          expect(exportFiles(), before);
+          await openBackupProtection();
+          expect(find.byType(TextFormField), findsNWidgets(2));
+          await tester.tap(find.text('Tanpa kata sandi'));
+          await tester.pumpAndSettle();
+          debugPrint(
+            'E2E_PASS: switching protection and cancel create no file',
+          );
+          await tester.tap(find.text('Buat Cadangan'));
         }
         await waitFor(() {
           final state = container.read(pengaturanBackupControllerProvider);

@@ -139,9 +139,9 @@ void main() {
       await _openResetDialog(tester);
       await tester.tap(find.text('Cadangkan dan Ekspor Dulu'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Enkripsi dengan kata sandi'));
+      await tester.tap(find.text('Tanpa kata sandi'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cadangkan Tanpa Enkripsi'));
+      await tester.tap(find.text('Buat Cadangan'));
       await tester.pumpAndSettle();
     }
 

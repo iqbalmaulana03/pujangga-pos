@@ -431,7 +431,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cadangkan dan Ekspor Dulu'));
       await tester.pumpAndSettle();
-      expect(find.text('Lindungi Cadangan'), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Buat Cadangan'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();
       expect(await db.query('sales_transactions'), hasLength(1));
