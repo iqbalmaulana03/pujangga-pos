@@ -661,6 +661,7 @@ class _EmptyStock extends StatelessWidget {
             onPressed: onAddItem,
             style: FilledButton.styleFrom(
               backgroundColor: StockStyle.primary,
+              foregroundColor: Colors.white,
               minimumSize: const Size(0, 48),
               shape: const RoundedRectangleBorder(
                 borderRadius: StockStyle.radius,

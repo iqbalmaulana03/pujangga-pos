@@ -26,6 +26,16 @@ class CatalogTheme {
         onSurface: ink,
         onSurfaceVariant: secondary,
       ),
+      // These controls still use the light catalog surfaces in both modes.
+      chipTheme: theme.chipTheme.copyWith(
+        backgroundColor: Colors.white,
+        labelStyle: const TextStyle(color: secondary),
+        secondaryLabelStyle: const TextStyle(color: accent),
+      ),
+      inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+        hintStyle: const TextStyle(color: secondary),
+        fillColor: Colors.white,
+      ),
       textTheme: theme.textTheme.apply(
         fontFamily: 'Geist',
         bodyColor: ink,

@@ -248,4 +248,49 @@ void main() {
       const Color(0xFF9BB9FF),
     );
   });
+
+  testWidgets(
+    'catalog controls keep readable labels on light surfaces in dark mode',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark(),
+          home: Builder(
+            builder: (context) => Theme(
+              data: CatalogTheme.of(context),
+              child: Scaffold(
+                body: Column(
+                  children: [
+                    for (final selected in [true, false])
+                      ChoiceChip(
+                        label: Text(selected ? 'Semua' : 'Barang'),
+                        selected: selected,
+                        selectedColor: CatalogTheme.selection,
+                        onSelected: (_) {},
+                      ),
+                    const TextField(
+                      decoration: InputDecoration(hintText: 'Cari barang'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (final label in ['Semua', 'Barang', 'Cari barang']) {
+        final text = tester.widget<RichText>(
+          find.descendant(
+            of: find.text(label),
+            matching: find.byType(RichText),
+          ),
+        );
+        checkContrast(
+          text.text.style!.color!,
+          label == 'Semua' ? CatalogTheme.selection : Colors.white,
+        );
+      }
+      checkContrast(Colors.white, CatalogTheme.accent);
+    },
+  );
 }
