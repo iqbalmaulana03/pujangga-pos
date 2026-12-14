@@ -239,48 +239,43 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
 
   Widget _buildFilters(KatalogState state) {
     final status = state.statusFilter;
-    return Builder(
-      builder: (context) => Wrap(
-        spacing: 6,
-        children: [
+    return Wrap(
+      spacing: 6,
+      children: [
+        _CatalogFilter(
+          label: status == CatalogStatusFilter.all
+              ? 'Filter'
+              : 'Status: ${status.label}',
+          icon: Icons.filter_list,
+          selected: status != CatalogStatusFilter.all,
+          onPressed: () => _showStatuses(status),
+        ),
+        if (state.tab == CatalogTab.products) ...[
           _CatalogFilter(
-            label: status == CatalogStatusFilter.all
-                ? 'Filter'
-                : 'Status: ${status.label}',
-            icon: Icons.filter_list,
-            selected: status != CatalogStatusFilter.all,
-            onPressed: () => _showStatuses(context, status),
+            label: 'Tersedia',
+            selected: state.stockFilter == CatalogStockFilter.available,
+            onPressed: () =>
+                _controller.toggleStockFilter(CatalogStockFilter.available),
           ),
-          if (state.tab == CatalogTab.products) ...[
-            _CatalogFilter(
-              label: 'Tersedia',
-              selected: state.stockFilter == CatalogStockFilter.available,
-              onPressed: () =>
-                  _controller.toggleStockFilter(CatalogStockFilter.available),
-            ),
-            _CatalogFilter(
-              label: 'Stok Menipis',
-              selected: state.stockFilter == CatalogStockFilter.low,
-              onPressed: () =>
-                  _controller.toggleStockFilter(CatalogStockFilter.low),
-            ),
-          ],
+          _CatalogFilter(
+            label: 'Stok Menipis',
+            selected: state.stockFilter == CatalogStockFilter.low,
+            onPressed: () =>
+                _controller.toggleStockFilter(CatalogStockFilter.low),
+          ),
         ],
-      ),
+      ],
     );
   }
 
-  Future<void> _showStatuses(
-    BuildContext context,
-    CatalogStatusFilter selected,
-  ) async {
+  Future<void> _showStatuses(CatalogStatusFilter selected) async {
     FocusScope.of(context).unfocus();
+    // Open above the local Theme so the route doesn't capture a fixed palette.
     final result = await showModalBottomSheet<CatalogStatusFilter>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: context.catalogSurface,
       barrierColor: CatalogTheme.ink.withValues(alpha: 0.40),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
