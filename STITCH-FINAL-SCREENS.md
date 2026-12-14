@@ -55,8 +55,11 @@ Design system utama:
 | Filter Status | `227987e42b25447f967aee92bf127729` |
 | Katalog Kosong | `234c86e9e3364d039ddbfc546ee4ef7f` |
 | Pencarian Tanpa Hasil | `d423fdc6da07402c9c01298d9e1dc1cc` |
+| Produk (Mode Gelap) | `5b5b1fce3ff14279a81c2d368ccbce24` |
+| Katalog Kosong (Mode Gelap) | `e8ac953a848d4ad882f5c6f65c8f108f` |
+| Pencarian Tanpa Hasil (Mode Gelap) | `e21ce3a00dc344bb8a4885c442427142` |
 
-Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp untuk frame yang metadata Stitch-nya tercatat sebagai Desktop. Gunakan Geist, margin horizontal 16 dp, latar `#F7F6F2`, permukaan putih, dan aksen `#2157D5`. Tampilkan tab Produk, Layanan, dan Kategori, daftar satu kolom, serta lima tujuan navigasi bawah. Form Tambah/Edit dan alur Nonaktifkan memakai tampilan yang berlaku untuk masing-masing alur.
+Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp untuk frame yang metadata Stitch-nya tercatat sebagai Desktop. Gunakan Geist, margin horizontal 16 dp, serta untuk mode terang gunakan latar `#F7F6F2`, permukaan putih, dan aksen `#2157D5`. Tampilkan tab Produk, Layanan, dan Kategori, daftar satu kolom, serta lima tujuan navigasi bawah. Form Tambah/Edit dan alur Nonaktifkan memakai tampilan yang berlaku untuk masing-masing alur.
 
 - `Tambah Barang (Margin Integration)`
   - Screen ID: `b0e520e7ed2d4d7481c7b29017fa4e57`

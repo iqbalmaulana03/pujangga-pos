@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
+import 'package:pujangga_pos/app/theme/catalog_theme.dart';
 import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item.dart';
 import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item_draft.dart';
 import 'package:pujangga_pos/features/katalog/domain/repositories/catalog_repository.dart';
@@ -127,7 +130,11 @@ Future<_CatalogRepository> _openCatalog(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [catalogRepositoryProvider.overrideWithValue(repository)],
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        routerConfig: router,
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -146,6 +153,173 @@ Future<void> _chooseItemAction(
 }
 
 void main() {
+  const emptyProduct = CatalogItem(
+    id: '5',
+    name: 'Gelas Kertas',
+    category: 'Kemasan',
+    itemType: 'barang',
+    sellingPrice: 28000,
+    isActive: true,
+    stockQuantity: 0,
+  );
+
+  testWidgets('empat label stok mengikuti tema Android saat daftar terbuka', (
+    tester,
+  ) async {
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    await _openCatalog(tester, [..._items, emptyProduct]);
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      dispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final search = tester.widget<TextField>(find.byType(TextField));
+      expect(
+        search.decoration!.fillColor,
+        dark ? AppTheme.darkScheme.surfaceContainerHighest : Colors.white,
+      );
+      final theme = Theme.of(tester.element(find.text(_longName)));
+      expect(
+        theme.colorScheme.onSurface,
+        dark ? AppTheme.darkScheme.onSurface : CatalogTheme.ink,
+      );
+      for (final entry in {
+        '24 stok tersedia': AppSemanticColors.dark.success,
+        'Stok menipis · 5': AppSemanticColors.dark.warning,
+        'Stok habis': AppSemanticColors.dark.danger,
+        'Nonaktif': AppSemanticColors.dark.neutral,
+      }.entries) {
+        final label = find.text(entry.key);
+        await tester.ensureVisible(find.text(entry.key, skipOffstage: false));
+        await tester.pumpAndSettle();
+        expect(label, findsOneWidget);
+        if (dark) {
+          final badge = tester.widget<DecoratedBox>(
+            find.ancestor(of: label, matching: find.byType(DecoratedBox)).first,
+          );
+          expect(
+            (badge.decoration as BoxDecoration).color,
+            entry.value.background,
+          );
+          expect(
+            tester.widget<Text>(label).style!.color,
+            entry.value.foreground,
+          );
+        }
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+    'harga eceran panjang dan posisi gulir bertahan saat tema berubah',
+    (tester) async {
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await _openCatalog(tester, [
+        for (var i = 0; i < 20; i++)
+          CatalogItem(
+            id: 'item-$i',
+            name: '$_longName $i',
+            category: 'Minuman',
+            itemType: 'barang',
+            sellingPrice: 12345678900,
+            isActive: true,
+            stockQuantity: 24,
+          ),
+      ]);
+      final price = find.text('Rp12.345.678.900').first;
+      expect(
+        tester.getRect(price).top,
+        greaterThan(tester.getRect(find.text('24 stok tersedia').first).bottom),
+      );
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -480));
+      await tester.pumpAndSettle();
+      final controller = tester
+          .widget<CustomScrollView>(find.byType(CustomScrollView))
+          .controller!;
+      final offset = controller.offset;
+      expect(offset, greaterThan(0));
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<CustomScrollView>(find.byType(CustomScrollView))
+            .controller!
+            .offset,
+        offset,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('harga panjang dan grosir mendapat lebar penuh pada 360 dp', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await _openCatalog(tester, const [
+      CatalogItem(
+        id: '6',
+        name: _longName,
+        category: 'Minuman',
+        itemType: 'barang',
+        sellingPrice: 12345678900,
+        wholesalePrice: 10000000000,
+        wholesaleMinQuantity: 10,
+        isActive: true,
+        stockQuantity: 24,
+      ),
+    ]);
+    final price = tester.getRect(find.text('Rp12.345.678.900'));
+    expect(
+      price.top,
+      greaterThan(tester.getRect(find.text('24 stok tersedia')).bottom),
+    );
+    expect(
+      price.right,
+      lessThanOrEqualTo(tester.getRect(find.byTooltip('Aksi $_longName')).left),
+    );
+    expect(find.text('Grosir: Rp10.000.000.000 (Min. 10)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pencarian dan filter bertahan saat tema berubah tanpa hasil', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await _openCatalog(tester, _items);
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aktif'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'teh');
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Aktif'), findsOneWidget);
+    expect(find.text('teh'), findsOneWidget);
+    expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+    await tester.tap(find.text('Reset filter'));
+    await tester.pumpAndSettle();
+    expect(find.text(_longName), findsOneWidget);
+    expect(find.text('Nonaktif'), findsOneWidget);
+  });
+
+  testWidgets('katalog kosong dalam mode gelap dapat menambah item', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await _openCatalog(tester, []);
+    expect(find.text('Katalog masih kosong'), findsOneWidget);
+    await tester.tap(find.text('Tambah Item Pertama'));
+    await tester.pumpAndSettle();
+    expect(find.text('Form tambah'), findsOneWidget);
+  });
+
   testWidgets('baris produk dan menu muat di lebar 360 dp', (tester) async {
     await _openCatalog(tester, _items);
     expect(find.text('Kalibrasi Mesin'), findsNothing);

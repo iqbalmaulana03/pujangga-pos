@@ -16,6 +16,19 @@ class CatalogTheme {
   static const availableBackground = Color(0xFFE7F5ED);
   static const availableText = Color(0xFF14613E);
 
+  // Other flows still use the light catalog surfaces.
+  static ThemeData listTheme(BuildContext context) {
+    final theme = Theme.of(context);
+    if (theme.brightness == Brightness.light) return of(context);
+    return theme.copyWith(
+      textTheme: theme.textTheme.apply(
+        fontFamily: 'Geist',
+        bodyColor: theme.colorScheme.onSurface,
+        displayColor: theme.colorScheme.onSurface,
+      ),
+    );
+  }
+
   static ThemeData of(BuildContext context) {
     final theme = Theme.of(context);
     return theme.copyWith(
@@ -52,4 +65,28 @@ class CatalogTheme {
       ),
     );
   }
+}
+
+extension CatalogListColors on BuildContext {
+  ColorScheme? get _dark {
+    final theme = Theme.of(this);
+    return theme.brightness == Brightness.dark ? theme.colorScheme : null;
+  }
+
+  Color get catalogSurface => _dark?.surface ?? Colors.white;
+  Color get catalogControl => _dark?.surfaceContainerHighest ?? Colors.white;
+  Color get catalogSecondary =>
+      _dark?.onSurfaceVariant ?? CatalogTheme.secondary;
+  Color get catalogAccent => _dark?.primary ?? CatalogTheme.accent;
+  Color get catalogDivider => _dark?.outlineVariant ?? CatalogTheme.divider;
+  Color get catalogOutline => _dark?.outline ?? CatalogTheme.searchBorder;
+  Color get catalogChipBorder => _dark?.outline ?? CatalogTheme.chipBorder;
+  Color get catalogSelectedBorder => _dark?.primary ?? const Color(0xFFA9C1FB);
+  Color get catalogSelection =>
+      _dark == null ? CatalogTheme.selection : const Color(0xFF263C63);
+  Color get catalogSelectedText =>
+      _dark == null ? CatalogTheme.accent : const Color(0xFFBED1FF);
+  Color get catalogIcon =>
+      _dark?.surfaceContainerHighest ?? CatalogTheme.iconBackground;
+  Color get catalogDanger => _dark?.error ?? CatalogTheme.danger;
 }

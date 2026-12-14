@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/dataset_generation.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -54,11 +56,13 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     final catalog = ref.watch(katalogControllerProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: AppTheme.systemBars(Theme.of(context).brightness),
       child: Theme(
-        data: CatalogTheme.of(context),
+        data: CatalogTheme.listTheme(context),
         child: Scaffold(
-          backgroundColor: CatalogTheme.background,
+          backgroundColor: Theme.of(context).brightness == Brightness.dark
+              ? null
+              : CatalogTheme.background,
           body: SafeArea(
             bottom: false,
             child: catalog.when(
@@ -159,8 +163,13 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                         },
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(0, 44),
-                          side: const BorderSide(color: Color(0xFF8DACF5)),
-                          backgroundColor: Colors.white,
+                          side: BorderSide(
+                            color:
+                                Theme.of(context).brightness == Brightness.dark
+                                ? context.catalogAccent
+                                : const Color(0xFF8DACF5),
+                          ),
+                          backgroundColor: context.catalogSurface,
                           shape: _buttonShape,
                         ),
                         child: const Text('Reset filter'),
@@ -190,9 +199,9 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
   }
 
   Widget _buildSearch(String query) {
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(9)),
-      borderSide: BorderSide(color: CatalogTheme.searchBorder),
+    final border = OutlineInputBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(9)),
+      borderSide: BorderSide(color: context.catalogOutline),
     );
     return TextField(
       controller: _search,
@@ -205,9 +214,9 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
         constraints: const BoxConstraints(minHeight: 46),
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         hintText: 'Cari nama, kategori, atau kode item',
-        hintStyle: const TextStyle(fontSize: 13, color: CatalogTheme.secondary),
+        hintStyle: TextStyle(fontSize: 13, color: context.catalogSecondary),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: context.catalogControl,
         prefixIconConstraints: const BoxConstraints.tightFor(width: 38),
         prefixIcon: const Icon(Icons.search, size: 19),
         suffixIcon: query.isEmpty
@@ -220,10 +229,10 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
         border: border,
         enabledBorder: border,
         focusedBorder: border.copyWith(
-          borderSide: const BorderSide(color: CatalogTheme.accent),
+          borderSide: BorderSide(color: context.catalogAccent),
         ),
-        prefixIconColor: CatalogTheme.secondary,
-        suffixIconColor: CatalogTheme.secondary,
+        prefixIconColor: context.catalogSecondary,
+        suffixIconColor: context.catalogSecondary,
       ),
     );
   }
@@ -271,13 +280,13 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: Colors.white,
+      backgroundColor: context.catalogSurface,
       barrierColor: CatalogTheme.ink.withValues(alpha: 0.40),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (context) => Theme(
-        data: CatalogTheme.of(context),
+        data: CatalogTheme.listTheme(context),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
@@ -297,8 +306,8 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                     child: ListTile(
                       minTileHeight: 48,
                       selected: status == selected,
-                      selectedColor: CatalogTheme.accent,
-                      selectedTileColor: CatalogTheme.selection,
+                      selectedColor: context.catalogAccent,
+                      selectedTileColor: context.catalogSelection,
                       shape: _buttonShape,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -474,7 +483,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                 child: Text(
                   count,
                   textAlign: TextAlign.end,
-                  style: const TextStyle(color: CatalogTheme.secondary),
+                  style: TextStyle(color: context.catalogSecondary),
                 ),
               ),
             ],
@@ -510,8 +519,8 @@ class _CatalogTabs extends StatelessWidget {
                     bottom: BorderSide(
                       width: 2,
                       color: selected == tab
-                          ? CatalogTheme.accent
-                          : CatalogTheme.divider,
+                          ? context.catalogAccent
+                          : context.catalogDivider,
                     ),
                   ),
                 ),
@@ -522,8 +531,8 @@ class _CatalogTabs extends StatelessWidget {
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: selected == tab
-                        ? CatalogTheme.accent
-                        : CatalogTheme.secondary,
+                        ? context.catalogAccent
+                        : context.catalogSecondary,
                   ),
                 ),
               ),
@@ -549,18 +558,24 @@ class _CatalogFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? CatalogTheme.accent : CatalogTheme.secondary;
+    final color = selected
+        ? context.catalogSelectedText
+        : context.catalogSecondary;
     return Semantics(
       selected: selected,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: color,
-          backgroundColor: selected ? CatalogTheme.selection : Colors.white,
+          backgroundColor: selected
+              ? context.catalogSelection
+              : context.catalogControl,
           minimumSize: const Size(0, 30),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           side: BorderSide(
-            color: selected ? const Color(0xFFA9C1FB) : CatalogTheme.chipBorder,
+            color: selected
+                ? context.catalogSelectedBorder
+                : context.catalogChipBorder,
           ),
           shape: _buttonShape,
           textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
@@ -591,15 +606,15 @@ class _CatalogList extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     sliver: DecoratedSliver(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: CatalogTheme.divider),
+        color: context.catalogSurface,
+        border: Border.all(color: context.catalogDivider),
         borderRadius: BorderRadius.circular(11),
       ),
       sliver: SliverList.separated(
         itemCount: count,
         itemBuilder: itemBuilder,
         separatorBuilder: (_, _) =>
-            const Divider(height: 1, thickness: 1, color: CatalogTheme.divider),
+            Divider(height: 1, thickness: 1, color: context.catalogDivider),
       ),
     ),
   );
@@ -733,76 +748,102 @@ class _CatalogItemRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            flex: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.name,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final price = CurrencyFormatter.format(item.sellingPrice);
+                const priceStyle = TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                );
+                final measurement = TextPainter(
+                  text: TextSpan(
+                    text: price,
+                    style: DefaultTextStyle.of(context).style.merge(priceStyle),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  item.category,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: CatalogTheme.secondary,
-                  ),
-                ),
-                if (showStatus) ...[
-                  const SizedBox(height: 6),
-                  _CatalogStatus(item: item),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            flex: 3,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    CurrencyFormatter.format(item.sellingPrice),
-                    textAlign: TextAlign.end,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  textDirection: Directionality.of(context),
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout();
+                final priceWidth = measurement.width.ceilToDouble();
+                measurement.dispose();
+                final details = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  if (wholesale != null && minimum != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
+                    const SizedBox(height: 4),
+                    Text(
+                      item.category,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.catalogSecondary,
+                      ),
+                    ),
+                    if (showStatus) ...[
+                      const SizedBox(height: 6),
+                      _CatalogStatus(item: item),
+                    ],
+                  ],
+                );
+                final amount = Text(
+                  price,
+                  style: priceStyle,
+                  textAlign: TextAlign.end,
+                );
+                // Leave enough space for the stock label and let wholesale
+                // details use the full row instead of splitting the amounts.
+                final stack =
+                    constraints.maxWidth - priceWidth < 110 ||
+                    (wholesale != null && minimum != null);
+                if (!stack) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: details),
+                      const SizedBox(width: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 9),
+                        child: amount,
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    details,
+                    const SizedBox(height: 6),
+                    amount,
+                    if (wholesale != null && minimum != null)
+                      Text(
                         'Grosir: ${CurrencyFormatter.format(wholesale)} '
                         '(Min. ${QuantityFormatter.format(minimum)})',
                         textAlign: TextAlign.end,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: CatalogTheme.secondary,
+                          color: context.catalogSecondary,
                         ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                );
+              },
             ),
           ),
           PopupMenuButton<_ItemAction>(
             enabled: statusActionEnabled,
-            color: Colors.white,
+            color: context.catalogSurface,
             position: PopupMenuPosition.under,
             shape: _buttonShape,
             tooltip: 'Aksi ${item.name}',
-            icon: const Icon(
+            icon: Icon(
               Icons.more_vert,
               size: 19,
-              color: CatalogTheme.secondary,
+              color: context.catalogSecondary,
             ),
             onSelected: onSelected,
             itemBuilder: (_) => [
@@ -823,11 +864,11 @@ class _CatalogItemRow extends StatelessWidget {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   textColor: item.isActive
-                      ? CatalogTheme.danger
-                      : CatalogTheme.accent,
+                      ? context.catalogDanger
+                      : context.catalogAccent,
                   iconColor: item.isActive
-                      ? CatalogTheme.danger
-                      : CatalogTheme.accent,
+                      ? context.catalogDanger
+                      : context.catalogAccent,
                   leading: Icon(
                     item.isActive ? Icons.remove_circle_outline : Icons.check,
                     size: 18,
@@ -855,10 +896,10 @@ class _CatalogIcon extends StatelessWidget {
     width: 32,
     height: 32,
     decoration: BoxDecoration(
-      color: CatalogTheme.iconBackground,
+      color: context.catalogIcon,
       borderRadius: BorderRadius.circular(8),
     ),
-    child: Icon(icon, size: 17, color: CatalogTheme.secondary),
+    child: Icon(icon, size: 17, color: context.catalogSecondary),
   );
 }
 
@@ -870,28 +911,43 @@ class _CatalogStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quantity = QuantityFormatter.format(item.stockQuantity ?? 0);
-    final (label, background, foreground) = !item.isActive
-        ? ('Nonaktif', const Color(0xFFEEF0F2), const Color(0xFF415261))
+    final theme = Theme.of(context);
+    final colors = theme.brightness == Brightness.dark
+        ? theme.extension<AppSemanticColors>() ?? AppSemanticColors.dark
+        : const AppSemanticColors(
+            success: (
+              background: CatalogTheme.availableBackground,
+              foreground: CatalogTheme.availableText,
+            ),
+            warning: (
+              background: Color(0xFFFFF1D7),
+              foreground: Color(0xFF844406),
+            ),
+            danger: (
+              background: Color(0xFFFDE9E8),
+              foreground: Color(0xFF962A36),
+            ),
+            neutral: (
+              background: Color(0xFFEEF0F2),
+              foreground: Color(0xFF415261),
+            ),
+          );
+    final (label, status) = !item.isActive
+        ? ('Nonaktif', colors.neutral)
         : switch (CatalogStockLevel.of(item)) {
             CatalogStockLevel.available => (
               '$quantity stok tersedia',
-              CatalogTheme.availableBackground,
-              CatalogTheme.availableText,
+              colors.success,
             ),
             CatalogStockLevel.low => (
               'Stok menipis · $quantity',
-              const Color(0xFFFFF1D7),
-              const Color(0xFF844406),
+              colors.warning,
             ),
-            CatalogStockLevel.empty => (
-              'Stok habis',
-              const Color(0xFFFDE9E8),
-              const Color(0xFF962A36),
-            ),
+            CatalogStockLevel.empty => ('Stok habis', colors.danger),
           };
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
+        color: status.background,
         borderRadius: BorderRadius.circular(6),
       ),
       child: Padding(
@@ -901,7 +957,7 @@ class _CatalogStatus extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: foreground,
+            color: status.foreground,
           ),
         ),
       ),
@@ -933,10 +989,10 @@ class _CatalogMessage extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: CatalogTheme.selection,
+              color: context.catalogSelection,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, size: 22, color: CatalogTheme.accent),
+            child: Icon(icon, size: 22, color: context.catalogAccent),
           ),
           const SizedBox(height: 12),
           Text(
@@ -949,10 +1005,7 @@ class _CatalogMessage extends StatelessWidget {
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: CatalogTheme.secondary,
-              ),
+              style: TextStyle(fontSize: 13, color: context.catalogSecondary),
             ),
           ],
           const SizedBox(height: 14),
