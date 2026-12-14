@@ -22,6 +22,10 @@ Design system utama:
 
 ## 1. Canonical Screen Set
 
+### Komponen Bersama
+
+- [Komponen Bersama — Mode Gelap](https://stitch.withgoogle.com/projects/3773500981900157381?screen=1ae8072162df4f68b59fa7164124d3f6) menjadi acuan warna input, tombol, lencana status, indikator pemuatan, dan snackbar saat Android memakai mode gelap.
+
 ### Alur Setup
 
 - `Siapkan Bisnis — Redesign`
