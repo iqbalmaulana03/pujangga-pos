@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -162,6 +163,126 @@ void main() {
     isActive: true,
     stockQuantity: 0,
   );
+
+  testWidgets('warna layanan mengikuti sistem tanpa indikator stok', (
+    tester,
+  ) async {
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    await _openCatalog(tester, [
+      ..._items,
+      const CatalogItem(
+        id: '6',
+        name: 'Konsultasi Menu',
+        category: 'Konsultasi',
+        itemType: 'jasa',
+        sellingPrice: 180000,
+        isActive: false,
+      ),
+    ]);
+    await tester.tap(find.text('Layanan'));
+    await tester.pumpAndSettle();
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      dispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final ink = dark ? AppTheme.darkScheme.onSurface : CatalogTheme.ink;
+      final muted = dark
+          ? AppTheme.darkScheme.onSurfaceVariant
+          : CatalogTheme.secondary;
+      for (final label in [
+        'Kalibrasi Mesin',
+        'Rp150.000',
+        'Konsultasi Menu',
+        'Rp180.000',
+      ]) {
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text(label))
+              .text
+              .style!
+              .color,
+          ink,
+        );
+      }
+      expect(tester.widget<Text>(find.text('Perawatan')).style!.color, muted);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.build_outlined).first).color,
+        muted,
+      );
+      final inactive = find.text('Nonaktif');
+      expect(
+        tester.widget<Text>(inactive).style!.color,
+        dark
+            ? AppSemanticColors.dark.neutral.foreground
+            : const Color(0xFF415261),
+      );
+      final badge = tester.widget<DecoratedBox>(
+        find.ancestor(of: inactive, matching: find.byType(DecoratedBox)).first,
+      );
+      expect(
+        (badge.decoration as BoxDecoration).color,
+        dark
+            ? AppSemanticColors.dark.neutral.background
+            : const Color(0xFFEEF0F2),
+      );
+      expect(
+        find.textContaining(RegExp('stok|tersedia', caseSensitive: false)),
+        findsNothing,
+      );
+    }
+  });
+
+  testWidgets('pencarian dan status layanan bertahan saat tema berubah', (
+    tester,
+  ) async {
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    await _openCatalog(tester, _items);
+    await tester.tap(find.text('Layanan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Aktif'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'kalibrasi');
+    await tester.pumpAndSettle();
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(find.text('Status: Aktif'), findsOneWidget);
+    expect(find.text('kalibrasi'), findsOneWidget);
+    expect(find.text('Kalibrasi Mesin'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'kopi');
+    await tester.pumpAndSettle();
+    expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+    await tester.tap(find.text('Reset filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kalibrasi Mesin'), findsOneWidget);
+    expect(find.text('Filter'), findsOneWidget);
+  });
+
+  testWidgets('layanan kosong dalam tema gelap tetap dapat menambah item', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await _openCatalog(tester, [emptyProduct]);
+    await tester.tap(find.text('Layanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Katalog masih kosong'), findsOneWidget);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.build_outlined)).color,
+      AppTheme.darkScheme.primary,
+    );
+    expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
+    await tester.tap(find.text('Tambah Item Pertama'));
+    await tester.pumpAndSettle();
+    expect(find.text('Form tambah'), findsOneWidget);
+  });
 
   testWidgets('empat label stok mengikuti tema Android saat daftar terbuka', (
     tester,

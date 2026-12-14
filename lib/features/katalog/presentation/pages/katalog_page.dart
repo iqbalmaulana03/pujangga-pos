@@ -148,7 +148,9 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
               hasScrollBody: false,
               child: !state.hasItemsForTab
                   ? _CatalogMessage(
-                      icon: Icons.inventory_2_outlined,
+                      icon: state.tab == CatalogTab.services
+                          ? Icons.build_outlined
+                          : Icons.inventory_2_outlined,
                       title: 'Katalog masih kosong',
                       action: _addButton('Tambah Item Pertama'),
                     )
@@ -742,9 +744,7 @@ class _CatalogItemRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _CatalogIcon(
-            item.isBarang
-                ? Icons.inventory_2_outlined
-                : Icons.room_service_outlined,
+            item.isBarang ? Icons.inventory_2_outlined : Icons.build_outlined,
           ),
           const SizedBox(width: 8),
           Expanded(
