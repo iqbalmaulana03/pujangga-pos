@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/router/app_router.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/catalog_theme.dart';
 import '../../core/services/app_startup_service.dart';
 import '../../features/beranda/presentation/beranda_style.dart';
@@ -24,6 +25,15 @@ class MainNavigationShell extends ConsumerWidget {
     final isStock = currentIndex == 3;
     final isReport = currentIndex == 4;
     final usesOutlineIcons = isHome || isReport;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
+    final bar = _navigationColors(context, currentIndex);
+    final header = dark
+        ? theme.scaffoldBackgroundColor
+        : isReport
+        ? LaporanStyle.background
+        : BerandaStyle.background;
     final destinations = [
       NavigationDestination(
         icon: const Icon(Icons.home_outlined),
@@ -78,23 +88,15 @@ class MainNavigationShell extends ConsumerWidget {
 
     final navigation = NavigationBar(
       height: isHome || isReport ? 64 : null,
-      backgroundColor: isHome || isReport ? Colors.white : null,
-      indicatorColor: isReport
-          ? LaporanStyle.selection
-          : isHome
-          ? BerandaStyle.tint
-          : null,
+      backgroundColor: bar.surface,
+      indicatorColor: bar.selection,
       selectedIndex: currentIndex,
       destinations: destinations,
       onDestinationSelected: selectDestination,
     );
 
     return Scaffold(
-      backgroundColor: isReport
-          ? LaporanStyle.background
-          : isHome
-          ? BerandaStyle.background
-          : null,
+      backgroundColor: isHome || isReport ? header : null,
       appBar: isCatalog || isTransaction
           ? null
           : isHome || isStock
@@ -103,16 +105,16 @@ class MainNavigationShell extends ConsumerWidget {
               automaticallyImplyLeading: false,
               toolbarHeight: 44,
               titleSpacing: 16,
-              backgroundColor: LaporanStyle.background,
+              backgroundColor: header,
               elevation: 0,
               scrolledUnderElevation: 0,
-              title: const Text(
+              title: Text(
                 'Laporan',
                 style: TextStyle(
                   fontFamily: 'Geist',
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: LaporanStyle.ink,
+                  color: dark ? colors.onSurface : LaporanStyle.ink,
                 ),
               ),
             ),
@@ -120,11 +122,7 @@ class MainNavigationShell extends ConsumerWidget {
       bottomNavigationBar: isHome || isReport
           ? DecoratedBox(
               decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: isReport ? LaporanStyle.outline : BerandaStyle.line,
-                  ),
-                ),
+                border: Border(top: BorderSide(color: bar.divider)),
               ),
               child: NavigationBarTheme(
                 data: NavigationBarThemeData(
@@ -132,12 +130,8 @@ class MainNavigationShell extends ConsumerWidget {
                     (states) => IconThemeData(
                       size: 21,
                       color: states.contains(WidgetState.selected)
-                          ? (isReport
-                                ? LaporanStyle.accent
-                                : BerandaStyle.primary)
-                          : (isReport
-                                ? LaporanStyle.secondary
-                                : BerandaStyle.muted),
+                          ? bar.active
+                          : bar.inactive,
                     ),
                   ),
                   labelTextStyle: WidgetStateProperty.resolveWith(
@@ -146,12 +140,8 @@ class MainNavigationShell extends ConsumerWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: states.contains(WidgetState.selected)
-                          ? (isReport
-                                ? LaporanStyle.accent
-                                : BerandaStyle.primary)
-                          : (isReport
-                                ? LaporanStyle.secondary
-                                : BerandaStyle.muted),
+                          ? bar.active
+                          : bar.inactive,
                     ),
                   ),
                 ),
@@ -168,6 +158,44 @@ class MainNavigationShell extends ConsumerWidget {
   }
 }
 
+({Color surface, Color active, Color inactive, Color selection, Color divider})
+_navigationColors(BuildContext context, int index) {
+  if (Theme.of(context).brightness == Brightness.dark) {
+    // History embeds this bar in a CatalogTheme with light surface overrides.
+    final colors = AppTheme.darkScheme;
+    return (
+      surface: colors.surface,
+      active: colors.primary,
+      inactive: colors.onSurfaceVariant,
+      selection: colors.secondaryContainer,
+      divider: colors.outlineVariant,
+    );
+  }
+  return switch (index) {
+    0 => (
+      surface: Colors.white,
+      active: BerandaStyle.primary,
+      inactive: BerandaStyle.muted,
+      selection: BerandaStyle.tint,
+      divider: BerandaStyle.line,
+    ),
+    4 => (
+      surface: Colors.white,
+      active: LaporanStyle.accent,
+      inactive: LaporanStyle.secondary,
+      selection: LaporanStyle.selection,
+      divider: LaporanStyle.outline,
+    ),
+    _ => (
+      surface: Colors.white,
+      active: CatalogTheme.accent,
+      inactive: CatalogTheme.secondary,
+      selection: CatalogTheme.selection,
+      divider: CatalogTheme.divider,
+    ),
+  };
+}
+
 class CatalogNavigationBar extends StatelessWidget {
   const CatalogNavigationBar({
     required this.selectedIndex,
@@ -181,85 +209,90 @@ class CatalogNavigationBar extends StatelessWidget {
   bool get _isStock => selectedIndex == 3;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: CatalogTheme.divider)),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.only(top: 1),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          height: 63,
-          elevation: 0,
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: Colors.transparent,
-          labelPadding: const EdgeInsets.symmetric(horizontal: 1),
-          iconTheme: WidgetStateProperty.resolveWith(
-            (states) => IconThemeData(
-              size: 20,
-              color: states.contains(WidgetState.selected)
-                  ? CatalogTheme.accent
-                  : CatalogTheme.secondary,
+  Widget build(BuildContext context) {
+    final bar = _navigationColors(context, selectedIndex);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: bar.divider)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 1),
+        child: NavigationBarTheme(
+          data: NavigationBarThemeData(
+            height: 63,
+            elevation: 0,
+            backgroundColor: bar.surface,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: Colors.transparent,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 1),
+            iconTheme: WidgetStateProperty.resolveWith(
+              (states) => IconThemeData(
+                size: 20,
+                color: states.contains(WidgetState.selected)
+                    ? bar.active
+                    : bar.inactive,
+              ),
+            ),
+            labelTextStyle: WidgetStateProperty.resolveWith(
+              (states) => TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: states.contains(WidgetState.selected)
+                    ? bar.active
+                    : bar.inactive,
+              ),
             ),
           ),
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (states) => TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: states.contains(WidgetState.selected)
-                  ? CatalogTheme.accent
-                  : CatalogTheme.secondary,
-            ),
+          child: NavigationBar(
+            selectedIndex: selectedIndex,
+            onDestinationSelected: onDestinationSelected,
+            destinations: [
+              NavigationDestination(
+                icon: Icon(_isStock ? Icons.home : Icons.home_outlined),
+                label: 'Beranda',
+              ),
+              NavigationDestination(
+                icon: Icon(
+                  _isStock ? Icons.inventory_2 : Icons.grid_view_outlined,
+                ),
+                selectedIcon: const _CatalogNavigationIcon(
+                  Icons.grid_view_outlined,
+                ),
+                label: 'Katalog',
+              ),
+              NavigationDestination(
+                icon: Icon(
+                  _isStock ? Icons.receipt_long : Icons.receipt_long_outlined,
+                ),
+                selectedIcon: const _CatalogNavigationIcon(
+                  Icons.receipt_long_outlined,
+                ),
+                label: 'Transaksi',
+              ),
+              NavigationDestination(
+                icon: Icon(
+                  _isStock
+                      ? Icons.warehouse_outlined
+                      : Icons.inventory_2_outlined,
+                ),
+                selectedIcon: _isStock
+                    ? const _CatalogNavigationIcon(Icons.warehouse)
+                    : null,
+                label: 'Stok',
+              ),
+              NavigationDestination(
+                icon: Icon(
+                  _isStock ? Icons.bar_chart : Icons.bar_chart_outlined,
+                ),
+                label: 'Laporan',
+              ),
+            ],
           ),
-        ),
-        child: NavigationBar(
-          selectedIndex: selectedIndex,
-          onDestinationSelected: onDestinationSelected,
-          destinations: [
-            NavigationDestination(
-              icon: Icon(_isStock ? Icons.home : Icons.home_outlined),
-              label: 'Beranda',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                _isStock ? Icons.inventory_2 : Icons.grid_view_outlined,
-              ),
-              selectedIcon: const _CatalogNavigationIcon(
-                Icons.grid_view_outlined,
-              ),
-              label: 'Katalog',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                _isStock ? Icons.receipt_long : Icons.receipt_long_outlined,
-              ),
-              selectedIcon: const _CatalogNavigationIcon(
-                Icons.receipt_long_outlined,
-              ),
-              label: 'Transaksi',
-            ),
-            NavigationDestination(
-              icon: Icon(
-                _isStock
-                    ? Icons.warehouse_outlined
-                    : Icons.inventory_2_outlined,
-              ),
-              selectedIcon: _isStock
-                  ? const _CatalogNavigationIcon(Icons.warehouse)
-                  : null,
-              label: 'Stok',
-            ),
-            NavigationDestination(
-              icon: Icon(_isStock ? Icons.bar_chart : Icons.bar_chart_outlined),
-              label: 'Laporan',
-            ),
-          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _CatalogNavigationIcon extends StatelessWidget {
@@ -272,7 +305,7 @@ class _CatalogNavigationIcon extends StatelessWidget {
     width: 42,
     height: 25,
     decoration: BoxDecoration(
-      color: CatalogTheme.selection,
+      color: _navigationColors(context, 1).selection,
       borderRadius: BorderRadius.circular(10),
     ),
     alignment: Alignment.center,
@@ -289,77 +322,80 @@ class _BerandaHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(61);
 
-  static const _logoPlaceholder = Center(
-    child: Icon(
-      Icons.storefront_outlined,
-      size: 20,
-      color: BerandaStyle.primary,
-    ),
-  );
-
   @override
-  Widget build(BuildContext context) => AppBar(
-    automaticallyImplyLeading: false,
-    toolbarHeight: 60,
-    titleSpacing: 16,
-    backgroundColor: BerandaStyle.background,
-    elevation: 0,
-    scrolledUnderElevation: 0,
-    title: Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: BerandaStyle.tint,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: (logoPath?.isEmpty ?? true)
-              ? _logoPlaceholder
-              : BusinessLogo(
-                  path: logoPath,
-                  onError: (_, _, _) => _logoPlaceholder,
-                ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            name ?? 'Pujangga-POS',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: 'Geist',
-              color: BerandaStyle.ink,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final bar = _navigationColors(context, 0);
+    final ink = dark ? theme.colorScheme.onSurface : BerandaStyle.ink;
+    final logoPlaceholder = Center(
+      child: Icon(Icons.storefront_outlined, size: 20, color: bar.active),
+    );
+    return AppBar(
+      automaticallyImplyLeading: false,
+      toolbarHeight: 60,
+      titleSpacing: 16,
+      backgroundColor: dark
+          ? theme.scaffoldBackgroundColor
+          : BerandaStyle.background,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      title: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: bar.selection,
+              borderRadius: BorderRadius.circular(10),
             ),
+            child: (logoPath?.isEmpty ?? true)
+                ? logoPlaceholder
+                : BusinessLogo(
+                    path: logoPath,
+                    onError: (_, _, _) => logoPlaceholder,
+                  ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              name ?? 'Pujangga-POS',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                color: ink,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: IconButton.outlined(
+            tooltip: 'Pengaturan',
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(48),
+              foregroundColor: ink,
+              backgroundColor: bar.surface,
+              side: BorderSide(color: bar.divider),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push(AppRoutes.settings),
           ),
         ),
       ],
-    ),
-    actions: [
-      Padding(
-        padding: const EdgeInsets.only(right: 16),
-        child: IconButton.outlined(
-          tooltip: 'Pengaturan',
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(48),
-            foregroundColor: BerandaStyle.ink,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: BerandaStyle.line),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          icon: const Icon(Icons.settings_outlined),
-          onPressed: () => context.push(AppRoutes.settings),
-        ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, color: bar.divider),
       ),
-    ],
-    bottom: const PreferredSize(
-      preferredSize: Size.fromHeight(1),
-      child: Divider(height: 1, color: BerandaStyle.line),
-    ),
-  );
+    );
+  }
 }
