@@ -5,13 +5,6 @@ import '../../../../core/errors/app_exception.dart';
 import '../../domain/entities/business_profile.dart';
 import '../controllers/setup_usaha_controller.dart';
 
-const _background = Color(0xFFF7F6F2);
-const _primary = Color(0xFF2157D5);
-const _selected = Color(0xFFDBE1FF);
-const _ink = Color(0xFF1B1C1A);
-const _muted = Color(0xFF434654);
-const _outline = Color(0xFFC3C6D6);
-
 const _categories = [
   (Icons.set_meal_outlined, 'Toko Ikan'),
   (Icons.local_cafe_outlined, 'Kedai Kopi'),
@@ -26,12 +19,11 @@ const _currencies = {
   'SGD': r'SGD — Singapore Dollar (S$)',
 };
 
-const _bodyStyle = TextStyle(fontSize: 14, height: 20 / 14, color: _ink);
+const _bodyStyle = TextStyle(fontSize: 14, height: 20 / 14);
 const _labelStyle = TextStyle(
   fontSize: 13,
   height: 16 / 13,
   fontVariations: [FontVariation.weight(500)],
-  color: _ink,
 );
 
 class SetupUsahaPage extends ConsumerStatefulWidget {
@@ -104,27 +96,51 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
   Widget build(BuildContext context) {
     final saving = ref.watch(setupUsahaControllerProvider).isLoading;
     final inherited = Theme.of(context);
+    final dark = inherited.brightness == Brightness.dark;
+    // Keep the blue setup redesign in light mode instead of the app's teal.
+    final colors = dark
+        ? inherited.colorScheme.copyWith(
+            // Selection colors specific to the dark setup screen in Stitch.
+            secondaryContainer: const Color(0xFF263C63),
+            onSecondaryContainer: const Color(0xFFBED1FF),
+          )
+        : inherited.colorScheme.copyWith(
+            primary: const Color(0xFF2157D5),
+            onPrimary: Colors.white,
+            secondaryContainer: const Color(0xFFDBE1FF),
+            onSecondaryContainer: const Color(0xFF2157D5),
+            surface: Colors.white,
+            surfaceContainerHighest: Colors.white,
+            onSurface: const Color(0xFF1B1C1A),
+            onSurfaceVariant: const Color(0xFF434654),
+            outline: const Color(0xFFC3C6D6),
+            outlineVariant: const Color(0xFFC3C6D6),
+          );
     final theme = inherited.copyWith(
-      colorScheme: inherited.colorScheme.copyWith(primary: _primary),
+      colorScheme: colors,
       textTheme: inherited.textTheme.apply(fontFamily: 'Geist'),
       inputDecorationTheme: InputDecorationThemeData(
         filled: true,
-        fillColor: Colors.white,
-        hintStyle: _bodyStyle.copyWith(color: _muted),
+        fillColor: colors.surfaceContainerHighest,
+        hintStyle: _bodyStyle.copyWith(color: colors.onSurfaceVariant),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12,
           vertical: 13,
         ),
-        border: _inputBorder(_outline),
-        enabledBorder: _inputBorder(_outline),
-        focusedBorder: _inputBorder(_primary),
+        border: _inputBorder(colors.outline),
+        enabledBorder: _inputBorder(colors.outline),
+        focusedBorder: _inputBorder(colors.primary),
+        errorBorder: _inputBorder(colors.error),
+        focusedErrorBorder: _inputBorder(colors.error),
       ),
     );
 
     return Theme(
       data: theme,
       child: Scaffold(
-        backgroundColor: _background,
+        backgroundColor: dark
+            ? inherited.scaffoldBackgroundColor
+            : const Color(0xFFF7F6F2),
         body: SafeArea(
           child: Column(
             children: [
@@ -134,22 +150,28 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
                   horizontal: 16,
                   vertical: 12,
                 ),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(bottom: BorderSide(color: _outline)),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  border: Border(
+                    bottom: BorderSide(color: colors.outlineVariant),
+                  ),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.storefront_outlined, size: 22, color: _primary),
-                    SizedBox(width: 12),
+                    Icon(
+                      Icons.storefront_outlined,
+                      size: 22,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 12),
                     Flexible(
                       child: Text(
                         'Pujangga-POS',
                         style: TextStyle(
                           fontSize: 18,
                           height: 24 / 18,
-                          fontVariations: [FontVariation.weight(600)],
-                          color: _ink,
+                          fontVariations: const [FontVariation.weight(600)],
+                          color: colors.onSurface,
                         ),
                       ),
                     ),
@@ -180,11 +202,11 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
                                     horizontal: 16,
                                     vertical: compact ? 16 : 24,
                                   ),
-                                  child: _buildForm(compact, saving),
+                                  child: _buildForm(colors, compact, saving),
                                 ),
                               ),
                             ),
-                            _buildFooter(compact, saving),
+                            _buildFooter(colors, compact, saving),
                           ],
                         ),
                       ),
@@ -199,7 +221,9 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
     );
   }
 
-  Widget _buildForm(bool compact, bool saving) {
+  Widget _buildForm(ColorScheme colors, bool compact, bool saving) {
+    final labelStyle = _labelStyle.copyWith(color: colors.onSurface);
+    final bodyStyle = _bodyStyle.copyWith(color: colors.onSurface);
     final fieldGap = SizedBox(height: compact ? 4 : 8);
     final groupGap = SizedBox(height: compact ? 12 : 20);
     final categoryGap = SizedBox(height: compact ? 8 : 12);
@@ -208,30 +232,30 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             'Siapkan bisnis Anda',
             style: TextStyle(
               fontSize: 24,
               height: 30 / 24,
               letterSpacing: -.36,
-              fontVariations: [FontVariation.weight(600)],
-              color: _ink,
+              fontVariations: const [FontVariation.weight(600)],
+              color: colors.onSurface,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Isi profil usaha untuk mulai menggunakan Pujangga-POS.',
-            style: _bodyStyle.copyWith(color: _muted),
+            style: bodyStyle.copyWith(color: colors.onSurfaceVariant),
           ),
           SizedBox(height: compact ? 16 : 24),
-          const Text('Nama usaha', style: _labelStyle),
+          Text('Nama usaha', style: labelStyle),
           fieldGap,
           Semantics(
             label: 'Nama usaha',
             child: TextFormField(
               controller: _name,
               enabled: !saving,
-              style: _bodyStyle,
+              style: bodyStyle,
               textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
@@ -244,7 +268,7 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
             ),
           ),
           groupGap,
-          const Text('Kategori bisnis', style: _labelStyle),
+          Text('Kategori bisnis', style: labelStyle),
           fieldGap,
           FormField<String>(
             enabled: !saving,
@@ -256,6 +280,9 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
               Widget tile(int index) {
                 final (icon, label) = _categories[index];
                 final selected = field.value == label;
+                final background = selected
+                    ? colors.secondaryContainer
+                    : colors.surfaceContainerHighest;
                 return Semantics(
                   button: true,
                   selected: selected,
@@ -270,8 +297,11 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
                         horizontal: 8,
                         vertical: compact ? 6 : 12,
                       ),
-                      backgroundColor: selected ? _selected : Colors.white,
-                      side: BorderSide(color: selected ? _primary : _outline),
+                      backgroundColor: background,
+                      disabledBackgroundColor: background,
+                      side: BorderSide(
+                        color: selected ? colors.primary : colors.outline,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -282,14 +312,18 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
                         Icon(
                           icon,
                           size: 20,
-                          color: selected ? _primary : _muted,
+                          color: selected
+                              ? colors.onSecondaryContainer
+                              : colors.onSurfaceVariant,
                         ),
                         SizedBox(height: compact ? 4 : 6),
                         Text(
                           label,
                           textAlign: TextAlign.center,
-                          style: _labelStyle.copyWith(
-                            color: selected ? _primary : _ink,
+                          style: labelStyle.copyWith(
+                            color: selected
+                                ? colors.onSecondaryContainer
+                                : colors.onSurface,
                           ),
                         ),
                       ],
@@ -331,16 +365,20 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
             },
           ),
           groupGap,
-          const Text('Mata uang', style: _labelStyle),
+          Text('Mata uang', style: labelStyle),
           fieldGap,
           Semantics(
             label: 'Mata uang',
             child: DropdownButtonFormField<String>(
               initialValue: _currency,
               isExpanded: true,
-              style: _bodyStyle.copyWith(fontFamily: 'Geist'),
-              icon: const Icon(Icons.expand_more, size: 20, color: _muted),
-              dropdownColor: Colors.white,
+              style: bodyStyle.copyWith(fontFamily: 'Geist'),
+              icon: Icon(
+                Icons.expand_more,
+                size: 20,
+                color: colors.onSurfaceVariant,
+              ),
+              dropdownColor: colors.surface,
               decoration: const InputDecoration(
                 constraints: BoxConstraints(minHeight: 48),
               ),
@@ -360,60 +398,70 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
     );
   }
 
-  Widget _buildFooter(bool compact, bool saving) => Container(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: _outline)),
-    ),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            compact ? 8 : 12,
-            16,
-            compact ? 8 : 24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FilledButton.icon(
-                onPressed: saving ? null : _submit,
-                iconAlignment: IconAlignment.end,
-                icon: saving
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.arrow_forward, size: 20),
-                label: Text(saving ? 'Menyimpan…' : 'Mulai Bisnis Saya'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  backgroundColor: _primary,
-                  foregroundColor: Colors.white,
-                  textStyle: const TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 15,
-                    fontVariations: [FontVariation.weight(600)],
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
+  Widget _buildFooter(ColorScheme colors, bool compact, bool saving) =>
+      Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                compact ? 8 : 12,
+                16,
+                compact ? 8 : 24,
               ),
-              SizedBox(height: compact ? 6 : 10),
-              const Text(
-                'Data usaha tersimpan di perangkat ini.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, height: 18 / 13, color: _muted),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton.icon(
+                    onPressed: saving ? null : _submit,
+                    iconAlignment: IconAlignment.end,
+                    icon: saving
+                        ? SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: colors.onSecondaryContainer,
+                            ),
+                          )
+                        : const Icon(Icons.arrow_forward, size: 20),
+                    label: Text(saving ? 'Menyimpan…' : 'Mulai Bisnis Saya'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      disabledBackgroundColor: colors.secondaryContainer,
+                      disabledForegroundColor: colors.onSecondaryContainer,
+                      textStyle: const TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 15,
+                        fontVariations: [FontVariation.weight(600)],
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: compact ? 6 : 10),
+                  Text(
+                    'Data usaha tersimpan di perangkat ini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 18 / 13,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 
   OutlineInputBorder _inputBorder(Color color) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(8),
