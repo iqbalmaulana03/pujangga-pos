@@ -314,6 +314,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     await _openCatalog(tester, []);
+    await tester.tap(find.text('Kategori'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filter'), findsNothing);
     expect(find.text('Katalog masih kosong'), findsOneWidget);
     await tester.tap(find.text('Tambah Item Pertama'));
     await tester.pumpAndSettle();
@@ -338,6 +341,97 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Form edit 1'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nama, ikon dan hitungan kategori mengikuti tema sistem', (
+    tester,
+  ) async {
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    const category = 'Bahan Minuman dan Perawatan Mesin Kopi Profesional';
+    await _openCatalog(tester, [
+      ..._items,
+      for (var i = 0; i < 5; i++)
+        CatalogItem(
+          id: 'kopi-$i',
+          name: 'Kopi $i',
+          category: category,
+          itemType: i < 3 ? 'barang' : 'jasa',
+          sellingPrice: 20000,
+          isActive: true,
+        ),
+    ]);
+    await tester.tap(find.text('Kategori'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'profesional');
+    final name = find.text(category);
+    final count = find.text('3 produk • 2 layanan');
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      dispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final secondary = dark
+          ? AppTheme.darkScheme.onSurfaceVariant
+          : CatalogTheme.secondary;
+      expect(find.text('profesional'), findsOneWidget);
+      expect(find.text('Minuman'), findsNothing);
+      expect(
+        tester.widget<Text>(name).style!.color,
+        dark ? AppTheme.darkScheme.onSurface : CatalogTheme.ink,
+      );
+      expect(tester.widget<Text>(count).style!.color, secondary);
+      expect(tester.widget<Text>(count).style!.fontSize, 12);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.folder_outlined)).color,
+        secondary,
+      );
+      expect(tester.getRect(name).right, lessThan(tester.getRect(count).left));
+      expect(tester.takeException(), isNull);
+    }
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.enterText(find.byType(TextField), 'tidak ditemukan');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 produk'), findsOneWidget);
+    expect(find.text('1 layanan'), findsOneWidget);
+    expect(count, findsOneWidget);
+    await tester.tap(find.text('Produk'));
+    await tester.pumpAndSettle();
+    expect(find.text(_longName), findsOneWidget);
+  });
+
+  testWidgets('posisi gulir kategori bertahan saat tema berubah', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await _openCatalog(tester, [
+      for (var i = 0; i < 24; i++)
+        CatalogItem(
+          id: 'item-$i',
+          name: 'Produk $i',
+          category: 'Kelompok $i',
+          itemType: 'barang',
+          sellingPrice: 10000,
+          isActive: true,
+        ),
+    ]);
+    await tester.tap(find.text('Kategori'));
+    await tester.pumpAndSettle();
+    final list = find.byType(CustomScrollView);
+    double offset() => tester.widget<CustomScrollView>(list).controller!.offset;
+    await tester.drag(list, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    final before = offset();
+    expect(before, greaterThan(0));
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(offset(), before);
+    expect(find.byIcon(Icons.folder_outlined), findsWidgets);
   });
 
   testWidgets('tab kategori mencari item dan menampilkan hitungan', (

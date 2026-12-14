@@ -452,7 +452,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
     final names = groups.keys.toList()..sort();
     return _CatalogList(
       count: names.length,
-      itemBuilder: (_, index) {
+      itemBuilder: (context, index) {
         final name = names[index];
         final group = groups[name] ?? const [];
         final products = group.where((item) => item.isBarang).length;
@@ -468,22 +468,25 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
               const _CatalogIcon(Icons.folder_outlined),
               const SizedBox(width: 10),
               Expanded(
-                flex: 3,
                 child: Text(
                   name,
-                  style: const TextStyle(
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
+              const SizedBox(width: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 136),
                 child: Text(
                   count,
                   textAlign: TextAlign.end,
-                  style: TextStyle(color: context.catalogSecondary),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.catalogSecondary,
+                  ),
                 ),
               ),
             ],
