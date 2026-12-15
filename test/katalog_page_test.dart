@@ -429,6 +429,45 @@ void main() {
     expect(find.text('Nonaktif'), findsOneWidget);
   });
 
+  testWidgets('panel filter mengikuti perubahan tema tanpa ditutup', (
+    tester,
+  ) async {
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+    dispatcher.platformBrightnessTestValue = Brightness.light;
+    await _openCatalog(tester, _items);
+    await tester.tap(find.text('Filter'));
+    await tester.pumpAndSettle();
+
+    final title = find.text('Filter Status Item');
+    final sheet = find
+        .ancestor(of: title, matching: find.byType(Material))
+        .first;
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      dispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final theme = Theme.of(tester.element(title));
+      expect(theme.brightness, brightness);
+      expect(
+        tester.widget<Material>(sheet).color,
+        brightness == Brightness.dark
+            ? AppTheme.darkScheme.surface
+            : AppTheme.light().colorScheme.surfaceContainerLow,
+      );
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Semua Status'))
+            .selected,
+        isTrue,
+      );
+    }
+    await tester.tap(find.text('Aktif'));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(find.text('Status: Aktif'), findsOneWidget);
+    expect(find.text('Sirup Vanila'), findsNothing);
+  });
+
   testWidgets('katalog kosong dalam mode gelap dapat menambah item', (
     tester,
   ) async {
