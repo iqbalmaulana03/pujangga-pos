@@ -209,7 +209,12 @@ void main() {
     expect(store.submissions, isEmpty);
 
     await tester.enterText(name, ' Kedai Kopi Senja ');
+    await tester.pumpAndSettle();
+    expect(find.text(_nameError), findsNothing);
+    expect(find.text(_categoryError), findsOneWidget);
     await tester.tap(find.text('Kedai Kopi'));
+    await tester.pumpAndSettle();
+    expect(find.text(_categoryError), findsNothing);
     await tester.tap(find.text('IDR — Rupiah (Rp)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(r'SGD — Singapore Dollar (S$)').last);
@@ -271,6 +276,10 @@ void main() {
         theme.colorScheme.onSecondaryContainer,
       );
       expect(tester.widget<TextFormField>(name).enabled, isFalse);
+      final currency = tester.widget<Text>(
+        find.text(r'SGD — Singapore Dollar (S$)'),
+      );
+      expect(currency.style!.color, theme.colorScheme.onSurface);
     }
     expect(store.submissions, hasLength(1));
     store.pending.complete();

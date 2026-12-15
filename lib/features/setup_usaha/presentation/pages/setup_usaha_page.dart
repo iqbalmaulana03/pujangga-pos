@@ -255,6 +255,7 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
             child: TextFormField(
               controller: _name,
               enabled: !saving,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               style: bodyStyle,
               textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.words,
@@ -384,7 +385,10 @@ class _SetupUsahaPageState extends ConsumerState<SetupUsahaPage> {
               ),
               items: [
                 for (final entry in _currencies.entries)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                  DropdownMenuItem(
+                    value: entry.key,
+                    child: Text(entry.value, style: bodyStyle),
+                  ),
               ],
               onChanged: saving
                   ? null
