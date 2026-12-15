@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
+import 'package:pujangga_pos/features/beranda/presentation/beranda_style.dart';
 import 'package:pujangga_pos/features/beranda/presentation/pages/beranda_page.dart';
 import 'package:pujangga_pos/features/laporan/domain/entities/dashboard_summary.dart';
 import 'package:pujangga_pos/features/laporan/presentation/controllers/laporan_controller.dart';
@@ -162,15 +166,166 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('warna isi dan urutan bagian Beranda pada $brightness', (
+      tester,
+    ) async {
+      final platform = tester.binding.platformDispatcher;
+      platform.platformBrightnessTestValue = brightness;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      await _pumpHome(tester, load: _summary, height: 1200);
+
+      final dark = brightness == Brightness.dark;
+      final accent = dark ? AppTheme.darkScheme.primary : BerandaStyle.primary;
+      final warning = dark
+          ? AppSemanticColors.dark.warning
+          : AppSemanticColors.light.warning;
+      final revenue = find.text(CurrencyFormatter.format(1234567890123));
+      final margin = find.text(CurrencyFormatter.format(1150000));
+      final profit = find.text(CurrencyFormatter.format(800000));
+      final stockLabel = find.text('Tersisa 2 bungkus');
+
+      expect(tester.widget<Text>(revenue).style?.color, accent);
+      expect(
+        DefaultTextStyle.of(tester.element(margin)).style.color,
+        dark ? AppTheme.darkScheme.onSurface : BerandaStyle.ink,
+      );
+      expect(tester.widget<Text>(profit).style?.color, accent);
+      expect(tester.widget<Text>(stockLabel).style?.color, warning.foreground);
+      final stockBadge = tester.widget<DecoratedBox>(
+        find
+            .ancestor(of: stockLabel, matching: find.byType(DecoratedBox))
+            .first,
+      );
+      expect(
+        (stockBadge.decoration as BoxDecoration).color,
+        warning.background,
+      );
+      final panel = tester.widget<Material>(
+        find.ancestor(of: revenue, matching: find.byType(Material)).first,
+      );
+      expect(panel.color, dark ? AppTheme.darkScheme.surface : Colors.white);
+
+      var previousY = double.negativeInfinity;
+      for (final label in [
+        'Omzet hari ini',
+        'Buat Transaksi',
+        'Tambah Item',
+        'Transaksi Terakhir',
+        'Stok Menipis',
+      ]) {
+        final y = tester.getTopLeft(find.text(label)).dy;
+        expect(y, greaterThan(previousY));
+        previousY = y;
+      }
+      final shortcuts = [
+        find.text('Tambah Item'),
+        find.widgetWithText(OutlinedButton, 'Laporan'),
+        find.widgetWithText(OutlinedButton, 'Pengeluaran'),
+      ];
+      var previousX = double.negativeInfinity;
+      for (final shortcut in shortcuts) {
+        expect(shortcut.hitTestable(), findsOneWidget);
+        final x = tester.getTopLeft(shortcut).dx;
+        expect(x, greaterThan(previousX));
+        previousX = x;
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('memuat, gagal, dan kosong pada $brightness', (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      platform.platformBrightnessTestValue = brightness;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      final pending = Completer<DashboardSummary>();
+      var calls = 0;
+      await _pumpHome(
+        tester,
+        load: () => ++calls == 1 ? pending.future : _summary(complete: false),
+        withRows: false,
+        height: 1200,
+        settle: false,
+      );
+      await tester.pump();
+      final spinner = find.byType(CircularProgressIndicator);
+      expect(spinner, findsOneWidget);
+      expect(Theme.of(tester.element(spinner)).brightness, brightness);
+      expect(find.text('Buat Transaksi').hitTestable(), findsOneWidget);
+      expect(find.text('Belum ada transaksi'), findsOneWidget);
+      expect(find.text('Tidak ada stok menipis'), findsOneWidget);
+
+      pending.completeError(StateError('Galat sintetis'));
+      await tester.pumpAndSettle();
+      final error = find.text('Gagal memuat ringkasan');
+      expect(error, findsOneWidget);
+      expect(find.textContaining('Galat sintetis'), findsNothing);
+      if (brightness == Brightness.dark) {
+        expect(
+          tester.widget<Text>(error).style?.color,
+          AppTheme.darkScheme.error,
+        );
+      }
+      expect(find.text('Tambah Item').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Muat Ulang'));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(error, findsNothing);
+      expect(find.text('Belum lengkap'), findsNWidgets(2));
+    });
+  }
+
+  testWidgets('tema sistem berubah tanpa memuat ulang atau mereset gulir', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    var calls = 0;
+    await _pumpHome(
+      tester,
+      height: 650,
+      load: () {
+        calls++;
+        return _summary();
+      },
+    );
+    final page = find.byType(BerandaPage);
+    final scrollable = find.descendant(
+      of: page,
+      matching: find.byType(Scrollable),
+    );
+    final stockLabel = find.text('Tersisa 2 bungkus');
+    await tester.scrollUntilVisible(stockLabel, 120, scrollable: scrollable);
+    final position = tester.state<ScrollableState>(scrollable).position;
+    final offset = position.pixels;
+    expect(offset, greaterThan(0));
+
+    for (final (brightness, warning) in [
+      (Brightness.dark, AppSemanticColors.dark.warning),
+      (Brightness.light, AppSemanticColors.light.warning),
+    ]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(stockLabel)).brightness, brightness);
+      expect(tester.widget<Text>(stockLabel).style?.color, warning.foreground);
+      expect(tester.state<ScrollableState>(scrollable).position.pixels, offset);
+      expect(calls, 1);
+      final router = GoRouter.of(tester.element(page));
+      expect(router.routeInformationProvider.value.uri.path, AppRoutes.home);
+    }
+  });
 }
 
 Future<void> _pumpHome(
   WidgetTester tester, {
   double width = 360,
-  required DashboardSummary Function() load,
+  double height = 800,
+  required FutureOr<DashboardSummary> Function() load,
   bool withRows = true,
+  bool settle = true,
 }) async {
-  await tester.binding.setSurfaceSize(Size(width, 800));
+  await tester.binding.setSurfaceSize(Size(width, height));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final router = buildAppRouter(hasBusinessProfile: true);
   addTearDown(router.dispose);
@@ -191,10 +346,15 @@ Future<void> _pumpHome(
         riwayatControllerProvider.overrideWith(() => _History(withRows)),
         stokControllerProvider.overrideWith(() => _Stock(withRows)),
       ],
-      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.system,
+        routerConfig: router,
+      ),
     ),
   );
-  await tester.pumpAndSettle();
+  if (settle) await tester.pumpAndSettle();
 }
 
 DashboardSummary _summary({bool complete = true, double commission = 0}) =>

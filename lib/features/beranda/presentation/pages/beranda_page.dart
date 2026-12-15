@@ -115,9 +115,8 @@ class BerandaPage extends ConsumerWidget {
                           for (final transaction in transactions)
                             _ListRow(
                               title: transaction.invoiceNumber,
-                              subtitle: DateFormat(
-                                'HH.mm',
-                              ).format(transaction.createdAt.toLocal()),
+                              subtitle: DateFormat('HH.mm')
+                                  .format(transaction.createdAt.toLocal()),
                               value: CurrencyFormatter.format(
                                 transaction.totalAmount,
                               ),
@@ -140,7 +139,7 @@ class BerandaPage extends ConsumerWidget {
                   const _SectionTitle(
                     Icons.warning_amber_rounded,
                     'Stok Menipis',
-                    color: BerandaStyle.amberInk,
+                    warning: true,
                   ),
                   const SizedBox(height: 10),
                   stock.when(
@@ -187,6 +186,7 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final complete = summary.marginTodayIsComplete;
     final commission = summary.commissionExpensesToday;
     void openExpenses() => context.push('${AppRoutes.expenses}?period=today');
@@ -194,18 +194,18 @@ class _Summary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
+        Text(
           'Omzet hari ini',
           style: TextStyle(
-            color: BerandaStyle.muted,
+            color: colors.onSurfaceVariant,
             fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           CurrencyFormatter.format(summary.revenueToday),
-          style: const TextStyle(
-            color: BerandaStyle.primary,
+          style: TextStyle(
+            color: colors.primary,
             fontSize: 30,
             fontWeight: FontWeight.w800,
           ),
@@ -249,23 +249,23 @@ class _Summary extends StatelessWidget {
         ),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: BerandaStyle.tint,
+            color: colors.secondaryContainer,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
             child: _ValueRow(
-              label: const Text(
+              label: Text(
                 'Laba bersih',
                 style: TextStyle(
-                  color: BerandaStyle.primary,
+                  color: colors.onSecondaryContainer,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               value: complete
                   ? CurrencyFormatter.format(summary.netProfitToday)
                   : 'Belum lengkap',
-              valueColor: BerandaStyle.primary,
+              valueColor: colors.onSecondaryContainer,
             ),
           ),
         ),
@@ -279,6 +279,7 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     const actions = [
       (
         label: 'Tambah Item',
@@ -305,8 +306,8 @@ class _QuickActions extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(54),
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFF89A9F9)),
+                backgroundColor: colors.surface,
+                side: BorderSide(color: colors.outline),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -341,14 +342,17 @@ class _Panel extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: const BorderSide(color: BerandaStyle.line),
-    ),
-    child: Padding(padding: const EdgeInsets.all(14), child: child),
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Padding(padding: const EdgeInsets.all(14), child: child),
+    );
+  }
 }
 
 class _Metric extends StatelessWidget {
@@ -358,25 +362,28 @@ class _Metric extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(8),
-    decoration: BoxDecoration(
-      color: BerandaStyle.neutral,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: BerandaStyle.line),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(label, style: const TextStyle(color: BerandaStyle.muted)),
-        const SizedBox(height: 3),
-        Text(
-          value,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(label, style: TextStyle(color: colors.onSurfaceVariant)),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ListRow extends StatelessWidget {
@@ -396,6 +403,8 @@ class _ListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = warning ? BerandaStyle.warning(theme) : null;
     final detail = subtitle;
     return Column(
       children: [
@@ -417,13 +426,15 @@ class _ListRow extends StatelessWidget {
                   if (detail != null)
                     Text(
                       detail,
-                      style: const TextStyle(color: BerandaStyle.muted),
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),
               value: value,
-              valueColor: warning ? BerandaStyle.amberInk : BerandaStyle.ink,
-              valueBackground: warning ? BerandaStyle.amberTint : null,
+              valueColor: status?.foreground,
+              valueBackground: status?.background,
             ),
           ),
         ),
@@ -436,13 +447,13 @@ class _ValueRow extends StatelessWidget {
   const _ValueRow({
     required this.label,
     required this.value,
-    this.valueColor = BerandaStyle.ink,
+    this.valueColor,
     this.valueBackground,
   });
 
   final Widget label;
   final String value;
-  final Color valueColor;
+  final Color? valueColor;
   final Color? valueBackground;
 
   @override
@@ -450,7 +461,10 @@ class _ValueRow extends StatelessWidget {
     final text = Text(
       value,
       textAlign: TextAlign.end,
-      style: TextStyle(color: valueColor, fontWeight: FontWeight.w700),
+      style: TextStyle(
+        color: valueColor ?? Theme.of(context).colorScheme.onSurface,
+        fontWeight: FontWeight.w700,
+      ),
     );
     return Row(
       children: [
@@ -482,29 +496,35 @@ class _ValueRow extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.icon, this.title, {this.color = BerandaStyle.ink});
+  const _SectionTitle(this.icon, this.title, {this.warning = false});
 
   final IconData icon;
   final String title;
-  final Color color;
+  final bool warning;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(icon, size: 20, color: color),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          title,
-          style: TextStyle(
-            color: color,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = warning
+        ? BerandaStyle.warning(theme).foreground
+        : theme.colorScheme.onSurface;
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            title,
+            style: TextStyle(
+              color: color,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _Message extends StatelessWidget {
@@ -515,7 +535,10 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(message, style: const TextStyle(color: BerandaStyle.muted)),
+    child: Text(
+      message,
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
   );
 }
 
@@ -536,11 +559,20 @@ class _LoadError extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(message, style: const TextStyle(fontWeight: FontWeight.w700)),
-      TextButton(onPressed: onRetry, child: const Text('Muat Ulang')),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          message,
+          style: TextStyle(
+            color: colors.brightness == Brightness.dark ? colors.error : null,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Muat Ulang')),
+      ],
+    );
+  }
 }
