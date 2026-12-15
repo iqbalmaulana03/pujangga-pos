@@ -32,6 +32,9 @@ Design system utama:
   - Screen ID: `45e1bcdc20f64115ba5677d33a6998f6`
   - Fungsi: formulir satu layar untuk menyiapkan profil usaha dan mata uang saat pertama kali membuka aplikasi
   - Terkait issue: `#2`, `#113`
+- [Siapkan Bisnis — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=65a8a5f95a6141f0ae191e6ec1729040)
+  - Fungsi: tampilan gelap formulir satu layar mengikuti tema sistem Android
+  - Terkait issue: `#137`, `#138`
 
 ### Alur Beranda dan Ringkasan
 
