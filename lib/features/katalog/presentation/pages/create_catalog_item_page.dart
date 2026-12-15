@@ -306,7 +306,9 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                                   _Field(
                                     controller: _name,
                                     label: 'Nama Item',
-                                    placeholder: 'Contoh: Kopi Susu Aren',
+                                    placeholder: _isProduct
+                                        ? 'Contoh: Kopi Susu Aren'
+                                        : 'Contoh: Kalibrasi Mesin Espresso',
                                     validator: (value) =>
                                         _required(value, 'Nama item'),
                                   ),
@@ -596,6 +598,8 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
       borderRadius: BorderRadius.circular(8),
       child: CheckboxListTile(
         value: _noServiceCost,
+        activeColor: context.catalogAccent,
+        checkColor: context.darkScheme?.onPrimary ?? Colors.white,
         onChanged: (value) => setState(() => _noServiceCost = value ?? false),
         controlAffinity: ListTileControlAffinity.leading,
         visualDensity: VisualDensity.compact,
@@ -849,6 +853,7 @@ class _Field extends StatelessWidget {
             onChanged: onChanged,
             onFieldSubmitted: onSubmitted,
             style: TextStyle(
+              color: enabled ? null : context.catalogSecondary,
               fontSize: 14,
               fontFeatures: (currency || keyboard != null)
                   ? const [FontFeature.tabularFigures()]
@@ -859,8 +864,7 @@ class _Field extends StatelessWidget {
               filled: true,
               fillColor: enabled
                   ? context.catalogControl
-                  : context.darkScheme?.surfaceContainerHighest ??
-                        const Color(0xFFEFF2F3),
+                  : context.catalogDisabledControl,
               constraints: const BoxConstraints(minHeight: 44),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
@@ -898,7 +902,9 @@ class _Field extends StatelessWidget {
                 minHeight: 44,
               ),
               enabledBorder: border(context.catalogChipBorder),
-              disabledBorder: border(context.catalogChipBorder),
+              disabledBorder: border(
+                context.darkScheme?.outlineVariant ?? context.catalogChipBorder,
+              ),
               focusedBorder: border(context.catalogAccent, 2),
               errorBorder: border(context.catalogDanger),
               focusedErrorBorder: border(context.catalogDanger, 2),

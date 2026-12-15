@@ -75,6 +75,8 @@ extension CatalogListColors on BuildContext {
 
   Color get catalogSurface => _dark?.surface ?? Colors.white;
   Color get catalogControl => _dark?.surfaceContainerHighest ?? Colors.white;
+  Color get catalogDisabledControl =>
+      _dark == null ? const Color(0xFFEFF2F3) : const Color(0xFF161F29);
   Color get catalogSecondary =>
       _dark?.onSurfaceVariant ?? CatalogTheme.secondary;
   Color get catalogAccent => _dark?.primary ?? CatalogTheme.accent;

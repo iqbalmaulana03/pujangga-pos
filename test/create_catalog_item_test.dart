@@ -286,10 +286,140 @@ void main() {
     expect(_field('Min. Pembelian'), findsOneWidget);
   });
 
+  const serviceCost = 'Biaya Langsung per Layanan';
+
+  Future<_CatalogRepository> openService(WidgetTester tester) async {
+    final repository = _CatalogRepository();
+    await _mount(tester, repository);
+    await _openForm(tester);
+    await tester.tap(find.text('Layanan'));
+    await tester.pumpAndSettle();
+    await _enterRequired(tester, 'Kalibrasi');
+    await _enter(tester, _field('Label Jasa'), 'mesin');
+    return repository;
+  }
+
+  testWidgets('Validasi biaya layanan mengikuti tema', (tester) async {
+    final repository = await openService(tester);
+    await _enter(tester, _field(serviceCost), '-1');
+    await tester.tap(find.text('Simpan Item'));
+    await tester.pumpAndSettle();
+    expect(repository.drafts, isEmpty);
+    await _setBrightness(tester, Brightness.dark);
+    final scheme = AppTheme.darkScheme;
+    expect(
+      find.text('Biaya harus berupa angka nol atau positif.'),
+      findsOneWidget,
+    );
+    expect(
+      _input(tester, serviceCost).decoration!.errorStyle!.color,
+      scheme.error,
+    );
+  });
+
+  testWidgets('Layanan mempertahankan biaya dan fokus saat tema berubah', (
+    tester,
+  ) async {
+    await openService(tester);
+    final scheme = AppTheme.darkScheme;
+    await _enter(tester, _field(serviceCost), '25000');
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_field(serviceCost));
+    await tester.pumpAndSettle();
+    final position = tester.getTopLeft(_field(serviceCost));
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      await _setBrightness(tester, brightness);
+      final input = _input(tester, serviceCost);
+      expect(input.controller!.text, '25000');
+      expect(
+        input.decoration!.fillColor,
+        brightness == Brightness.dark
+            ? scheme.surfaceContainerHighest
+            : Colors.white,
+      );
+      final editable = tester.widget<EditableText>(
+        find.descendant(
+          of: _field(serviceCost),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(tester.getTopLeft(_field(serviceCost)), position);
+      expect(find.text('Simpan Item').hitTestable(), findsOneWidget);
+    }
+  });
+
+  testWidgets('Opsi Rp0 mengikuti tema dan memulihkan biaya layanan', (
+    tester,
+  ) async {
+    await _setBrightness(tester, Brightness.dark);
+    final repository = await openService(tester);
+    final scheme = AppTheme.darkScheme;
+    await _enter(tester, _field(serviceCost), '25000');
+    final option = find.byType(CheckboxListTile);
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    final disabled = _input(tester, serviceCost);
+    expect(disabled.enabled, isFalse);
+    expect(disabled.controller!.text, '0');
+    expect(disabled.style!.color, scheme.onSurfaceVariant);
+    expect(disabled.decoration!.fillColor, const Color(0xFF161F29));
+    expect(
+      disabled.decoration!.disabledBorder!.borderSide.color,
+      scheme.outlineVariant,
+    );
+    expect(tester.widget<CheckboxListTile>(option).activeColor, scheme.primary);
+    expect(
+      tester.widget<CheckboxListTile>(option).checkColor,
+      scheme.onPrimary,
+    );
+    await _setBrightness(tester, Brightness.light);
+    expect(tester.widget<CheckboxListTile>(option).value, isTrue);
+    expect(
+      _input(tester, serviceCost).decoration!.fillColor,
+      const Color(0xFFEFF2F3),
+    );
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(_input(tester, serviceCost).controller!.text, '25000');
+    await tester.tap(find.text('Simpan Item'));
+    await tester.pumpAndSettle();
+    expect(repository.drafts.single.costPrice, 25000);
+    expect(repository.drafts.single.unitLabel, 'mesin');
+    expect(find.text('Item baru berhasil disimpan.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Gagal simpan layanan setelah tema berubah mempertahankan isian',
+    (tester) async {
+      final repository = await openService(tester);
+      final scheme = AppTheme.darkScheme;
+      await _enter(tester, _field(serviceCost), '25000');
+      final pending = repository.pendingWrite = Completer<void>();
+      await tester.tap(find.text('Simpan Item'));
+      await tester.pumpAndSettle();
+      expect(find.text('Menyimpan…'), findsOneWidget);
+      await _setBrightness(tester, Brightness.dark);
+      pending.completeError(StateError('Write failed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Item gagal disimpan. Coba lagi.'), findsOneWidget);
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+        scheme.errorContainer,
+      );
+      expect(_input(tester, 'Label Jasa').controller!.text, 'mesin');
+      expect(_input(tester, serviceCost).controller!.text, '25000');
+    },
+  );
+
   for (final zeroCost in [false, true]) {
     testWidgets(
       'Layanan menyimpan ${zeroCost ? 'nol' : 'null'} dan tampil di tab Layanan',
       (tester) async {
+        if (zeroCost) await _setBrightness(tester, Brightness.dark);
         final repository = _CatalogRepository();
         await _mount(tester, repository);
         await _enter(tester, find.byType(TextField), 'Pencarian lama');
@@ -330,6 +460,12 @@ void main() {
         expect(draft.wholesalePrice, 55000);
         expect(draft.wholesaleMinQuantity, 2);
         expect(find.text('Layanan Uji'), findsOneWidget);
+        if (zeroCost) {
+          expect(
+            tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+            AppTheme.darkScheme.surface,
+          );
+        }
         expect(find.text('Item baru berhasil disimpan.'), findsOneWidget);
         expect(
           tester
