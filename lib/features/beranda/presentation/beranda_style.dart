@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_semantic_colors.dart';
+
 abstract final class BerandaStyle {
   static const background = Color(0xFFF7F6F2);
   static const ink = Color(0xFF142B3A);
@@ -8,21 +10,37 @@ abstract final class BerandaStyle {
   static const tint = Color(0xFFE8EEFC);
   static const line = Color(0xFFDDDFDB);
   static const neutral = Color(0xFFEFF1F0);
-  static const amberInk = Color(0xFF814400);
-  static const amberTint = Color(0xFFFFF0D7);
 
-  static ThemeData theme(ThemeData inherited) => inherited.copyWith(
-    textTheme: inherited.textTheme.apply(
-      fontFamily: 'Geist',
-      bodyColor: ink,
-      displayColor: ink,
-    ),
-    colorScheme: inherited.colorScheme.copyWith(
-      primary: primary,
-      onPrimary: Colors.white,
-      surface: Colors.white,
-      onSurface: ink,
-    ),
-    dividerTheme: const DividerThemeData(color: line),
-  );
+  static ThemeData theme(ThemeData inherited) {
+    final colors = inherited.brightness == Brightness.dark
+        ? inherited.colorScheme
+        : inherited.colorScheme.copyWith(
+            primary: primary,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: ink,
+            onSurfaceVariant: muted,
+            surfaceContainerHighest: neutral,
+            secondaryContainer: tint,
+            onSecondaryContainer: primary,
+            outline: const Color(0xFF89A9F9),
+            outlineVariant: line,
+          );
+    return inherited.copyWith(
+      colorScheme: colors,
+      textTheme: inherited.textTheme.apply(
+        fontFamily: 'Geist',
+        bodyColor: colors.onSurface,
+        displayColor: colors.onSurface,
+      ),
+      dividerTheme: DividerThemeData(color: colors.outlineVariant),
+    );
+  }
+
+  static StatusColors warning(ThemeData theme) =>
+      (theme.extension<AppSemanticColors>() ??
+              (theme.brightness == Brightness.dark
+                  ? AppSemanticColors.dark
+                  : AppSemanticColors.light))
+          .warning;
 }
