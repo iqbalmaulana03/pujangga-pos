@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
@@ -160,9 +161,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
       final message = error is AppException
           ? error.message
           : 'Item gagal disimpan. Coba lagi.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } finally {
       if (mounted) {
         setState(() {
@@ -260,30 +260,49 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
 
   Scaffold _buildScaffold(BuildContext context) {
     final isProduct = _itemType == 'barang';
+    final costDisabled = !isProduct && _serviceHasNoBaseCost;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final surface = context.catalogSurface;
+    final foreground = dark ? scheme.onSurface : const Color(0xFF191C1C);
+    final secondary = dark ? scheme.onSurfaceVariant : const Color(0xFF3F4947);
+    final input = dark
+        ? scheme.surfaceContainerHighest
+        : const Color(0xFFF2F4F2);
+    final divider = dark ? scheme.outlineVariant : const Color(0xFFBEC9C6);
+    final cardBorder = dark ? divider : divider.withValues(alpha: 0.3);
+    final focusBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(color: scheme.primary, width: 1.5),
+    );
+    final stockControl = dark ? input : const Color(0xFFECEEED);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF8),
+      backgroundColor: dark
+          ? theme.scaffoldBackgroundColor
+          : const Color(0xFFF8FAF8),
       appBar: AppBar(
         toolbarHeight: 56,
-        backgroundColor: Colors.white,
+        backgroundColor: surface,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF0D5C56)),
+          icon: Icon(Icons.arrow_back, color: scheme.primary),
           onPressed: () => context.pop(),
         ),
         title: Text(
           _isEditMode ? 'Edit Item' : 'Tambah Barang',
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Inter',
             fontSize: 20,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0D5C56),
+            color: scheme.primary,
           ),
         ),
-        bottom: const PreferredSize(
+        bottom: PreferredSize(
           preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: Color(0xFFBEC9C6)),
+          child: Divider(height: 1, thickness: 1, color: divider),
         ),
       ),
       body: Stack(
@@ -302,13 +321,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFBEC9C6,
-                            ).withValues(alpha: 0.3),
-                          ),
+                          border: Border.all(color: cardBorder),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.03),
@@ -321,10 +336,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              children: const [
+                              children: [
                                 Icon(
                                   Icons.info_outline,
-                                  color: Color(0xFF3F4947),
+                                  color: secondary,
                                   size: 20,
                                 ),
                                 SizedBox(width: 8),
@@ -334,19 +349,19 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                     fontFamily: 'Inter',
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3F4947),
+                                    color: secondary,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 16),
-                            const Text(
+                            Text(
                               'NAMA BARANG',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3F4947),
+                                color: secondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -357,18 +372,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               decoration: InputDecoration(
                                 hintText: 'e.g. Kopi Susu Aren',
                                 filled: true,
-                                fillColor: const Color(0xFFF2F4F2),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF0D5C56),
-                                    width: 1.5,
-                                  ),
-                                ),
+                                fillColor: input,
+                                focusedBorder: focusBorder,
                               ),
                               validator: (value) {
                                 if ((value ?? '').trim().isEmpty) {
@@ -378,13 +383,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               },
                             ),
                             const SizedBox(height: 16),
-                            const Text(
+                            Text(
                               'KATEGORI',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3F4947),
+                                color: secondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -395,18 +400,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               decoration: InputDecoration(
                                 hintText: 'Pilih atau ketik kategori',
                                 filled: true,
-                                fillColor: const Color(0xFFF2F4F2),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF0D5C56),
-                                    width: 1.5,
-                                  ),
-                                ),
+                                fillColor: input,
+                                focusedBorder: focusBorder,
                               ),
                               validator: (value) {
                                 if ((value ?? '').trim().isEmpty) {
@@ -416,15 +411,20 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               },
                             ),
                             const SizedBox(height: 10),
-                            _buildCategorySuggestions(),
+                            _buildCategorySuggestions(
+                              scheme,
+                              input,
+                              divider,
+                              secondary,
+                            ),
                             const SizedBox(height: 20),
-                            const Text(
+                            Text(
                               'TIPE BARANG',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3F4947),
+                                color: secondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -433,7 +433,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               height: 48,
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFE6E9E7),
+                                color: dark ? input : const Color(0xFFE6E9E7),
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Row(
@@ -449,7 +449,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
                                           color: isProduct
-                                              ? const Color(0xFF0D5C56)
+                                              ? scheme.primary
                                               : Colors.transparent,
                                           borderRadius: BorderRadius.circular(
                                             8,
@@ -463,8 +463,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                               Icons.inventory_2,
                                               size: 18,
                                               color: isProduct
-                                                  ? Colors.white
-                                                  : const Color(0xFF3F4947),
+                                                  ? scheme.onPrimary
+                                                  : secondary,
                                             ),
                                             const SizedBox(width: 8),
                                             Text(
@@ -474,8 +474,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.bold,
                                                 color: isProduct
-                                                    ? Colors.white
-                                                    : const Color(0xFF3F4947),
+                                                    ? scheme.onPrimary
+                                                    : secondary,
                                               ),
                                             ),
                                           ],
@@ -494,7 +494,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
                                           color: !isProduct
-                                              ? const Color(0xFF0D5C56)
+                                              ? scheme.primary
                                               : Colors.transparent,
                                           borderRadius: BorderRadius.circular(
                                             8,
@@ -508,8 +508,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                               Icons.design_services,
                                               size: 18,
                                               color: !isProduct
-                                                  ? Colors.white
-                                                  : const Color(0xFF3F4947),
+                                                  ? scheme.onPrimary
+                                                  : secondary,
                                             ),
                                             const SizedBox(width: 8),
                                             Text(
@@ -519,8 +519,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                                 fontSize: 14,
                                                 fontWeight: FontWeight.bold,
                                                 color: !isProduct
-                                                    ? Colors.white
-                                                    : const Color(0xFF3F4947),
+                                                    ? scheme.onPrimary
+                                                    : secondary,
                                               ),
                                             ),
                                           ],
@@ -539,13 +539,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFBEC9C6,
-                            ).withValues(alpha: 0.3),
-                          ),
+                          border: Border.all(color: cardBorder),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.03),
@@ -558,10 +554,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              children: const [
+                              children: [
                                 Icon(
                                   Icons.payments_outlined,
-                                  color: Color(0xFF3F4947),
+                                  color: secondary,
                                   size: 20,
                                 ),
                                 SizedBox(width: 8),
@@ -571,19 +567,19 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                     fontFamily: 'Inter',
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF3F4947),
+                                    color: secondary,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 16),
-                            const Text(
+                            Text(
                               'HARGA JUAL',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3F4947),
+                                color: secondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -594,22 +590,22 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF191C1C),
+                                color: foreground,
                               ),
                               decoration: InputDecoration(
                                 prefixIcon: Padding(
                                   padding: EdgeInsets.symmetric(horizontal: 12),
                                   child: Text(
                                     CurrencyFormatter.symbol,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Inter',
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
+                                      color: scheme.primary,
                                     ),
                                   ),
                                 ),
@@ -619,18 +615,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 ),
                                 hintText: '0',
                                 filled: true,
-                                fillColor: const Color(0xFFF2F4F2),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF0D5C56),
-                                    width: 1.5,
-                                  ),
-                                ),
+                                fillColor: input,
+                                focusedBorder: focusBorder,
                               ),
                               validator: (value) {
                                 final parsed = double.tryParse(
@@ -649,11 +635,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               isProduct
                                   ? 'HARGA MODAL'
                                   : 'BIAYA LANGSUNG PER LAYANAN',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF3F4947),
+                                color: secondary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -662,6 +648,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               Material(
                                 color: Colors.transparent,
                                 child: CheckboxListTile(
+                                  activeColor: scheme.primary,
+                                  checkColor: scheme.onPrimary,
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text('Tanpa biaya dasar — Rp0'),
                                   subtitle: const Text(
@@ -676,7 +664,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               ),
                             TextFormField(
                               controller: _costController,
-                              enabled: isProduct || !_serviceHasNoBaseCost,
+                              enabled: !costDisabled,
                               validator: (value) {
                                 if (!isProduct && _serviceHasNoBaseCost) {
                                   return null;
@@ -695,22 +683,26 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 24,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF191C1C),
+                                color: costDisabled && dark
+                                    ? secondary
+                                    : foreground,
                               ),
                               decoration: InputDecoration(
                                 prefixIcon: Padding(
                                   padding: EdgeInsets.symmetric(horizontal: 12),
                                   child: Text(
                                     CurrencyFormatter.symbol,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Inter',
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
+                                      color: costDisabled && dark
+                                          ? secondary
+                                          : scheme.primary,
                                     ),
                                   ),
                                 ),
@@ -720,18 +712,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 ),
                                 hintText: '0',
                                 filled: true,
-                                fillColor: const Color(0xFFF2F4F2),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF0D5C56),
-                                    width: 1.5,
-                                  ),
-                                ),
+                                fillColor: costDisabled && dark
+                                    ? surface
+                                    : input,
+                                focusedBorder: focusBorder,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -743,7 +727,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 fontFamily: 'Inter',
                                 fontSize: 11,
                                 fontStyle: FontStyle.italic,
-                                color: Color(0xFF3F4947),
+                                color: secondary,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -754,13 +738,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'SKU (OPSIONAL)',
                                         style: TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF3F4947),
+                                          color: secondary,
                                           letterSpacing: 0.5,
                                         ),
                                       ),
@@ -771,22 +755,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                         decoration: InputDecoration(
                                           hintText: 'ABC-123',
                                           filled: true,
-                                          fillColor: const Color(0xFFF2F4F2),
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            borderSide: BorderSide.none,
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Color(0xFF0D5C56),
-                                              width: 1.5,
-                                            ),
-                                          ),
+                                          fillColor: input,
+                                          focusedBorder: focusBorder,
                                         ),
                                       ),
                                     ],
@@ -800,11 +770,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                     children: [
                                       Text(
                                         isProduct ? 'SATUAN' : 'LABEL JASA',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF3F4947),
+                                          color: secondary,
                                           letterSpacing: 0.5,
                                         ),
                                       ),
@@ -817,22 +787,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                               ? 'pcs'
                                               : 'layanan',
                                           filled: true,
-                                          fillColor: const Color(0xFFF2F4F2),
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            borderSide: BorderSide.none,
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            borderSide: const BorderSide(
-                                              color: Color(0xFF0D5C56),
-                                              width: 1.5,
-                                            ),
-                                          ),
+                                          fillColor: input,
+                                          focusedBorder: focusBorder,
                                         ),
                                       ),
                                     ],
@@ -842,13 +798,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                             ),
                             if (isProduct) ...[
                               const SizedBox(height: 16),
-                              const Text(
+                              Text(
                                 'BARCODE (OPSIONAL)',
                                 style: TextStyle(
                                   fontFamily: 'Inter',
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF3F4947),
+                                  color: secondary,
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -859,16 +815,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                 decoration: InputDecoration(
                                   hintText: 'Pindai atau masukkan kode',
                                   filled: true,
-                                  fillColor: const Color(0xFFF2F4F2),
+                                  fillColor: input,
                                   suffixIcon: IconButton(
                                     tooltip: 'Pindai barcode',
                                     onPressed: _scanBarcode,
                                     icon: const Icon(Icons.qr_code_scanner),
                                   ),
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide.none,
-                                  ),
+                                  focusedBorder: focusBorder,
                                 ),
                               ),
                             ],
@@ -880,13 +833,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFBEC9C6,
-                            ).withValues(alpha: 0.3),
-                          ),
+                          border: Border.all(color: cardBorder),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.03),
@@ -902,10 +851,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Row(
-                                  children: const [
+                                  children: [
                                     Icon(
                                       Icons.local_offer_outlined,
-                                      color: Color(0xFF3F4947),
+                                      color: secondary,
                                       size: 20,
                                     ),
                                     SizedBox(width: 8),
@@ -915,7 +864,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                         fontFamily: 'Inter',
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
-                                        color: Color(0xFF3F4947),
+                                        color: secondary,
                                       ),
                                     ),
                                   ],
@@ -927,10 +876,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       _enableWholesale = val;
                                     });
                                   },
-                                  activeTrackColor: const Color(
-                                    0xFF0D5C56,
-                                  ).withValues(alpha: 0.5),
-                                  activeThumbColor: const Color(0xFF0D5C56),
+                                  activeTrackColor: dark
+                                      ? scheme.primary
+                                      : scheme.primary.withValues(alpha: 0.5),
+                                  activeThumbColor: dark
+                                      ? scheme.onPrimary
+                                      : scheme.primary,
                                 ),
                               ],
                             ),
@@ -945,13 +896,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'HARGA GROSIR',
                                           style: TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF3F4947),
+                                            color: secondary,
                                             letterSpacing: 0.5,
                                           ),
                                         ),
@@ -962,11 +913,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                               const TextInputType.numberWithOptions(
                                                 decimal: true,
                                               ),
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF191C1C),
+                                            color: foreground,
                                           ),
                                           decoration: InputDecoration(
                                             prefixIcon: Padding(
@@ -975,11 +926,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                               ),
                                               child: Text(
                                                 CurrencyFormatter.symbol,
-                                                style: const TextStyle(
+                                                style: TextStyle(
                                                   fontFamily: 'Inter',
                                                   fontSize: 14,
                                                   fontWeight: FontWeight.bold,
-                                                  color: Color(0xFF0D5C56),
+                                                  color: scheme.primary,
                                                 ),
                                               ),
                                             ),
@@ -990,20 +941,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                                 ),
                                             hintText: '0',
                                             filled: true,
-                                            fillColor: const Color(0xFFF2F4F2),
-                                            border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              borderSide: BorderSide.none,
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFF0D5C56),
-                                                width: 1.5,
-                                              ),
-                                            ),
+                                            fillColor: input,
+                                            focusedBorder: focusBorder,
                                           ),
                                           validator: (value) {
                                             if (!_enableWholesale) return null;
@@ -1026,13 +965,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'MIN QTY',
                                           style: TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 12,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF3F4947),
+                                            color: secondary,
                                             letterSpacing: 0.5,
                                           ),
                                         ),
@@ -1040,29 +979,17 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                         TextFormField(
                                           controller: _wholesaleMinController,
                                           keyboardType: TextInputType.number,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontFamily: 'Inter',
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF191C1C),
+                                            color: foreground,
                                           ),
                                           decoration: InputDecoration(
                                             hintText: '2',
                                             filled: true,
-                                            fillColor: const Color(0xFFF2F4F2),
-                                            border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              borderSide: BorderSide.none,
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFF0D5C56),
-                                                width: 1.5,
-                                              ),
-                                            ),
+                                            fillColor: input,
+                                            focusedBorder: focusBorder,
                                           ),
                                           validator: (value) {
                                             if (!_enableWholesale) return null;
@@ -1093,14 +1020,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           child: Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: const Color(
-                                0xFFECEEED,
-                              ).withValues(alpha: 0.2),
+                              color: dark
+                                  ? surface
+                                  : stockControl.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(
-                                  0xFF0D5C56,
-                                ).withValues(alpha: 0.2),
+                                color: scheme.primary.withValues(alpha: 0.2),
                               ),
                               boxShadow: [
                                 BoxShadow(
@@ -1118,10 +1043,10 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       MainAxisAlignment.spaceBetween,
                                   children: [
                                     Row(
-                                      children: const [
+                                      children: [
                                         Icon(
                                           Icons.warehouse_outlined,
-                                          color: Color(0xFF0D5C56),
+                                          color: scheme.primary,
                                           size: 20,
                                         ),
                                         SizedBox(width: 8),
@@ -1131,7 +1056,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                             fontFamily: 'Inter',
                                             fontSize: 16,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF0D5C56),
+                                            color: scheme.primary,
                                           ),
                                         ),
                                       ],
@@ -1142,30 +1067,32 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF0D5C56),
+                                        color: scheme.primary,
                                         borderRadius: BorderRadius.circular(12),
                                       ),
-                                      child: const Text(
+                                      child: Text(
                                         'DIPANTAU',
                                         style: TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 9,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF8ED2CA),
+                                          color: dark
+                                              ? scheme.onPrimary
+                                              : const Color(0xFF8ED2CA),
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 20),
-                                const Center(
+                                Center(
                                   child: Text(
                                     'STOK AWAL',
                                     style: TextStyle(
                                       fontFamily: 'Inter',
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF0D5C56),
+                                      color: scheme.primary,
                                       letterSpacing: 0.5,
                                     ),
                                   ),
@@ -1179,13 +1106,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       child: Container(
                                         width: 44,
                                         height: 44,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFECEEED),
+                                        decoration: BoxDecoration(
+                                          color: stockControl,
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.remove,
-                                          color: Color(0xFF0D5C56),
+                                          color: scheme.primary,
                                         ),
                                       ),
                                     ),
@@ -1200,11 +1127,11 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                               signed: _isEditMode,
                                             ),
                                         textAlign: TextAlign.center,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontFamily: 'Inter',
                                           fontSize: 28,
                                           fontWeight: FontWeight.bold,
-                                          color: Color(0xFF191C1C),
+                                          color: foreground,
                                         ),
                                         decoration: const InputDecoration(
                                           border: InputBorder.none,
@@ -1232,20 +1159,20 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       child: Container(
                                         width: 44,
                                         height: 44,
-                                        decoration: const BoxDecoration(
-                                          color: Color(0xFFECEEED),
+                                        decoration: BoxDecoration(
+                                          color: stockControl,
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(
+                                        child: Icon(
                                           Icons.add,
-                                          color: Color(0xFF0D5C56),
+                                          color: scheme.primary,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 12),
-                                const Center(
+                                Center(
                                   child: Text(
                                     'Stok awal dan perubahan stok dicatat dalam log inventaris.',
                                     textAlign: TextAlign.center,
@@ -1253,7 +1180,7 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                       fontFamily: 'Inter',
                                       fontSize: 12,
                                       fontStyle: FontStyle.italic,
-                                      color: Color(0xFF3F4947),
+                                      color: secondary,
                                     ),
                                   ),
                                 ),
@@ -1267,13 +1194,9 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: surface,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(
-                              0xFFBEC9C6,
-                            ).withValues(alpha: 0.3),
-                          ),
+                          border: Border.all(color: cardBorder),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.03),
@@ -1287,14 +1210,14 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           children: [
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
+                              children: [
                                 Text(
                                   'Status Aktif',
                                   style: TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF191C1C),
+                                    color: foreground,
                                   ),
                                 ),
                                 SizedBox(height: 4),
@@ -1303,14 +1226,17 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                                   style: TextStyle(
                                     fontFamily: 'Inter',
                                     fontSize: 12,
-                                    color: Color(0xFF3F4947),
+                                    color: secondary,
                                   ),
                                 ),
                               ],
                             ),
                             Switch.adaptive(
                               value: _isActive,
-                              activeThumbColor: const Color(0xFF0D5C56),
+                              activeTrackColor: dark ? scheme.primary : null,
+                              activeThumbColor: dark
+                                  ? scheme.onPrimary
+                                  : scheme.primary,
                               onChanged: (value) {
                                 setState(() {
                                   _isActive = value;
@@ -1322,13 +1248,13 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                       ),
                       const SizedBox(height: 24),
                       // Storefront Low Opacity Decoration
-                      const Opacity(
+                      Opacity(
                         opacity: 0.1,
                         child: Center(
                           child: Icon(
                             Icons.storefront,
                             size: 80,
-                            color: Color(0xFF0D5C56),
+                            color: scheme.primary,
                           ),
                         ),
                       ),
@@ -1346,9 +1272,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.85),
-                border: const Border(
-                  top: BorderSide(color: Color(0xFFE1E3E1), width: 1),
+                color: dark ? surface : surface.withValues(alpha: 0.85),
+                border: Border(
+                  top: BorderSide(
+                    color: dark ? divider : const Color(0xFFE1E3E1),
+                    width: 1,
+                  ),
                 ),
               ),
               child: Center(
@@ -1364,15 +1293,16 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                           : (_isEditMode
                                 ? 'Simpan Perubahan'
                                 : 'Simpan Barang'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D5C56),
-                      foregroundColor: Colors.white,
+                      backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
+                      disabledForegroundColor: dark ? secondary : null,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1387,7 +1317,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
     );
   }
 
-  Widget _buildCategorySuggestions() {
+  Widget _buildCategorySuggestions(
+    ColorScheme scheme,
+    Color input,
+    Color divider,
+    Color secondary,
+  ) {
     final categories = const ['Coffee', 'Non-Coffee', 'Pastry', 'Merchandise'];
     return Wrap(
       spacing: 8,
@@ -1403,12 +1338,12 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFF2F4F2),
+                color: input,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: _categoryController.text == cat
-                      ? const Color(0xFF0D5C56)
-                      : const Color(0xFFBEC9C6),
+                      ? scheme.primary
+                      : divider,
                 ),
               ),
               child: Text(
@@ -1420,8 +1355,8 @@ class _ItemFormPageState extends ConsumerState<ItemFormPage> {
                       ? FontWeight.bold
                       : FontWeight.normal,
                   color: _categoryController.text == cat
-                      ? const Color(0xFF0D5C56)
-                      : const Color(0xFF3F4947),
+                      ? scheme.primary
+                      : secondary,
                 ),
               ),
             ),

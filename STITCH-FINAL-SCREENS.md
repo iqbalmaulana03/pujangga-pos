@@ -71,6 +71,9 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
   - Fungsi: acuan Edit Item dengan pemisahan produk dan jasa serta input harga modal atau biaya dasar
   - Terkait issue: `#3`
 
+- [Edit Item — Mode Gelap](https://stitch.withgoogle.com/projects/10109413705312535645?screen=58f468e2e29647358418e6019550bdf5)
+  - Acuan warna form edit produk dan layanan saat tema Android gelap (#146). Pertahankan tombol kembali dan aksi Simpan Perubahan tanpa navigasi utama.
+
 - `Tambah Item` pada `/catalog/create`
   - Fungsi: tambah Produk atau Layanan, dengan validasi isian, pemeriksaan kas, dan konfirmasi setelah penyimpanan.
   - Acuan: [Stitch Eksplorasi Katalog](https://stitch.withgoogle.com/projects/10109413705312535645) dan [issue #91](https://github.com/iqbalmaulana03/pujangga-pos/issues/91).
