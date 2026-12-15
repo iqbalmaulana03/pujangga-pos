@@ -375,8 +375,21 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       FocusScope.of(context).unfocus();
       final confirmed = await showDialog<bool>(
         context: context,
-        barrierColor: CatalogTheme.ink.withValues(alpha: 0.46),
-        builder: (_) => _DeactivateItemDialog(itemName: item.name),
+        barrierColor: Colors.transparent,
+        builder: (context) => Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xC2070B10)
+                      : CatalogTheme.ink.withValues(alpha: 0.46),
+                ),
+              ),
+            ),
+            _DeactivateItemDialog(itemName: item.name),
+          ],
+        ),
       );
       if (confirmed != true) return;
     }
@@ -416,27 +429,11 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
         SnackBar(
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          backgroundColor: failed ? CatalogTheme.danger : CatalogTheme.ink,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          padding: EdgeInsets.zero,
           shape: _buttonShape,
-          content: Row(
-            children: [
-              Icon(
-                failed ? Icons.warning_amber_rounded : Icons.check,
-                size: 18,
-                color: failed ? Colors.white : const Color(0xFFA7E8C3),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  message,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          content: _StatusNotice(message: message, failed: failed),
         ),
       );
   }
@@ -622,101 +619,178 @@ class _CatalogList extends StatelessWidget {
 
 enum _ItemAction { edit, deactivate, activate }
 
+class _StatusNotice extends StatelessWidget {
+  const _StatusNotice({required this.message, required this.failed});
+
+  final String message;
+  final bool failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final status =
+        theme.extension<AppSemanticColors>() ?? AppSemanticColors.dark;
+    final colors = theme.colorScheme;
+    final (background, icon) = switch ((dark, failed)) {
+      (true, true) => (status.danger.background, status.danger.foreground),
+      (true, false) => (
+        colors.surfaceContainerHighest,
+        status.success.foreground,
+      ),
+      (false, true) => (CatalogTheme.danger, Colors.white),
+      (false, false) => (CatalogTheme.ink, const Color(0xFFA7E8C3)),
+    };
+    return Container(
+      constraints: const BoxConstraints(minHeight: 46),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+        border: dark
+            ? Border.all(color: failed ? icon : colors.outlineVariant)
+            : null,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x59000000),
+            offset: Offset(0, 3),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Icon(
+            failed ? Icons.warning_amber_rounded : Icons.check,
+            size: 18,
+            color: icon,
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: dark ? colors.onSurface : Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DeactivateItemDialog extends StatelessWidget {
   const _DeactivateItemDialog({required this.itemName});
 
   final String itemName;
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: CatalogTheme.of(context),
-    child: AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
-      titlePadding: const EdgeInsets.fromLTRB(17, 17, 17, 8),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 17),
-      actionsPadding: const EdgeInsets.fromLTRB(17, 16, 17, 17),
-      scrollable: true,
-      title: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: Color(0xFFFDE9E8),
-              borderRadius: BorderRadius.all(Radius.circular(9)),
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(9),
-              child: Icon(
-                Icons.remove_circle_outline,
-                color: CatalogTheme.danger,
-                size: 19,
+  Widget build(BuildContext context) {
+    final theme = CatalogTheme.listTheme(context);
+    final dark = theme.brightness == Brightness.dark;
+    final ink = theme.colorScheme.onSurface;
+    return Theme(
+      data: theme,
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(13),
+          side: dark
+              ? BorderSide(color: context.catalogDivider)
+              : BorderSide.none,
+        ),
+        backgroundColor: context.catalogSurface,
+        surfaceTintColor: Colors.transparent,
+        titlePadding: const EdgeInsets.fromLTRB(17, 17, 17, 8),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 17),
+        actionsPadding: const EdgeInsets.fromLTRB(17, 16, 17, 17),
+        scrollable: true,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: dark
+                    ? theme.colorScheme.errorContainer
+                    : const Color(0xFFFDE9E8),
+                borderRadius: const BorderRadius.all(Radius.circular(9)),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(9),
+                child: Icon(
+                  Icons.remove_circle_outline,
+                  color: context.catalogDanger,
+                  size: 19,
+                ),
               ),
             ),
-          ),
-          SizedBox(height: 10),
-          Text(
-            'Nonaktifkan item?',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-      content: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: itemName,
-              style: const TextStyle(
-                color: CatalogTheme.ink,
+            const SizedBox(height: 10),
+            Text(
+              'Nonaktifkan item?',
+              style: TextStyle(
+                color: ink,
+                fontSize: 18,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const TextSpan(
-              text: ' tidak akan tersedia untuk transaksi baru. Item bisa diaktifkan kembali dari Katalog.',
-            ),
           ],
         ),
-        style: const TextStyle(fontSize: 13, color: CatalogTheme.secondary),
+        content: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: itemName,
+                style: TextStyle(color: ink, fontWeight: FontWeight.w700),
+              ),
+              const TextSpan(
+                text: ' tidak akan tersedia untuk transaksi baru. Item bisa diaktifkan kembali dari Katalog.',
+              ),
+            ],
+          ),
+          style: TextStyle(fontSize: 13, color: context.catalogSecondary),
+        ),
+        actions: [
+          Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: _buttonShape,
+                    side: BorderSide(color: context.catalogChipBorder),
+                    backgroundColor: context.catalogControl,
+                    foregroundColor: ink,
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                  ),
+                  child: const Text('Batal', textAlign: TextAlign.center),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 7,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    shape: _buttonShape,
+                    backgroundColor: CatalogTheme.danger,
+                    foregroundColor: dark ? ink : Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 7),
+                  ),
+                  child: const Text('Nonaktifkan', textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
-      actions: [
-        Row(
-          children: [
-            Expanded(
-              flex: 5,
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context, false),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  shape: _buttonShape,
-                  side: const BorderSide(color: CatalogTheme.chipBorder),
-                  foregroundColor: CatalogTheme.ink,
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                ),
-                child: const Text('Batal', textAlign: TextAlign.center),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 7,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  shape: _buttonShape,
-                  backgroundColor: CatalogTheme.danger,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 7),
-                ),
-                child: const Text('Nonaktifkan', textAlign: TextAlign.center),
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class _CatalogItemRow extends StatelessWidget {
@@ -832,48 +906,65 @@ class _CatalogItemRow extends StatelessWidget {
               },
             ),
           ),
-          PopupMenuButton<_ItemAction>(
-            enabled: statusActionEnabled,
-            color: context.catalogSurface,
-            position: PopupMenuPosition.under,
-            shape: _buttonShape,
-            tooltip: 'Aksi ${item.name}',
-            icon: Icon(
-              Icons.more_vert,
-              size: 19,
-              color: context.catalogSecondary,
-            ),
-            onSelected: onSelected,
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: _ItemAction.edit,
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.edit_outlined, size: 18),
-                  title: Text('Edit item'),
+          MenuAnchor(
+            style: MenuStyle(
+              alignment: AlignmentDirectional.bottomEnd,
+              backgroundColor: WidgetStatePropertyAll(context.catalogSurface),
+              surfaceTintColor: const WidgetStatePropertyAll(
+                Colors.transparent,
+              ),
+              side: WidgetStatePropertyAll(
+                BorderSide(color: context.catalogDivider),
+              ),
+              shape: const WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(10)),
                 ),
               ),
-              PopupMenuItem(
-                value: item.isActive
-                    ? _ItemAction.deactivate
-                    : _ItemAction.activate,
-                child: ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  textColor: item.isActive
+              padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
+            ),
+            builder: (context, controller, _) => IconButton(
+              tooltip: 'Aksi ${item.name}',
+              icon: Icon(
+                Icons.more_vert,
+                size: 19,
+                color: context.catalogSecondary,
+              ),
+              onPressed: !statusActionEnabled
+                  ? null
+                  : () {
+                      if (controller.isOpen) {
+                        controller.close();
+                      } else {
+                        controller.open();
+                      }
+                    },
+            ),
+            menuChildren: [
+              MenuItemButton(
+                onPressed: () => onSelected(_ItemAction.edit),
+                leadingIcon: const Icon(Icons.edit_outlined, size: 18),
+                child: const Text('Edit item'),
+              ),
+              MenuItemButton(
+                onPressed: () => onSelected(
+                  item.isActive ? _ItemAction.deactivate : _ItemAction.activate,
+                ),
+                style: MenuItemButton.styleFrom(
+                  minimumSize: const Size(182, 45),
+                  foregroundColor: item.isActive
                       ? context.catalogDanger
                       : context.catalogAccent,
                   iconColor: item.isActive
                       ? context.catalogDanger
                       : context.catalogAccent,
-                  leading: Icon(
-                    item.isActive ? Icons.remove_circle_outline : Icons.check,
-                    size: 18,
-                  ),
-                  title: Text(
-                    item.isActive ? 'Nonaktifkan item' : 'Aktifkan item',
-                  ),
+                ),
+                leadingIcon: Icon(
+                  item.isActive ? Icons.remove_circle_outline : Icons.check,
+                  size: 18,
+                ),
+                child: Text(
+                  item.isActive ? 'Nonaktifkan item' : 'Aktifkan item',
                 ),
               ),
             ],

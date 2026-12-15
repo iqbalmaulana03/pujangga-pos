@@ -645,6 +645,116 @@ void main() {
     expect(find.text('Sirup Vanila'), findsOneWidget);
   });
 
+  for (final deactivate in [true, false]) {
+    final action = deactivate ? 'Nonaktifkan item' : 'Aktifkan item';
+    testWidgets('$action mengikuti tema selama menu dan umpan balik terbuka', (
+      tester,
+    ) async {
+      final dispatcher = tester.platformDispatcher;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+      final repository = await _openCatalog(tester, _items);
+      final item = deactivate ? 'Susu Oat' : 'Sirup Vanila';
+      await tester.enterText(find.byType(TextField), item.toLowerCase());
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Aksi $item'));
+      await tester.pumpAndSettle();
+
+      Future<void> changeTheme(Brightness brightness) async {
+        dispatcher.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+        expect(find.text(item.toLowerCase()), findsOneWidget);
+      }
+
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        await changeTheme(brightness);
+        final dark = brightness == Brightness.dark;
+        final button = tester.widget<MenuItemButton>(
+          find.widgetWithText(MenuItemButton, action),
+        );
+        final expected = deactivate
+            ? (dark ? AppTheme.darkScheme.error : CatalogTheme.danger)
+            : (dark ? AppTheme.darkScheme.primary : CatalogTheme.accent);
+        expect(button.style!.foregroundColor!.resolve({}), expected);
+        expect(button.style!.iconColor!.resolve({}), expected);
+        expect(find.text('Edit item'), findsOneWidget);
+      }
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+      if (deactivate) {
+        for (final brightness in [
+          Brightness.dark,
+          Brightness.light,
+          Brightness.dark,
+        ]) {
+          await changeTheme(brightness);
+          final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+          expect(
+            dialog.backgroundColor,
+            brightness == Brightness.dark
+                ? AppTheme.darkScheme.surface
+                : Colors.white,
+          );
+          expect(repository.statusWrites, isEmpty);
+        }
+        await tester.tap(find.text('Batal'));
+        await tester.pumpAndSettle();
+        expect(repository.statusWrites, isEmpty);
+        await _chooseItemAction(tester, item, action);
+        await tester.tap(find.text('Nonaktifkan'));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> checkNotice(String message, Color darkColor) async {
+        for (final brightness in [
+          Brightness.dark,
+          Brightness.light,
+          Brightness.dark,
+        ]) {
+          await changeTheme(brightness);
+          expect(find.text(message), findsOneWidget);
+          final icon = tester.widget<Icon>(
+            find.descendant(
+              of: find.byType(SnackBar),
+              matching: find.byType(Icon),
+            ),
+          );
+          expect(
+            icon.color,
+            brightness == Brightness.dark
+                ? darkColor
+                : repository.failWrite
+                ? Colors.white
+                : const Color(0xFFA7E8C3),
+          );
+        }
+      }
+
+      await checkNotice(
+        deactivate ? 'Item dinonaktifkan.' : 'Item diaktifkan kembali.',
+        AppSemanticColors.dark.success.foreground,
+      );
+      expect(repository.statusWrites, [(deactivate ? '2' : '3', !deactivate)]);
+      repository.failWrite = true;
+      final reverse = deactivate ? 'Aktifkan item' : 'Nonaktifkan item';
+      await _chooseItemAction(tester, item, reverse);
+      if (!deactivate) {
+        await tester.tap(find.text('Nonaktifkan'));
+        await tester.pumpAndSettle();
+      }
+      await checkNotice(
+        deactivate
+            ? 'Item gagal diaktifkan kembali. Coba lagi.'
+            : 'Item gagal dinonaktifkan. Coba lagi.',
+        AppSemanticColors.dark.danger.foreground,
+      );
+      expect(
+        repository.items.singleWhere((entry) => entry.name == item).isActive,
+        !deactivate,
+      );
+    });
+  }
+
   testWidgets('perubahan status mempertahankan pilihan pada daftar', (
     tester,
   ) async {
@@ -767,10 +877,9 @@ void main() {
     await _chooseItemAction(tester, 'Sirup Vanila', 'Aktifkan item');
     expect(repository.statusWrites, [('3', true)]);
     final menu = find.byWidgetPredicate(
-      (widget) =>
-          widget is PopupMenuButton && widget.tooltip == 'Aksi Sirup Vanila',
+      (widget) => widget is IconButton && widget.tooltip == 'Aksi Sirup Vanila',
     );
-    expect(tester.widget<PopupMenuButton>(menu).enabled, isFalse);
+    expect(tester.widget<IconButton>(menu).onPressed, isNull);
     expect(
       await controller.updateItemStatus(itemId: '3', isActive: true),
       isFalse,
@@ -780,7 +889,7 @@ void main() {
     write.complete();
     await tester.pumpAndSettle();
     expect(repository.statusWrites, [('3', true)]);
-    expect(tester.widget<PopupMenuButton>(menu).enabled, isTrue);
+    expect(tester.widget<IconButton>(menu).onPressed, isNotNull);
     expect(find.text('Item diaktifkan kembali.'), findsOneWidget);
   });
 
