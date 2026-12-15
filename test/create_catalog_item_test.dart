@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item.dart';
 import 'package:pujangga_pos/features/katalog/domain/entities/catalog_item_draft.dart';
@@ -77,6 +78,9 @@ Future<void> _mount(WidgetTester tester, _CatalogRepository repository) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        appDatabaseProvider.overrideWith(
+          (_) => throw StateError('Database disabled in form tests'),
+        ),
         catalogRepositoryProvider.overrideWithValue(repository),
         businessProfileProvider.overrideWith((_) async => null),
         capitalMetricsProvider.overrideWith(
@@ -89,7 +93,8 @@ Future<void> _mount(WidgetTester tester, _CatalogRepository repository) async {
       ],
       child: MaterialApp.router(
         routerConfig: router,
-        theme: ThemeData(fontFamily: 'Geist'),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
       ),
     ),
   );
@@ -115,6 +120,16 @@ Future<void> _enterRequired(WidgetTester tester, String name) async {
   await _enter(tester, _field('Harga Jual'), '65000');
 }
 
+Future<void> _setBrightness(WidgetTester tester, Brightness brightness) async {
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  await tester.pumpAndSettle();
+}
+
+TextField _input(WidgetTester tester, String label) => tester.widget<TextField>(
+  find.descendant(of: _field(label), matching: find.byType(TextField)),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -123,6 +138,118 @@ void main() {
         ..addFont(rootBundle.load('assets/fonts/Geist.ttf'));
       await loader.load();
     }
+  });
+
+  testWidgets('Tema berubah saat keyboard terbuka pada lebar 360 dp', (
+    tester,
+  ) async {
+    await _mount(tester, _CatalogRepository());
+    await _openForm(tester);
+    await _enterRequired(tester, 'Produk Uji');
+    await _enter(tester, _field('Harga Modal'), '50000');
+    await _enter(tester, _field('Stok Awal'), '8');
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_field('Stok Awal'));
+    await tester.pumpAndSettle();
+    final position = tester.getTopLeft(_field('Stok Awal'));
+    final scheme = AppTheme.darkScheme;
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      await _setBrightness(tester, brightness);
+      final dark = brightness == Brightness.dark;
+      final stock = _input(tester, 'Stok Awal');
+      final editable = tester.widget<EditableText>(
+        find.descendant(
+          of: _field('Stok Awal'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(editable.focusNode.hasFocus, isTrue);
+      expect(stock.controller!.text, '8');
+      expect(_input(tester, 'Harga Modal').controller!.text, '50000');
+      expect(tester.getTopLeft(_field('Stok Awal')), position);
+      expect(
+        stock.decoration!.fillColor,
+        dark ? scheme.surfaceContainerHighest : Colors.white,
+      );
+      expect(
+        tester
+            .widget<AppBar>(find.byType(AppBar))
+            .systemOverlayStyle!
+            .statusBarIconBrightness,
+        dark ? Brightness.light : Brightness.dark,
+      );
+      expect(find.text('Simpan Item').hitTestable(), findsOneWidget);
+      expect(
+        tester
+            .getBottomLeft(find.widgetWithText(FilledButton, 'Simpan Item'))
+            .dy,
+        lessThanOrEqualTo(480),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('Validasi dan pilihan kategori mengikuti tema Android', (
+    tester,
+  ) async {
+    final repository = _CatalogRepository();
+    repository.drafts.add(
+      const CatalogItemDraft(
+        name: 'Kopi',
+        category: 'Minuman',
+        itemType: 'barang',
+        sellingPrice: 10000,
+        isActive: true,
+      ),
+    );
+    await _mount(tester, repository);
+    await _openForm(tester);
+    await tester.tap(find.text('Simpan Item'));
+    await tester.pumpAndSettle();
+    await _setBrightness(tester, Brightness.dark);
+    expect(find.text('Nama item wajib diisi.'), findsOneWidget);
+    expect(
+      _input(tester, 'Nama Item').decoration!.errorStyle!.color,
+      AppTheme.darkScheme.error,
+    );
+    await _enter(tester, _field('Kategori'), 'Min');
+    final option = find.widgetWithText(ListTile, 'Minuman');
+    expect(
+      tester.widget<ListTile>(option).textColor,
+      AppTheme.darkScheme.onSurface,
+    );
+    await _setBrightness(tester, Brightness.light);
+    expect(
+      tester.widget<ListTile>(option).textColor,
+      isNot(AppTheme.darkScheme.onSurface),
+    );
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(_input(tester, 'Kategori').controller!.text, 'Minuman');
+  });
+
+  testWidgets('Gagal simpan di mode gelap mempertahankan isian', (
+    tester,
+  ) async {
+    await _setBrightness(tester, Brightness.dark);
+    final repository = _CatalogRepository();
+    await _mount(tester, repository);
+    await _openForm(tester);
+    await _enterRequired(tester, 'Kopi');
+    final pending = repository.pendingWrite = Completer<void>();
+    await tester.tap(find.text('Simpan Item'));
+    await tester.pumpAndSettle();
+    pending.completeError(StateError('Write failed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Item gagal disimpan. Coba lagi.'), findsOneWidget);
+    expect(
+      tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+      AppTheme.darkScheme.errorContainer,
+    );
+    expect(_input(tester, 'Nama Item').controller!.text, 'Kopi');
+    expect(find.text('Simpan Item'), findsOneWidget);
   });
 
   testWidgets('Produk dimulai aktif dengan stok nol dan validasi inline', (
@@ -231,6 +358,11 @@ void main() {
       await tester.tap(find.text('Simpan Item'));
       await tester.pumpAndSettle();
 
+      await _setBrightness(tester, Brightness.dark);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.error_outline)).color,
+        AppTheme.darkScheme.error,
+      );
       expect(find.textContaining('Sisa kas Rp800.000'), findsOneWidget);
       expect(find.textContaining('Rp1.200.000'), findsOneWidget);
       expect(repository.drafts, isEmpty);
@@ -257,6 +389,11 @@ void main() {
       pending.complete();
       await tester.pumpAndSettle();
       expect(find.text('Produk Uji'), findsOneWidget);
+      expect(find.text('Item baru berhasil disimpan.'), findsOneWidget);
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+        AppTheme.darkScheme.surface,
+      );
     },
   );
 }
