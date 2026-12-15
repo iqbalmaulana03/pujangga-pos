@@ -142,6 +142,15 @@ void main() {
         expect(GoRouter.of(context), same(router));
         expect(router.state.uri.path, AppRoutes.setup);
         final input = tester.widget<EditableText>(field);
+        final theme = Theme.of(context);
+        final colors = theme.colorScheme;
+        final fill = theme.inputDecorationTheme.fillColor!;
+        checkContrast(input.style.color!, fill);
+        checkContrast(colors.onSurfaceVariant, fill);
+        checkContrast(colors.error, fill);
+        checkContrast(colors.onPrimary, colors.primary);
+        checkContrast(colors.onSecondaryContainer, colors.secondaryContainer);
+        checkContrast(colors.primary, colors.secondaryContainer, 3);
         expect(input.controller.text, 'Kedai Pujangga');
         expect(input.focusNode.hasFocus, isTrue);
       }

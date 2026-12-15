@@ -12,56 +12,95 @@ import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengat
 import 'package:pujangga_pos/features/laporan/domain/entities/dashboard_summary.dart';
 import 'package:pujangga_pos/features/laporan/presentation/controllers/laporan_controller.dart';
 import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profile.dart';
-import 'package:pujangga_pos/features/setup_usaha/presentation/controllers/setup_usaha_controller.dart';
+import 'package:pujangga_pos/features/setup_usaha/domain/repositories/business_profile_repository.dart';
+import 'package:pujangga_pos/features/pengaturan/domain/repositories/settings_repository.dart';
+import 'package:pujangga_pos/features/riwayat/presentation/controllers/riwayat_controller.dart';
+import 'package:pujangga_pos/features/riwayat/presentation/models/riwayat_state.dart';
+import 'package:pujangga_pos/features/stok/presentation/controllers/stok_controller.dart';
+import 'package:pujangga_pos/features/stok/presentation/models/stok_state.dart';
 
 const _startLabel = 'Mulai Bisnis Saya';
 const _nameError = 'Nama usaha wajib diisi.';
 const _categoryError = 'Pilih kategori bisnis.';
 const _saveError = 'Gagal menyimpan profil uji.';
 
-class _ControlledSetup extends SetupUsahaController {
+class _SetupStore implements BusinessProfileRepository, SettingsRepository {
   final pending = Completer<void>();
   final submissions = <BusinessProfile>[];
-  final currencies = <String?>[];
+  final currencies = <String>[];
+  BusinessProfile? profile;
+  AppSettings settings = const AppSettings(
+    currencyCode: 'IDR',
+    currencySymbol: 'Rp',
+    defaultTaxPercent: 0,
+    stockAllowNegative: false,
+  );
 
   @override
-  Future<void> submit({
-    required BusinessProfile businessProfile,
-    String? currencyCode,
-  }) async {
-    submissions.add(businessProfile);
-    currencies.add(currencyCode);
-    state = const AsyncLoading();
+  Future<bool> hasProfile() async => profile != null;
+
+  @override
+  Future<BusinessProfile?> getProfile() async => profile;
+
+  @override
+  Future<AppSettings> getSettings() async => settings;
+
+  @override
+  Future<void> saveSettings(AppSettings value) async {
+    settings = value;
+    currencies.add(value.currencyCode);
+  }
+
+  @override
+  Future<void> saveProfile(BusinessProfile value) async {
+    submissions.add(value);
     if (submissions.length == 1) {
       await pending.future;
-      const error = AppException('test_save_failed', _saveError);
-      state = AsyncError(error, StackTrace.current);
-      throw error;
+      throw const AppException('test_save_failed', _saveError);
     }
-    state = const AsyncData(null);
+    profile = value;
   }
 }
 
-Future<void> _openSetup(
-  WidgetTester tester, {
-  _ControlledSetup? controller,
-}) async {
+class _EmptyHistory extends RiwayatController {
+  @override
+  Future<RiwayatState> build() async => const RiwayatState();
+}
+
+class _EmptyStock extends StokController {
+  @override
+  Future<StokState> build() async => const StokState();
+}
+
+final _noDatabase = appDatabaseProvider.overrideWith(
+  (_) => throw StateError('No database in widget tests'),
+);
+
+Future<void> _openSetup(WidgetTester tester, {_SetupStore? store}) async {
+  final data = store ?? _SetupStore();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        _noDatabase,
+        settingsRepositoryProvider.overrideWithValue(data),
+        businessProfileRepositoryProvider.overrideWithValue(data),
         appStartupProvider.overrideWith(
-          (ref) async => const AppStartupState(hasBusinessProfile: false),
+          (_) async =>
+              AppStartupState(hasBusinessProfile: await data.hasProfile()),
         ),
-        appSettingsProvider.overrideWith(
-          (ref) async => const AppSettings(
-            currencyCode: 'IDR',
-            currencySymbol: 'Rp',
-            defaultTaxPercent: 0,
-            stockAllowNegative: false,
+        riwayatControllerProvider.overrideWith(_EmptyHistory.new),
+        stokControllerProvider.overrideWith(_EmptyStock.new),
+        dashboardSummaryProvider.overrideWith(
+          (_) async => const DashboardSummary(
+            revenueToday: 0,
+            transactionCountToday: 0,
+            topItemName: null,
+            topItemQuantity: 0,
+            topPaymentMethod: null,
+            marginToday: 0,
+            marginTodayIsComplete: true,
           ),
         ),
-        if (controller != null)
-          setupUsahaControllerProvider.overrideWith(() => controller),
       ],
       child: const PujanggaPosApp(),
     ),
@@ -149,14 +188,17 @@ void main() {
     );
   }
 
-  testWidgets('setup memvalidasi isian dan mempertahankannya setelah gagal', (
+  testWidgets('setup menjaga isian dan membuka Beranda setelah coba lagi', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.reset);
-    final controller = _ControlledSetup();
-    await _openSetup(tester, controller: controller);
+    final store = _SetupStore();
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await _openSetup(tester, store: store);
     final name = find.byType(TextFormField);
     final start = find.text(_startLabel);
     await tester.enterText(name, '   ');
@@ -164,21 +206,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_nameError), findsOneWidget);
     expect(find.text(_categoryError), findsOneWidget);
-    expect(controller.submissions, isEmpty);
+    expect(store.submissions, isEmpty);
 
     await tester.enterText(name, ' Kedai Kopi Senja ');
+    await tester.pumpAndSettle();
+    expect(find.text(_nameError), findsNothing);
+    expect(find.text(_categoryError), findsOneWidget);
     await tester.tap(find.text('Kedai Kopi'));
+    await tester.pumpAndSettle();
+    expect(find.text(_categoryError), findsNothing);
     await tester.tap(find.text('IDR — Rupiah (Rp)'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(r'SGD — Singapore Dollar (S$)').last);
     await tester.pumpAndSettle();
 
+    for (final mode in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = mode;
+      await tester.pumpAndSettle();
+      final theme = Theme.of(tester.element(name));
+      final dark = mode == Brightness.dark;
+      expect(theme.brightness, mode);
+      expect(
+        theme.inputDecorationTheme.fillColor,
+        dark ? const Color(0xFF202D3A) : Colors.white,
+      );
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).style.color,
+        dark ? const Color(0xFFEDF3F9) : const Color(0xFF1B1C1A),
+      );
+      final tile = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Kedai Kopi'),
+      );
+      expect(
+        tile.style!.backgroundColor!.resolve({}),
+        dark ? const Color(0xFF263C63) : const Color(0xFFDBE1FF),
+      );
+      expect(
+        tester.widget<Text>(find.text('Kedai Kopi')).style!.color,
+        dark ? const Color(0xFFBED1FF) : const Color(0xFF2157D5),
+      );
+      expect(find.text(r'SGD — Singapore Dollar (S$)'), findsOneWidget);
+      expect(
+        tester.widget<TextFormField>(name).controller!.text,
+        ' Kedai Kopi Senja ',
+      );
+    }
     await tester.tap(start);
     await tester.tap(start);
     await tester.pump();
-    expect(controller.submissions, hasLength(1));
+    expect(store.submissions, hasLength(1));
     expect(find.text('Menyimpan…'), findsOneWidget);
-    controller.pending.complete();
+    for (final mode in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = mode;
+      // The button animates its own Material after the app theme changes.
+      // pumpAndSettle cannot finish while the spinner is active.
+      await tester.pump();
+      await tester.pump(kThemeAnimationDuration);
+      await tester.pump(kThemeAnimationDuration);
+      final saving = find.text('Menyimpan…');
+      expect(saving, findsOneWidget);
+      final theme = Theme.of(tester.element(saving));
+      expect(theme.brightness, mode);
+      expect(
+        tester
+            .widget<CircularProgressIndicator>(
+              find.byType(CircularProgressIndicator),
+            )
+            .color,
+        theme.colorScheme.onSecondaryContainer,
+      );
+      expect(tester.widget<TextFormField>(name).enabled, isFalse);
+      final currency = tester.widget<Text>(
+        find.text(r'SGD — Singapore Dollar (S$)'),
+      );
+      expect(currency.style!.color, theme.colorScheme.onSurface);
+    }
+    expect(store.submissions, hasLength(1));
+    store.pending.complete();
     await tester.pumpAndSettle();
 
     expect(find.text(_saveError), findsOneWidget);
@@ -189,15 +293,17 @@ void main() {
     expect(find.text(r'SGD — Singapore Dollar (S$)'), findsOneWidget);
     await tester.tap(start);
     await tester.pumpAndSettle();
-    expect(controller.submissions.map((profile) => profile.businessName), [
+    expect(store.submissions.map((profile) => profile.businessName), [
       'Kedai Kopi Senja',
       'Kedai Kopi Senja',
     ]);
-    expect(controller.submissions.map((profile) => profile.businessType), [
+    expect(store.submissions.map((profile) => profile.businessType), [
       'Kedai Kopi',
       'Kedai Kopi',
     ]);
-    expect(controller.currencies, ['SGD', 'SGD']);
+    expect(store.currencies, ['SGD', 'SGD']);
+    expect(find.text('Omzet hari ini'), findsOneWidget);
+    expect(start, findsNothing);
   });
 
   testWidgets('menampilkan beranda saat profil bisnis sudah ada', (
@@ -206,6 +312,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          _noDatabase,
           appStartupProvider.overrideWith((ref) async {
             return const AppStartupState(hasBusinessProfile: true);
           }),
