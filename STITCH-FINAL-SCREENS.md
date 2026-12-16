@@ -114,6 +114,8 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 | Transaksi Baru — Keranjang dan Pembayaran | `15273389c39e4bbab887e178d4a526f6` |
 | Transaksi Berhasil — Bukti Transaksi | `69f21e7bc6044a96a7426e86e14026e7` |
 
+Bottom sheet `Diskon Transaksi (Order)` mengikuti tema sistem Android (#152). Gunakan [Transaksi — Diskon Transaksi — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=465e7ec3942a40cfb12d008a983b402e) sebagai acuan untuk input nominal, validasi, serta aksi `Batal` dan `Simpan`.
+
 Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak lebar menampilkan kisi dan keranjang berdampingan. Bukti transaksi tampil di cabang Transaksi dengan lima tujuan navigasi utama, serta aksi Transaksi Baru dan Selesai.
 
 ### Alur Stok
