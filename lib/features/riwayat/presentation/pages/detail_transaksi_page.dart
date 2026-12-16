@@ -67,18 +67,20 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
     }
   }
 
-  Future<void> _confirmCancellation(
-    TransaksiReceipt receipt,
-    BuildContext themedContext,
-  ) async {
+  Future<void> _confirmCancellation(TransaksiReceipt receipt) async {
     if (_dialogOpen || _cancellation == _Cancellation.pending) return;
     _dialogOpen = true;
     final generation = ref.read(datasetGenerationProvider);
     final transactionId = widget.transactionId;
     final receiptProvider = detailTransaksiReceiptProvider(transactionId);
     final confirmed = await showDialog<bool>(
-      context: themedContext,
-      builder: (context) => _CancellationDialog(receipt: receipt),
+      // Capture the app theme above the page's local Theme so the open
+      // dialog follows system brightness changes.
+      context: context,
+      builder: (context) => Theme(
+        data: CatalogTheme.listTheme(context),
+        child: _CancellationDialog(receipt: receipt),
+      ),
     );
     _dialogOpen = false;
     if (!mounted ||
@@ -319,7 +321,7 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                                 isReloading ||
                                     _cancellation == _Cancellation.pending
                                 ? null
-                                : () => _confirmCancellation(receipt, context),
+                                : () => _confirmCancellation(receipt),
                             child: const Text('Batalkan Transaksi'),
                           ),
                           const SizedBox(height: 8),
@@ -638,13 +640,16 @@ class _CancellationDialogState extends State<_CancellationDialog> {
   @override
   Widget build(BuildContext context) {
     final receipt = widget.receipt;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final danger = _statusColors(context).danger;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       constraints: const BoxConstraints(maxWidth: 380),
-      backgroundColor: Colors.white,
+      backgroundColor: context.catalogSurface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: CatalogTheme.divider),
+        side: BorderSide(color: context.catalogDivider),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -655,8 +660,8 @@ class _CancellationDialogState extends State<_CancellationDialog> {
           children: [
             _statusIcon(
               Icons.error_outline,
-              CatalogTheme.danger,
-              _dangerBackground,
+              danger.foreground,
+              dark ? danger.background : _dangerBackground,
             ),
             const Text(
               'Batalkan transaksi?',
@@ -665,8 +670,10 @@ class _CancellationDialogState extends State<_CancellationDialog> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: CatalogTheme.background,
-                border: Border.all(color: CatalogTheme.divider),
+                color: dark
+                    ? theme.scaffoldBackgroundColor
+                    : CatalogTheme.background,
+                border: Border.all(color: context.catalogDivider),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -695,9 +702,9 @@ class _CancellationDialogState extends State<_CancellationDialog> {
                 ],
               ),
             ),
-            const Text(
+            Text(
               'Transaksi ini dikeluarkan dari laporan penjualan dan stok barang pada faktur dikembalikan.',
-              style: TextStyle(color: CatalogTheme.secondary),
+              style: TextStyle(color: context.catalogSecondary),
             ),
             const Text(
               'Pembatalan ini permanen.',
@@ -709,8 +716,8 @@ class _CancellationDialogState extends State<_CancellationDialog> {
                   child: OutlinedButton(
                     style: _outlineStyle(
                       context,
-                      color: CatalogTheme.ink,
-                      border: CatalogTheme.searchBorder,
+                      color: context.catalogInk,
+                      border: context.catalogOutline,
                     ),
                     onPressed: () => _close(false),
                     child: const Text('Tutup'),
@@ -719,7 +726,10 @@ class _CancellationDialogState extends State<_CancellationDialog> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton(
-                    style: _filledStyle(CatalogTheme.danger),
+                    style: _filledStyle(
+                      danger.foreground,
+                      foreground: dark ? danger.background : Colors.white,
+                    ),
                     onPressed: () => _close(true),
                     child: const Text(
                       'Ya, Batalkan',
@@ -741,7 +751,7 @@ class _CancellationDialogState extends State<_CancellationDialog> {
       Text(
         label,
         textAlign: align,
-        style: const TextStyle(color: CatalogTheme.secondary, fontSize: 12),
+        style: TextStyle(color: context.catalogSecondary, fontSize: 12),
       ),
       Text(
         value,
@@ -759,44 +769,49 @@ class _CancellationError extends StatelessWidget {
   const _CancellationError();
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: CatalogTheme.danger,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.error_outline, color: Colors.white, size: 18),
-            SizedBox(width: 8),
-            Expanded(
-              child: DefaultTextStyle(
-                style: TextStyle(
-                  color: Colors.white,
-                  fontFamily: 'Geist',
-                  fontSize: 12,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pembatalan gagal',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    Text('Coba batalkan transaksi lagi.'),
-                  ],
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final danger = _statusColors(context).danger;
+    final foreground = dark ? danger.foreground : Colors.white;
+    return Semantics(
+      liveRegion: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: dark ? danger.background : danger.foreground,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.error_outline, color: foreground, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    color: foreground,
+                    fontFamily: 'Geist',
+                    fontSize: 12,
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pembatalan gagal',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text('Coba batalkan transaksi lagi.'),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 Widget _statusIcon(IconData icon, Color color, Color background) => Container(
@@ -814,6 +829,9 @@ ButtonStyle _outlineStyle(
   Color? color,
   Color? border,
 }) => OutlinedButton.styleFrom(
+  backgroundColor: Theme.of(context).brightness == Brightness.dark
+      ? context.catalogControl
+      : null,
   foregroundColor: color ?? context.catalogAccent,
   side: BorderSide(
     color:

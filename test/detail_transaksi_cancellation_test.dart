@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/riwayat/domain/entities/riwayat_transaksi_summary.dart';
 import 'package:pujangga_pos/features/riwayat/domain/repositories/riwayat_repository.dart';
@@ -55,6 +57,9 @@ void main() {
     );
     final container = ProviderContainer(
       overrides: [
+        appDatabaseProvider.overrideWith(
+          (_) => throw StateError('No database in widget tests'),
+        ),
         riwayatRepositoryProvider.overrideWithValue(repository),
         transactionRepositoryProvider.overrideWithValue(repository),
       ],
@@ -64,7 +69,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(routerConfig: router),
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: ThemeMode.system,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -203,6 +213,113 @@ void main() {
       expect(find.text('Transaksi Dibatalkan'), findsOneWidget);
       expect(_cancel, findsNothing);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'open cancellation follows system theme through failure and retry',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      final repository = _CancellationRepository();
+      platform.platformBrightnessTestValue = Brightness.light;
+      await openDetail(tester, repository);
+      await tester.tap(_cancel);
+      await tester.pumpAndSettle();
+
+      Future<void> switchTheme(Brightness brightness) async {
+        platform.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      void checkContrast(Finder label, Color background) {
+        final text = tester.widget<RichText>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        final ink = text.text.style!.color!;
+        final values = [ink.computeLuminance(), background.computeLuminance()]
+          ..sort();
+        expect(
+          (values.last + 0.05) / (values.first + 0.05),
+          greaterThanOrEqualTo(4.5),
+          reason: label.toString(),
+        );
+      }
+
+      for (final brightness in [
+        Brightness.light,
+        Brightness.dark,
+        Brightness.light,
+      ]) {
+        await switchTheme(brightness);
+        final surface = tester.widget<Dialog>(_dialog).backgroundColor!;
+        final dark = brightness == Brightness.dark;
+        expect(surface, dark ? AppTheme.darkScheme.surface : Colors.white);
+        final panel = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('Nomor Faktur').last,
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final background = (panel.decoration! as BoxDecoration).color!;
+        for (final value in [
+          _invoice,
+          CurrencyFormatter.format(65000),
+          'Nomor Faktur',
+          'Total',
+        ]) {
+          checkContrast(
+            find.descendant(of: _dialog, matching: find.text(value)),
+            background,
+          );
+        }
+        checkContrast(find.textContaining('laporan penjualan'), surface);
+        checkContrast(find.text('Pembatalan ini permanen.'), surface);
+        final style = tester.widget<FilledButton>(_confirm).style!;
+        checkContrast(
+          find.text('Ya, Batalkan'),
+          style.backgroundColor!.resolve({})!,
+        );
+        expect(repository.writes, 0);
+      }
+      await switchTheme(Brightness.dark);
+      await tester.tap(find.text('Tutup'));
+      await tester.pumpAndSettle();
+      expect(repository.writes, 0);
+      repository.onWrite = () async => throw StateError('synthetic failure');
+      await confirmCancellation(tester);
+      await tester.pumpAndSettle();
+      for (final brightness in [
+        Brightness.dark,
+        Brightness.light,
+        Brightness.dark,
+      ]) {
+        await switchTheme(brightness);
+        final failure = find.text('Pembatalan gagal');
+        final banner = tester.widget<DecoratedBox>(
+          find.ancestor(of: failure, matching: find.byType(DecoratedBox)).first,
+        );
+        final background = (banner.decoration as BoxDecoration).color!;
+        if (brightness == Brightness.dark) {
+          expect(background, AppTheme.darkScheme.errorContainer);
+        }
+        checkContrast(failure, background);
+        checkContrast(find.text('Coba batalkan transaksi lagi.'), background);
+        expect(repository.writes, 1);
+      }
+      repository.onWrite = () async => repository.savedStatus = 'voided';
+      await confirmCancellation(tester);
+      await tester.pumpAndSettle();
+      for (final brightness in [Brightness.dark, Brightness.light]) {
+        await switchTheme(brightness);
+        expect(find.text('Transaksi Dibatalkan'), findsOneWidget);
+        expect(find.text('Total Awal'), findsOneWidget);
+        expect(_cancel, findsNothing);
+        expect(repository.writes, 2);
+      }
     },
   );
 
