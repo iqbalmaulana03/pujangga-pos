@@ -669,14 +669,14 @@ void main() {
       for (final brightness in [Brightness.light, Brightness.dark]) {
         await changeTheme(brightness);
         final dark = brightness == Brightness.dark;
-        final button = tester.widget<MenuItemButton>(
-          find.widgetWithText(MenuItemButton, action),
-        );
+        tester.view.physicalSize = Size(360, dark ? 790 : 800);
+        await tester.pumpAndSettle();
         final expected = deactivate
             ? (dark ? AppTheme.darkScheme.error : CatalogTheme.danger)
             : (dark ? AppTheme.darkScheme.primary : CatalogTheme.accent);
-        expect(button.style!.foregroundColor!.resolve({}), expected);
-        expect(button.style!.iconColor!.resolve({}), expected);
+        expect(tester.widget<Text>(find.text(action)).style!.color, expected);
+        final icon = deactivate ? Icons.remove_circle_outline : Icons.check;
+        expect(tester.widget<Icon>(find.byIcon(icon).last).color, expected);
         expect(find.text('Edit item'), findsOneWidget);
       }
       await tester.tap(find.text(action));

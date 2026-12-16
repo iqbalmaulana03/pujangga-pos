@@ -191,7 +191,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                   statusActionEnabled:
                       !isReloading &&
                       !_controller.isUpdatingItemStatus(item.id),
-                  onSelected: (action) => _runItemAction(item, action),
+                  onOpen: (anchor) => _showItemMenu(item, anchor),
                 );
               },
             ),
@@ -362,6 +362,90 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
           : CatalogTab.services,
     );
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  Future<void> _showItemMenu(CatalogItem item, BuildContext anchor) async {
+    final generation = ref.read(datasetGenerationProvider);
+    // Open above the catalog's local Theme so the route follows system changes.
+    final action = await showMenu<_ItemAction>(
+      context: context,
+      positionBuilder: (routeContext, constraints) {
+        if (!anchor.mounted) return RelativeRect.fill;
+        final button = anchor.findRenderObject()! as RenderBox;
+        final overlay =
+            Navigator.of(routeContext).overlay!.context.findRenderObject()!
+                as RenderBox;
+        final origin = button.localToGlobal(
+          button.size.bottomLeft(Offset.zero),
+          ancestor: overlay,
+        );
+        return RelativeRect.fromRect(
+          origin & Size(button.size.width, 0),
+          Offset.zero & overlay.size,
+        );
+      },
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(10)),
+      ),
+      menuPadding: const EdgeInsets.all(4),
+      constraints: const BoxConstraints(minWidth: 190, maxWidth: 240),
+      items: [
+        for (final choice in [
+          _ItemAction.edit,
+          item.isActive ? _ItemAction.deactivate : _ItemAction.activate,
+        ])
+          PopupMenuItem(
+            value: choice,
+            height: 45,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: Builder(
+              builder: (context) {
+                final (label, icon, color) = switch (choice) {
+                  _ItemAction.edit => (
+                    'Edit item',
+                    Icons.edit_outlined,
+                    CatalogTheme.listTheme(context).colorScheme.onSurface,
+                  ),
+                  _ItemAction.deactivate => (
+                    'Nonaktifkan item',
+                    Icons.remove_circle_outline,
+                    context.catalogDanger,
+                  ),
+                  _ItemAction.activate => (
+                    'Aktifkan item',
+                    Icons.check,
+                    context.catalogAccent,
+                  ),
+                };
+                return Row(
+                  children: [
+                    Icon(icon, size: 18, color: color),
+                    const SizedBox(width: 9),
+                    Flexible(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: color,
+                          fontFamily: 'Geist',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+      ],
+    );
+    if (action == null ||
+        !mounted ||
+        !anchor.mounted ||
+        ref.read(datasetGenerationProvider) != generation) {
+      return;
+    }
+    await _runItemAction(item, action);
   }
 
   Future<void> _runItemAction(CatalogItem item, _ItemAction action) async {
@@ -798,12 +882,12 @@ class _CatalogItemRow extends StatelessWidget {
     super.key,
     required this.item,
     required this.statusActionEnabled,
-    required this.onSelected,
+    required this.onOpen,
   });
 
   final CatalogItem item;
   final bool statusActionEnabled;
-  final ValueChanged<_ItemAction> onSelected;
+  final ValueChanged<BuildContext> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -906,68 +990,16 @@ class _CatalogItemRow extends StatelessWidget {
               },
             ),
           ),
-          MenuAnchor(
-            style: MenuStyle(
-              alignment: AlignmentDirectional.bottomEnd,
-              backgroundColor: WidgetStatePropertyAll(context.catalogSurface),
-              surfaceTintColor: const WidgetStatePropertyAll(
-                Colors.transparent,
-              ),
-              side: WidgetStatePropertyAll(
-                BorderSide(color: context.catalogDivider),
-              ),
-              shape: const WidgetStatePropertyAll(
-                RoundedRectangleBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(10)),
-                ),
-              ),
-              padding: const WidgetStatePropertyAll(EdgeInsets.all(4)),
-            ),
-            builder: (context, controller, _) => IconButton(
+          Builder(
+            builder: (anchor) => IconButton(
               tooltip: 'Aksi ${item.name}',
               icon: Icon(
                 Icons.more_vert,
                 size: 19,
                 color: context.catalogSecondary,
               ),
-              onPressed: !statusActionEnabled
-                  ? null
-                  : () {
-                      if (controller.isOpen) {
-                        controller.close();
-                      } else {
-                        controller.open();
-                      }
-                    },
+              onPressed: statusActionEnabled ? () => onOpen(anchor) : null,
             ),
-            menuChildren: [
-              MenuItemButton(
-                onPressed: () => onSelected(_ItemAction.edit),
-                leadingIcon: const Icon(Icons.edit_outlined, size: 18),
-                child: const Text('Edit item'),
-              ),
-              MenuItemButton(
-                onPressed: () => onSelected(
-                  item.isActive ? _ItemAction.deactivate : _ItemAction.activate,
-                ),
-                style: MenuItemButton.styleFrom(
-                  minimumSize: const Size(182, 45),
-                  foregroundColor: item.isActive
-                      ? context.catalogDanger
-                      : context.catalogAccent,
-                  iconColor: item.isActive
-                      ? context.catalogDanger
-                      : context.catalogAccent,
-                ),
-                leadingIcon: Icon(
-                  item.isActive ? Icons.remove_circle_outline : Icons.check,
-                  size: 18,
-                ),
-                child: Text(
-                  item.isActive ? 'Nonaktifkan item' : 'Aktifkan item',
-                ),
-              ),
-            ],
           ),
         ],
       ),
