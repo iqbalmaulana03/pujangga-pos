@@ -61,6 +61,7 @@ Design system utama:
 | Produk (Mode Gelap) | `5b5b1fce3ff14279a81c2d368ccbce24` |
 | Layanan (Mode Gelap) | `f2f8c3b2143d43dd9559aeb92d14db0b` |
 | Kategori (Mode Gelap) | `2905d65a22414b64924c42211dcc9945` |
+| Filter Status (Mode Gelap) | `6e3811081f9e4cc4b69e8d04ddde6be1` |
 | Katalog Kosong (Mode Gelap) | `e8ac953a848d4ad882f5c6f65c8f108f` |
 | Pencarian Tanpa Hasil (Mode Gelap) | `e21ce3a00dc344bb8a4885c442427142` |
 
@@ -80,6 +81,9 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
   - Fungsi: acuan Edit Item dengan pemisahan produk dan jasa serta input harga modal atau biaya dasar
   - Terkait issue: `#3`
 
+- [Edit Item — Mode Gelap](https://stitch.withgoogle.com/projects/10109413705312535645?screen=58f468e2e29647358418e6019550bdf5)
+  - Acuan warna form edit produk dan layanan saat tema Android gelap (#146). Pertahankan tombol kembali dan aksi Simpan Perubahan tanpa navigasi utama.
+
 - `Tambah Item` pada `/catalog/create`
   - Fungsi: tambah Produk atau Layanan, dengan validasi isian, pemeriksaan kas, dan konfirmasi setelah penyimpanan.
   - Acuan: [Stitch Eksplorasi Katalog](https://stitch.withgoogle.com/projects/10109413705312535645) dan [issue #91](https://github.com/iqbalmaulana03/pujangga-pos/issues/91).
@@ -92,6 +96,11 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 | Validasi | `335cb46bb2064e72bf3b0dca5785f249` |
 | Kas Tidak Cukup | `bf91ecc92c66459094f6d2bc0915fd9b` |
 | Berhasil | `d348a4ef79a24582b4ce442b98f93d45` |
+| Produk (Mode Gelap) | `4e38fc8c18d2421fb701db06eeeffe83` |
+| Layanan (Mode Gelap) | `c478755f748040a2860d87e0f53b74eb` |
+| Validasi Produk (Mode Gelap) | `a3af24b4406b4d3181f84498324fbb76` |
+| Kas Tidak Cukup (Mode Gelap) | `79ba8caaae8f4df5a6f3e750728cd3b5` |
+| Produk Berhasil Disimpan (Mode Gelap) | `2bbc81b1829a4d81896e76d8dbf3d475` |
 
 ### Alur Transaksi
 

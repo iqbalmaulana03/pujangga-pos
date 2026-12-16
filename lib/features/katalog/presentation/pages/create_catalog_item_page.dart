@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/theme/app_semantic_colors.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
@@ -20,17 +22,16 @@ enum CreatedCatalogItemType {
   final String value;
 }
 
-const _canvas = Color(0xFFF7F6F2);
-const _ink = Color(0xFF142B3A);
-const _muted = Color(0xFF526779);
-const _blue = Color(0xFF2157D5);
-const _blueWash = Color(0xFFEAF0FE);
-const _line = Color(0xFFE1E3DF);
-const _fieldBorder = Color(0xFFCBD3D7);
-const _red = Color(0xFF962A36);
-const _redWash = Color(0xFFFDE9E8);
+extension _FormColors on BuildContext {
+  ColorScheme? get darkScheme {
+    final scheme = Theme.of(this).colorScheme;
+    return scheme.brightness == Brightness.dark ? scheme : null;
+  }
+
+  TextStyle get hintStyle => TextStyle(fontSize: 11, color: catalogSecondary);
+}
+
 const _labelStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
-const _hintStyle = TextStyle(fontSize: 11, color: _muted);
 const _sectionStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
 const _numberKeyboard = TextInputType.numberWithOptions(decimal: true);
 
@@ -176,23 +177,37 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
       if (!mounted) return;
 
       final messenger = ScaffoldMessenger.of(context);
+      final dark = context.darkScheme;
+      final success = Theme.of(context).extension<AppSemanticColors>()?.success;
       context.pop(type);
       messenger.showSnackBar(
-        const SnackBar(
-          backgroundColor: _ink,
+        SnackBar(
+          backgroundColor: dark?.surface ?? CatalogTheme.ink,
+          shape: dark == null
+              ? null
+              : RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(color: dark.outlineVariant),
+                ),
           behavior: SnackBarBehavior.floating,
           content: Row(
             children: [
               Icon(
                 Icons.check_circle_outline,
-                color: Color(0xFFA7E8C3),
+                color: dark == null
+                    ? const Color(0xFFA7E8C3)
+                    : success?.foreground ??
+                          AppSemanticColors.dark.success.foreground,
                 size: 18,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Item baru berhasil disimpan.',
-                  style: TextStyle(fontFamily: 'Geist', color: Colors.white),
+                  style: TextStyle(
+                    fontFamily: 'Geist',
+                    color: dark?.onSurface ?? Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -203,12 +218,15 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: _red,
+          backgroundColor:
+              context.darkScheme?.errorContainer ?? CatalogTheme.danger,
           content: Text(
             error is AppException
                 ? error.message
                 : 'Item gagal disimpan. Coba lagi.',
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(
+              color: context.darkScheme?.onErrorContainer ?? Colors.white,
+            ),
           ),
         ),
       );
@@ -219,7 +237,10 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = CatalogTheme.listTheme(context);
+    final canvas = context.darkScheme == null
+        ? CatalogTheme.background
+        : theme.scaffoldBackgroundColor;
     final catalog = ref.watch(katalogControllerProvider).value;
     final categories = <String>{
       if (catalog != null)
@@ -231,29 +252,19 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
 
     return Theme(
       data: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(
-          primary: _blue,
-          onPrimary: Colors.white,
-          error: _red,
-          onSurface: _ink,
-        ),
-        textTheme: theme.textTheme.apply(
-          fontFamily: 'Geist',
-          bodyColor: _ink,
-          displayColor: _ink,
-        ),
+        colorScheme: theme.colorScheme.copyWith(error: context.catalogDanger),
       ),
       child: PopScope(
         canPop: !_submitting,
         child: Scaffold(
-          backgroundColor: _canvas,
+          backgroundColor: canvas,
           appBar: AppBar(
-            backgroundColor: _canvas,
-            foregroundColor: _ink,
+            backgroundColor: canvas,
+            foregroundColor: theme.colorScheme.onSurface,
             elevation: 0,
             scrolledUnderElevation: 0,
             titleSpacing: 0,
-            systemOverlayStyle: SystemUiOverlayStyle.dark,
+            systemOverlayStyle: AppTheme.systemBars(theme.brightness),
             leading: IconButton(
               tooltip: 'Kembali',
               icon: const BackButtonIcon(),
@@ -267,9 +278,9 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                 letterSpacing: -0.6,
               ),
             ),
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(height: 1, color: _line),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(height: 1, color: context.catalogDivider),
             ),
           ),
           body: Column(
@@ -295,7 +306,9 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                                   _Field(
                                     controller: _name,
                                     label: 'Nama Item',
-                                    placeholder: 'Contoh: Kopi Susu Aren',
+                                    placeholder: _isProduct
+                                        ? 'Contoh: Kopi Susu Aren'
+                                        : 'Contoh: Kalibrasi Mesin Espresso',
                                     validator: (value) =>
                                         _required(value, 'Nama item'),
                                   ),
@@ -366,10 +379,10 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                                       action: IconButton(
                                         onPressed: _scanBarcode,
                                         tooltip: 'Pindai barcode',
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.qr_code_scanner,
                                           size: 20,
-                                          color: _blue,
+                                          color: context.catalogAccent,
                                         ),
                                       ),
                                     ),
@@ -419,8 +432,7 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                                       controller: _stock,
                                       label: 'Stok Awal',
                                       keyboard: _numberKeyboard,
-                                      helper:
-                                          'Stok awal dicatat dalam log inventaris.',
+                                      helper: 'Stok awal dicatat dalam log inventaris.',
                                       validator: (value) =>
                                           QuantityFormatter.parse(value) == null
                                           ? 'Masukkan stok nol atau lebih.'
@@ -478,7 +490,7 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
         optionsViewBuilder: (context, onSelected, options) => Align(
           alignment: Alignment.topLeft,
           child: Material(
-            color: Colors.white,
+            color: context.catalogSurface,
             borderRadius: BorderRadius.circular(8),
             elevation: 3,
             child: SizedBox(
@@ -492,6 +504,7 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                   itemBuilder: (context, index) {
                     final category = options.elementAt(index);
                     return ListTile(
+                      textColor: Theme.of(context).colorScheme.onSurface,
                       title: Text(category),
                       onTap: () => onSelected(category),
                     );
@@ -513,7 +526,9 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
         const Text('Tipe Item', style: _labelStyle),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0xFFF0F2F1),
+            color:
+                context.darkScheme?.surfaceContainerHighest ??
+                const Color(0xFFF0F2F1),
             borderRadius: BorderRadius.circular(9),
           ),
           child: Padding(
@@ -555,12 +570,18 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
           icon: Icon(icon, size: 16),
           label: Text(label),
           style: OutlinedButton.styleFrom(
-            foregroundColor: selected ? _blue : _muted,
-            backgroundColor: selected ? _blueWash : Colors.transparent,
+            foregroundColor: selected
+                ? context.catalogSelectedText
+                : context.catalogSecondary,
+            backgroundColor: selected
+                ? context.catalogSelection
+                : Colors.transparent,
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 4),
             side: BorderSide(
-              color: selected ? const Color(0xFFB8CAF4) : Colors.transparent,
+              color: selected
+                  ? (context.darkScheme?.outline ?? const Color(0xFFB8CAF4))
+                  : Colors.transparent,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(7),
@@ -573,18 +594,22 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
 
   Widget _zeroCostOption() {
     return Material(
-      color: _blueWash,
+      color: context.catalogSelection,
       borderRadius: BorderRadius.circular(8),
       child: CheckboxListTile(
         value: _noServiceCost,
+        activeColor: context.catalogAccent,
+        checkColor: context.darkScheme?.onPrimary ?? Colors.white,
         onChanged: (value) => setState(() => _noServiceCost = value ?? false),
         controlAffinity: ListTileControlAffinity.leading,
         visualDensity: VisualDensity.compact,
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         title: Text(
           'Tanpa biaya dasar — ${CurrencyFormatter.format(0)}',
-          style: const TextStyle(
-            color: Color(0xFF26497D),
+          style: TextStyle(
+            color: context.darkScheme == null
+                ? const Color(0xFF26497D)
+                : context.catalogSelectedText,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -595,9 +620,9 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
 
   Widget _actions() {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: _line)),
+      decoration: BoxDecoration(
+        color: context.catalogSurface,
+        border: Border(top: BorderSide(color: context.catalogDivider)),
       ),
       child: SafeArea(
         top: false,
@@ -617,24 +642,30 @@ class _CreateCatalogItemPageState extends ConsumerState<CreateCatalogItemPage> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: _redWash,
+                        color:
+                            context.darkScheme?.errorContainer ??
+                            const Color(0xFFFDE9E8),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFEAC3C5)),
+                        border: Border.all(
+                          color: context.darkScheme == null
+                              ? const Color(0xFFEAC3C5)
+                              : const Color(0xFF6E3A49),
+                        ),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 9,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline,
-                            color: _red,
+                            color: context.catalogDanger,
                             size: 19,
                           ),
                           Expanded(
                             child: Text.rich(
                               TextSpan(
-                                style: const TextStyle(
-                                  color: _red,
+                                style: TextStyle(
+                                  color: context.catalogDanger,
                                   fontSize: 12,
                                 ),
                                 children: [
@@ -705,9 +736,9 @@ class _Section extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.catalogSurface,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: _line),
+        border: Border.all(color: context.catalogDivider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -717,7 +748,7 @@ class _Section extends StatelessWidget {
             Row(
               spacing: 8,
               children: [
-                Icon(icon, size: 18, color: _blue),
+                Icon(icon, size: 18, color: context.catalogAccent),
                 Flexible(
                   child: Semantics(
                     header: true,
@@ -803,7 +834,7 @@ class _Field extends StatelessWidget {
               children: [
                 TextSpan(text: label),
                 if (optional)
-                  const TextSpan(text: ' (opsional)', style: _hintStyle),
+                  TextSpan(text: ' (opsional)', style: context.hintStyle),
               ],
             ),
           ),
@@ -822,6 +853,7 @@ class _Field extends StatelessWidget {
             onChanged: onChanged,
             onFieldSubmitted: onSubmitted,
             style: TextStyle(
+              color: enabled ? null : context.catalogSecondary,
               fontSize: 14,
               fontFeatures: (currency || keyboard != null)
                   ? const [FontFeature.tabularFigures()]
@@ -830,14 +862,20 @@ class _Field extends StatelessWidget {
             decoration: InputDecoration(
               isDense: true,
               filled: true,
-              fillColor: enabled ? Colors.white : const Color(0xFFEFF2F3),
+              fillColor: enabled
+                  ? context.catalogControl
+                  : context.catalogDisabledControl,
               constraints: const BoxConstraints(minHeight: 44),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 12,
               ),
               hintText: placeholder,
-              hintStyle: const TextStyle(color: Color(0xFF586C7D)),
+              hintStyle: TextStyle(
+                color:
+                    context.darkScheme?.onSurfaceVariant ??
+                    const Color(0xFF586C7D),
+              ),
               prefixIcon: currency
                   ? Padding(
                       padding: const EdgeInsetsDirectional.only(
@@ -846,8 +884,8 @@ class _Field extends StatelessWidget {
                       ),
                       child: Text(
                         CurrencyFormatter.symbol,
-                        style: const TextStyle(
-                          color: _muted,
+                        style: TextStyle(
+                          color: context.catalogSecondary,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -863,17 +901,19 @@ class _Field extends StatelessWidget {
                 minWidth: 44,
                 minHeight: 44,
               ),
-              enabledBorder: border(_fieldBorder),
-              disabledBorder: border(_fieldBorder),
-              focusedBorder: border(_blue, 2),
-              errorBorder: border(_red),
-              focusedErrorBorder: border(_red, 2),
-              errorStyle: const TextStyle(fontSize: 11, color: _red),
+              enabledBorder: border(context.catalogChipBorder),
+              disabledBorder: border(
+                context.darkScheme?.outlineVariant ?? context.catalogChipBorder,
+              ),
+              focusedBorder: border(context.catalogAccent, 2),
+              errorBorder: border(context.catalogDanger),
+              focusedErrorBorder: border(context.catalogDanger, 2),
+              errorStyle: TextStyle(fontSize: 11, color: context.catalogDanger),
               errorMaxLines: 3,
             ),
           ),
         ),
-        if (helper case final text?) Text(text, style: _hintStyle),
+        if (helper case final text?) Text(text, style: context.hintStyle),
       ],
     );
   }
@@ -905,17 +945,20 @@ class _ToggleRow extends StatelessWidget {
               spacing: 3,
               children: [
                 Text(label, style: _sectionStyle),
-                if (helper case final text?) Text(text, style: _hintStyle),
+                if (helper case final text?)
+                  Text(text, style: context.hintStyle),
               ],
             ),
           ),
           Switch(
             value: value,
             onChanged: onChanged,
-            activeThumbColor: Colors.white,
-            activeTrackColor: _blue,
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFD9DFE3),
+            activeThumbColor: context.darkScheme?.onPrimary ?? Colors.white,
+            activeTrackColor: context.catalogAccent,
+            inactiveThumbColor: context.darkScheme?.onSurface ?? Colors.white,
+            inactiveTrackColor:
+                context.darkScheme?.surfaceContainerHighest ??
+                const Color(0xFFD9DFE3),
           ),
         ],
       ),
