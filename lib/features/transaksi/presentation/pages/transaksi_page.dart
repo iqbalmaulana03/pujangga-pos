@@ -6,6 +6,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
 import '../../../karyawan/presentation/controllers/employee_controller.dart';
@@ -25,12 +26,14 @@ class TransaksiPage extends ConsumerStatefulWidget {
 
 class _TransaksiPageState extends ConsumerState<TransaksiPage> {
   final _searchController = TextEditingController();
+  final _cashFocus = FocusNode();
   final _cashController = TextEditingController();
   final _submitError = ValueNotifier<String?>(null);
 
   @override
   void dispose() {
     _searchController.dispose();
+    _cashFocus.dispose();
     _cashController.dispose();
     _submitError.dispose();
     super.dispose();
@@ -477,12 +480,13 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                     return const SizedBox.shrink();
                   }
                   return Theme(
-                    data: CatalogTheme.of(context),
+                    data: CatalogTheme.listTheme(context),
                     child: ClipRRect(
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(18),
                       ),
                       child: _buildCartPane(
+                        context,
                         liveState,
                         scrollController: scrollController,
                         isBottomSheet: true,
@@ -541,6 +545,8 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
         ),
         body: transaksiAsync.when(
           data: (state) {
+            final checkoutTheme = CatalogTheme.listTheme(context);
+            final divider = context.catalogDivider;
             return LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 720;
@@ -555,14 +561,19 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                           columnCount: constraints.maxWidth >= 840 ? 3 : 2,
                         ),
                       ),
-                      const VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: CatalogTheme.divider,
-                      ),
+                      VerticalDivider(width: 1, thickness: 1, color: divider),
                       Expanded(
                         flex: 4,
-                        child: _buildCartPane(state, isBottomSheet: false),
+                        child: Theme(
+                          data: checkoutTheme,
+                          child: Builder(
+                            builder: (context) => _buildCartPane(
+                              context,
+                              state,
+                              isBottomSheet: false,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   );
@@ -571,7 +582,10 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                     backgroundColor: CatalogTheme.background,
                     body: _buildCatalogPane(state, columnCount: 2),
                     bottomNavigationBar: state.cartItems.isNotEmpty
-                        ? _buildMobileStickyBottomBar(state)
+                        ? Theme(
+                            data: checkoutTheme,
+                            child: _buildMobileStickyBottomBar(state),
+                          )
                         : null,
                   );
                 }
@@ -906,14 +920,28 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     );
   }
 
+  AppSemanticColors _checkoutColors(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.extension<AppSemanticColors>() ??
+        (theme.brightness == Brightness.dark
+            ? AppSemanticColors.dark
+            : AppSemanticColors.light);
+  }
+
+  Color _controlBackground(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? context.catalogControl
+      : CatalogTheme.background;
+
   Widget _buildCartPane(
+    BuildContext context,
     TransaksiState state, {
     ScrollController? scrollController,
     required bool isBottomSheet,
     BuildContext? bottomSheetContext,
   }) {
     return Container(
-      color: Colors.white,
+      color: context.catalogSurface,
       child: Column(
         children: [
           if (isBottomSheet)
@@ -922,7 +950,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               width: 30,
               height: 4,
               decoration: BoxDecoration(
-                color: CatalogTheme.searchBorder,
+                color: context.catalogOutline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -935,13 +963,13 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Keranjang Transaksi',
                         style: TextStyle(
                           fontFamily: 'Geist',
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: CatalogTheme.ink,
+                          color: context.catalogInk,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -950,7 +978,9 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                         style: TextStyle(
                           fontFamily: 'Geist',
                           fontSize: 12,
-                          color: CatalogTheme.secondary.withValues(alpha: 0.8),
+                          color: context.catalogSecondary.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                     ],
@@ -967,9 +997,9 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                               .clearCart();
                         },
                   tooltip: 'Hapus Semua',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
-                    color: CatalogTheme.danger,
+                    color: context.catalogDanger,
                   ),
                 ),
                 if (bottomSheetContext != null)
@@ -981,7 +1011,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               ],
             ),
           ),
-          const Divider(height: 1, color: CatalogTheme.divider),
+          Divider(height: 1, color: context.catalogDivider),
           Expanded(
             child: CustomScrollView(
               controller: scrollController,
@@ -995,25 +1025,27 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                       final cartItem = state.cartItems[index];
                       return Column(
                         children: [
-                          _buildCartItemRow(cartItem),
-                          const Divider(
+                          _buildCartItemRow(context, cartItem),
+                          Divider(
                             height: 1,
                             thickness: 1,
-                            color: CatalogTheme.background,
+                            color: _controlBackground(context),
                           ),
                         ],
                       );
                     },
                   ),
                 ),
-                SliverToBoxAdapter(child: _buildCartCheckoutSummary(state)),
+                SliverToBoxAdapter(
+                  child: _buildCartCheckoutSummary(context, state),
+                ),
               ],
             ),
           ),
           DecoratedBox(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: CatalogTheme.divider)),
+            decoration: BoxDecoration(
+              color: context.catalogSurface,
+              border: Border(top: BorderSide(color: context.catalogDivider)),
             ),
             child: SafeArea(
               top: false,
@@ -1033,8 +1065,8 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                                 liveRegion: true,
                                 child: Text(
                                   message,
-                                  style: const TextStyle(
-                                    color: CatalogTheme.danger,
+                                  style: TextStyle(
+                                    color: context.catalogDanger,
                                   ),
                                 ),
                               ),
@@ -1067,7 +1099,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     );
   }
 
-  Widget _buildCartItemRow(TransaksiCartItem cartItem) {
+  Widget _buildCartItemRow(BuildContext context, TransaksiCartItem cartItem) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -1079,20 +1111,20 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               children: [
                 Text(
                   cartItem.item.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: CatalogTheme.ink,
+                    color: context.catalogInk,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${cartItem.item.category} • ${cartItem.item.isBarang ? "Barang" : "Jasa"}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 12,
-                    color: CatalogTheme.secondary,
+                    color: context.catalogSecondary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1110,8 +1142,8 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                         ),
                         decoration: BoxDecoration(
                           color: cartItem.itemDiscountAmount > 0
-                              ? const Color(0xFFFFDAD6)
-                              : CatalogTheme.selection,
+                              ? _checkoutColors(context).danger.background
+                              : context.catalogSelection,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -1121,8 +1153,8 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                               Icons.percent,
                               size: 12,
                               color: cartItem.itemDiscountAmount > 0
-                                  ? CatalogTheme.danger
-                                  : CatalogTheme.accent,
+                                  ? context.catalogDanger
+                                  : context.catalogAccent,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -1135,8 +1167,8 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
                                   color: cartItem.itemDiscountAmount > 0
-                                      ? CatalogTheme.danger
-                                      : CatalogTheme.accent,
+                                      ? context.catalogDanger
+                                      : context.catalogAccent,
                                 ),
                               ),
                             ),
@@ -1149,11 +1181,11 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: CatalogTheme.accent,
+                        color: context.catalogAccent,
                       ),
                     ),
                   ],
@@ -1165,9 +1197,9 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
           // Qty counter buttons
           Container(
             decoration: BoxDecoration(
-              color: CatalogTheme.background,
+              color: _controlBackground(context),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: CatalogTheme.searchBorder),
+              border: Border.all(color: context.catalogOutline),
             ),
             child: Row(
               children: [
@@ -1177,12 +1209,15 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                         .read(transaksiControllerProvider.notifier)
                         .decreaseQuantity(cartItem.item.id);
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     child: Icon(
                       Icons.remove,
                       size: 16,
-                      color: CatalogTheme.secondary,
+                      color: context.catalogSecondary,
                     ),
                   ),
                 ),
@@ -1195,11 +1230,11 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                     ),
                     child: Text(
                       QuantityFormatter.format(cartItem.quantity),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: CatalogTheme.accent,
+                        color: context.catalogAccent,
                         decoration: TextDecoration.underline,
                       ),
                     ),
@@ -1211,12 +1246,15 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                         .read(transaksiControllerProvider.notifier)
                         .increaseQuantity(cartItem.item.id);
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                     child: Icon(
                       Icons.add,
                       size: 16,
-                      color: CatalogTheme.secondary,
+                      color: context.catalogSecondary,
                     ),
                   ),
                 ),
@@ -1238,7 +1276,23 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     ),
   );
 
-  Widget _buildCartCheckoutSummary(TransaksiState state) {
+  Widget _buildCartCheckoutSummary(BuildContext context, TransaksiState state) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final success = _checkoutColors(context).success;
+    final quickCashStyle = dark
+        ? _quickCashStyle.copyWith(
+            backgroundColor: WidgetStatePropertyAll(context.catalogControl),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? null
+                  : context.catalogSelectedText,
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(color: context.catalogOutline),
+            ),
+          )
+        : _quickCashStyle;
     final isCash = state.paymentMethod == 'tunai';
     final taxPercent =
         ref.watch(appSettingsProvider).asData?.value.defaultTaxPercent ?? 0;
@@ -1260,35 +1314,45 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Calculations rows
-          _buildCalculationRow('Subtotal', _formatAmount(state.subtotalAmount)),
+          _buildCalculationRow(
+            context,
+            'Subtotal',
+            _formatAmount(state.subtotalAmount),
+          ),
           if (state.itemDiscountAmount > 0)
             _buildCalculationRow(
+              context,
               'Diskon Item',
               '-${_formatAmount(state.itemDiscountAmount)}',
-              textColor: CatalogTheme.danger,
+              textColor: context.catalogDanger,
             ),
           _buildCalculationRow(
+            context,
             'Diskon Transaksi',
             state.orderDiscountAmount > 0
                 ? '-${_formatAmount(state.orderDiscountAmount)}'
                 : 'Tambah Diskon',
             textColor: state.orderDiscountAmount > 0
-                ? CatalogTheme.danger
-                : CatalogTheme.accent,
+                ? context.catalogDanger
+                : context.catalogAccent,
             isAction: true,
             onTap: () => _editOrderDiscount(context, state.orderDiscountAmount),
           ),
-          _buildCalculationRow(taxLabel, _formatAmount(state.taxAmount)),
+          _buildCalculationRow(
+            context,
+            taxLabel,
+            _formatAmount(state.taxAmount),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Total',
                 style: TextStyle(
                   fontFamily: 'Geist',
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: CatalogTheme.ink,
+                  color: context.catalogInk,
                 ),
               ),
               Flexible(
@@ -1297,11 +1361,11 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: CatalogTheme.accent,
+                    color: context.catalogAccent,
                   ),
                 ),
               ),
@@ -1313,11 +1377,11 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                 .watch(activeEmployeesProvider)
                 .when(
                   loading: () => const SizedBox.shrink(),
-                  error: (_, _) => const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
+                  error: (_, _) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       'Karyawan gagal dimuat.',
-                      style: TextStyle(color: CatalogTheme.danger),
+                      style: TextStyle(color: context.catalogDanger),
                     ),
                   ),
                   data: (employees) {
@@ -1380,13 +1444,13 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
           ),
           const SizedBox(height: 8),
           // Payment Method Selector Label
-          const Text(
+          Text(
             'Metode Pembayaran',
             style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 10,
               fontWeight: FontWeight.bold,
-              color: CatalogTheme.secondary,
+              color: context.catalogSecondary,
               letterSpacing: 0.5,
             ),
           ),
@@ -1419,9 +1483,20 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                       ),
                       decoration: BoxDecoration(
                         color: state.paymentMethod == entry.key
-                            ? CatalogTheme.accent
-                            : CatalogTheme.selection,
-                        borderRadius: BorderRadius.circular(12),
+                            ? (dark
+                                  ? context.catalogSelection
+                                  : context.catalogAccent)
+                            : (dark
+                                  ? context.catalogControl
+                                  : context.catalogSelection),
+                        border: dark
+                            ? Border.all(
+                                color: state.paymentMethod == entry.key
+                                    ? context.catalogAccent
+                                    : context.catalogOutline,
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(dark ? 7 : 12),
                       ),
                       child: Text(
                         entry.value,
@@ -1432,8 +1507,10 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                               ? FontWeight.bold
                               : FontWeight.normal,
                           color: state.paymentMethod == entry.key
-                              ? Colors.white
-                              : CatalogTheme.secondary,
+                              ? (dark
+                                    ? context.catalogSelectedText
+                                    : Colors.white)
+                              : context.catalogSecondary,
                         ),
                       ),
                     ),
@@ -1445,47 +1522,59 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
           ),
           if (isCash) ...[
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Jumlah Diterima',
               style: TextStyle(
                 fontFamily: 'Geist',
-                color: CatalogTheme.ink,
+                color: context.catalogInk,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: CatalogTheme.background,
-                borderRadius: BorderRadius.circular(12),
+            ListenableBuilder(
+              listenable: _cashFocus,
+              builder: (context, child) => Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: _controlBackground(context),
+                  border: _cashFocus.hasFocus || dark
+                      ? Border.all(
+                          color: _cashFocus.hasFocus
+                              ? context.catalogAccent
+                              : context.catalogOutline,
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: child,
               ),
               child: Row(
                 children: [
                   Text(
                     CurrencyFormatter.symbol,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Geist',
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: CatalogTheme.accent,
+                      color: context.catalogAccent,
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
+                      focusNode: _cashFocus,
                       controller: _cashController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: CatalogTheme.ink,
+                        color: context.catalogInk,
                       ),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
@@ -1514,7 +1603,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                 state.validationError != null)
               Text(
                 state.validationError!,
-                style: const TextStyle(color: CatalogTheme.danger),
+                style: TextStyle(color: context.catalogDanger),
               ),
             Wrap(
               spacing: 6,
@@ -1522,21 +1611,34 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               children: [
                 OutlinedButton(
                   onPressed: validTotal ? () => _setCashPaid(exact) : null,
-                  style: _quickCashStyle,
+                  style: quickCashStyle,
                   child: const Text('Uang Pas'),
                 ),
                 for (final amount in cashOptions)
                   OutlinedButton(
                     onPressed: () => _setCashPaid(amount),
-                    style: _quickCashStyle,
+                    style: quickCashStyle,
                     child: Text(_formatAmount(amount)),
                   ),
               ],
             ),
-            _buildCalculationRow(
-              'Kembalian',
-              _formatAmount(state.changeAmount.clamp(0, double.infinity)),
-              textColor: CatalogTheme.accent,
+            Container(
+              padding: dark
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 1)
+                  : null,
+              decoration: dark
+                  ? BoxDecoration(
+                      color: success.background,
+                      borderRadius: BorderRadius.circular(7),
+                    )
+                  : null,
+              child: _buildCalculationRow(
+                context,
+                'Kembalian',
+                _formatAmount(state.changeAmount.clamp(0, double.infinity)),
+                labelColor: dark ? success.foreground : null,
+                textColor: dark ? success.foreground : context.catalogAccent,
+              ),
             ),
           ],
         ],
@@ -1545,9 +1647,11 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
   }
 
   Widget _buildCalculationRow(
+    BuildContext context,
     String label,
     String value, {
     Color? textColor,
+    Color? labelColor,
     bool isAction = false,
     VoidCallback? onTap,
   }) {
@@ -1558,10 +1662,10 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 12,
-              color: CatalogTheme.secondary,
+              color: labelColor ?? context.catalogSecondary,
             ),
           ),
           Flexible(
@@ -1576,7 +1680,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   fontFamily: 'Geist',
                   fontSize: 12,
                   fontWeight: isAction ? FontWeight.bold : FontWeight.normal,
-                  color: textColor ?? CatalogTheme.ink,
+                  color: textColor ?? context.catalogInk,
                   decoration: isAction ? TextDecoration.underline : null,
                 ),
               ),
@@ -1593,9 +1697,9 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
       (sum, line) => sum + line.quantity,
     );
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: CatalogTheme.divider)),
+      decoration: BoxDecoration(
+        color: context.catalogSurface,
+        border: Border(top: BorderSide(color: context.catalogDivider)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -1606,12 +1710,16 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('${QuantityFormatter.format(quantity)} item'),
+                  Text(
+                    '${QuantityFormatter.format(quantity)} item',
+                    style: TextStyle(color: context.catalogInk),
+                  ),
                   Text(
                     _formatAmount(state.totalAmount),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
+                      color: context.catalogInk,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                     ),
