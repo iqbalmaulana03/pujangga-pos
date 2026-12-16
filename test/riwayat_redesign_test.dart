@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/app/theme/catalog_theme.dart';
+import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
 import 'package:pujangga_pos/features/riwayat/domain/entities/riwayat_transaksi_summary.dart';
@@ -142,40 +145,134 @@ void main() {
     },
   );
 
-  testWidgets('filter tanpa hasil tetap bisa diubah', (tester) async {
-    await _pumpHistory(tester, today, [transactions[2]]);
-
-    await tester.tap(find.text('Semua Pembayaran'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tunai').last);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Tidak ada transaksi yang cocok'), findsOneWidget);
-    expect(find.text('Mulai Penjualan Baru'), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
-
-    await tester.tap(find.text('Tunai'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kartu').last);
-    await tester.pumpAndSettle();
-    expect(find.text('INV-kartu'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('riwayat kosong 360 dp mengarahkan CTA ke Transaksi', (
+  testWidgets('tema sistem berubah tanpa mereset posisi daftar', (
     tester,
   ) async {
-    await _pumpHistory(tester, today, []);
-
-    expect(find.text('Belum ada transaksi'), findsOneWidget);
-    expect(find.text('Semua Pembayaran'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
-    await tester.tap(find.text('Mulai Penjualan Baru'));
+    await _pumpHistory(tester, today, transactions);
+    final list = find.byType(CustomScrollView);
+    final scroll = find
+        .descendant(of: list, matching: find.byType(Scrollable))
+        .first;
+    await tester.drag(list, const Offset(0, -180));
     await tester.pumpAndSettle();
-    expect(find.text('Halaman Transaksi'), findsOneWidget);
-    expect(find.text('Riwayat Transaksi'), findsNothing);
-    expect(tester.takeException(), isNull);
+    double offset() => tester.state<ScrollableState>(scroll).position.pixels;
+    final before = offset();
+    expect(before, greaterThan(0));
+    await _changeTheme(tester, Brightness.dark);
+    expect(offset(), closeTo(before, 0.1));
+    await _changeTheme(tester, Brightness.light);
+    expect(offset(), closeTo(before, 0.1));
   });
+
+  testWidgets('tema sistem mempertahankan pencarian dan filter', (
+    tester,
+  ) async {
+    await _pumpHistory(tester, today, transactions.take(5).toList());
+    Color? textColor(String value) =>
+        tester.widget<Text>(find.text(value)).style?.color;
+    expect(textColor('Dibatalkan'), CatalogTheme.danger);
+    await _changeTheme(tester, Brightness.dark);
+    final colors = AppTheme.darkScheme;
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      AppTheme.dark().scaffoldBackgroundColor,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).decoration?.fillColor,
+      colors.surfaceContainerHighest,
+    );
+    expect(textColor('Jumat, 11 Desember 2026'), colors.onSurfaceVariant);
+    expect(textColor('INV-batal'), colors.onSurface);
+    expect(textColor('Dibatalkan'), colors.error);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.error_outline)).color,
+      colors.error,
+    );
+    expect(
+      tester
+          .widget<Text>(find.text(CurrencyFormatter.format(95000)).first)
+          .style
+          ?.color,
+      colors.onSurface,
+    );
+
+    await tester.tap(find.text('Hari Ini'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Semua Pembayaran'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('QRIS').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'inv/');
+    await tester.pumpAndSettle();
+    await _changeTheme(tester, Brightness.light);
+    expect(textColor('INV/QRIS'), CatalogTheme.ink);
+    await _changeTheme(tester, Brightness.dark);
+    expect(find.text('inv/'), findsOneWidget);
+    expect(find.text('QRIS'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Hari Ini'))
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.text('INV/QRIS'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail INV/QRIS'), findsOneWidget);
+  });
+
+  for (final brightness in Brightness.values) {
+    group(brightness.name, () {
+      testWidgets('filter tanpa hasil tetap bisa diubah', (tester) async {
+        await _pumpHistory(tester, today, [transactions[2]]);
+        await _changeTheme(tester, brightness);
+
+        await tester.tap(find.text('Semua Pembayaran'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tunai').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tidak ada transaksi yang cocok'), findsOneWidget);
+        expect(find.text('Mulai Penjualan Baru'), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
+
+        await tester.tap(find.text('Tunai'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kartu').last);
+        await tester.pumpAndSettle();
+        expect(find.text('INV-kartu'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('riwayat kosong 360 dp mengarahkan CTA ke Transaksi', (
+        tester,
+      ) async {
+        await _pumpHistory(tester, today, []);
+        await _changeTheme(tester, brightness);
+        expect(
+          tester
+              .widget<Icon>(
+                find.descendant(
+                  of: find.byType(SliverFillRemaining),
+                  matching: find.byIcon(Icons.receipt_long_outlined),
+                ),
+              )
+              .color,
+          brightness == Brightness.dark
+              ? const Color(0xFFBED1FF)
+              : CatalogTheme.accent,
+        );
+
+        expect(find.text('Belum ada transaksi'), findsOneWidget);
+        expect(find.text('Semua Pembayaran'), findsOneWidget);
+        expect(find.byType(NavigationDestination), findsNWidgets(5));
+        await tester.tap(find.text('Mulai Penjualan Baru'));
+        await tester.pumpAndSettle();
+        expect(find.text('Halaman Transaksi'), findsOneWidget);
+        expect(find.text('Riwayat Transaksi'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
 
   testWidgets('navigasi bawah keluar dari Riwayat ke tujuan utama', (
     tester,
@@ -200,6 +297,13 @@ List<Override> _overrides(
     () => RiwayatController(now: () => today),
   ),
 ];
+
+Future<void> _changeTheme(WidgetTester tester, Brightness brightness) async {
+  final platform = tester.binding.platformDispatcher;
+  addTearDown(platform.clearPlatformBrightnessTestValue);
+  platform.platformBrightnessTestValue = brightness;
+  await tester.pumpAndSettle();
+}
 
 Future<void> _pumpHistory(
   WidgetTester tester,
@@ -242,7 +346,12 @@ Future<void> _pumpHistory(
   await tester.pumpWidget(
     ProviderScope(
       overrides: _overrides(today, transactions),
-      child: MaterialApp.router(routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.system,
+        routerConfig: router,
+      ),
     ),
   );
   await tester.pumpAndSettle();

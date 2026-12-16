@@ -53,17 +53,21 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
       }
     });
 
+    final theme = CatalogTheme.listTheme(context);
+    final background = theme.brightness == Brightness.dark
+        ? theme.scaffoldBackgroundColor
+        : CatalogTheme.background;
     return Theme(
-      data: CatalogTheme.of(context),
+      data: theme,
       child: Scaffold(
-        backgroundColor: CatalogTheme.background,
+        backgroundColor: background,
         appBar: AppBar(
-          backgroundColor: CatalogTheme.background,
+          backgroundColor: background,
           scrolledUnderElevation: 0,
           toolbarHeight: 54,
           titleSpacing: 0,
           leading: BackButton(
-            color: CatalogTheme.ink,
+            color: context.catalogInk,
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -72,11 +76,11 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
               }
             },
           ),
-          title: const Text(
+          title: Text(
             'Riwayat Transaksi',
             style: TextStyle(
               fontFamily: 'Geist',
-              color: CatalogTheme.ink,
+              color: context.catalogInk,
               fontSize: 25,
               fontWeight: FontWeight.w700,
               letterSpacing: -1.1,
@@ -160,8 +164,8 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
                   header: true,
                   child: Text(
                     dateFormat.format(group.key),
-                    style: const TextStyle(
-                      color: CatalogTheme.secondary,
+                    style: TextStyle(
+                      color: context.catalogSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -171,8 +175,8 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
             ),
             DecoratedSliver(
               decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: CatalogTheme.divider),
+                color: context.catalogSurface,
+                border: Border.all(color: context.catalogDivider),
                 borderRadius: BorderRadius.circular(11),
               ),
               sliver: SliverPadding(
@@ -180,7 +184,7 @@ class _RiwayatPageState extends ConsumerState<RiwayatPage> {
                 sliver: SliverList.separated(
                   itemCount: group.value.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: CatalogTheme.divider),
+                      Divider(height: 1, color: context.catalogDivider),
                   itemBuilder: (context, index) {
                     final transaction = group.value[index];
                     return _TransactionRow(
@@ -239,9 +243,9 @@ class _HistoryFilters extends StatelessWidget {
           style: const TextStyle(fontSize: 13),
           decoration: InputDecoration(
             hintText: 'Cari faktur atau barang…',
-            hintStyle: const TextStyle(color: CatalogTheme.secondary),
+            hintStyle: TextStyle(color: context.catalogSecondary),
             prefixIcon: const Icon(Icons.search, size: 19),
-            prefixIconColor: CatalogTheme.secondary,
+            prefixIconColor: context.catalogSecondary,
             suffixIcon: state.searchQuery.isEmpty
                 ? null
                 : IconButton(
@@ -253,19 +257,16 @@ class _HistoryFilters extends StatelessWidget {
                     },
                   ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: context.catalogControl,
             contentPadding: const EdgeInsets.symmetric(vertical: 12),
             constraints: const BoxConstraints(minHeight: 46),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
-              borderSide: const BorderSide(color: CatalogTheme.searchBorder),
+              borderSide: BorderSide(color: context.catalogOutline),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(9),
-              borderSide: const BorderSide(
-                color: CatalogTheme.accent,
-                width: 2,
-              ),
+              borderSide: BorderSide(color: context.catalogAccent, width: 2),
             ),
           ),
         ),
@@ -279,22 +280,27 @@ class _HistoryFilters extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
                     label: Text(date.value),
-                    labelStyle: _filterTextStyle(state.dateFilter == date.key),
+                    labelStyle: _filterTextStyle(
+                      context,
+                      state.dateFilter == date.key,
+                    ),
                     selected: state.dateFilter == date.key,
                     onSelected: (_) => onDate(date.key),
                     showCheckmark: false,
                     padding: EdgeInsets.zero,
                     labelPadding: const EdgeInsets.symmetric(horizontal: 8),
                     visualDensity: const VisualDensity(vertical: -2),
-                    backgroundColor: Colors.white,
-                    selectedColor: CatalogTheme.selection,
+                    backgroundColor: context.catalogControl,
+                    selectedColor: context.catalogSelection,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(7),
                     ),
                     side: BorderSide(
-                      color: state.dateFilter == date.key
+                      color:
+                          state.dateFilter == date.key &&
+                              Theme.of(context).brightness == Brightness.light
                           ? const Color(0xFFAEC4F3)
-                          : CatalogTheme.chipBorder,
+                          : context.catalogChipBorder,
                     ),
                   ),
                 ),
@@ -320,9 +326,9 @@ class _HistoryFilters extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: selectedPayment == 'semua'
-                      ? Colors.white
-                      : CatalogTheme.selection,
-                  border: Border.all(color: CatalogTheme.chipBorder),
+                      ? context.catalogControl
+                      : context.catalogSelection,
+                  border: Border.all(color: context.catalogChipBorder),
                   borderRadius: BorderRadius.circular(7),
                 ),
                 child: Padding(
@@ -333,21 +339,24 @@ class _HistoryFilters extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.filter_list,
                         size: 15,
-                        color: CatalogTheme.secondary,
+                        color: context.catalogSecondary,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         _paymentLabel(selectedPayment),
-                        style: _filterTextStyle(selectedPayment != 'semua'),
+                        style: _filterTextStyle(
+                          context,
+                          selectedPayment != 'semua',
+                        ),
                       ),
                       const SizedBox(width: 6),
-                      const Icon(
+                      Icon(
                         Icons.keyboard_arrow_down,
                         size: 15,
-                        color: CatalogTheme.secondary,
+                        color: context.catalogSecondary,
                       ),
                     ],
                   ),
@@ -360,8 +369,8 @@ class _HistoryFilters extends StatelessWidget {
     );
   }
 
-  TextStyle _filterTextStyle(bool selected) => TextStyle(
-    color: selected ? CatalogTheme.accent : CatalogTheme.secondary,
+  TextStyle _filterTextStyle(BuildContext context, bool selected) => TextStyle(
+    color: selected ? context.catalogSelectedText : context.catalogSecondary,
     fontSize: 11,
     fontWeight: FontWeight.w600,
   );
@@ -387,6 +396,7 @@ class _TransactionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final numberStyle = _numberStyle.copyWith(color: context.catalogInk);
     final names = transaction.itemNames;
     final summary = switch (names.length) {
       0 => transaction.itemSummary,
@@ -408,13 +418,15 @@ class _TransactionRow extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F2F1),
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? context.catalogIcon
+                      : const Color(0xFFF0F2F1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.receipt_long_outlined,
                   size: 18,
-                  color: CatalogTheme.secondary,
+                  color: context.catalogSecondary,
                 ),
               ),
               const SizedBox(width: 8),
@@ -422,24 +434,24 @@ class _TransactionRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(transaction.invoiceNumber, style: _numberStyle),
+                    Text(transaction.invoiceNumber, style: numberStyle),
                     const SizedBox(height: 2),
                     Text(
                       summary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: CatalogTheme.secondary,
+                      style: TextStyle(
+                        color: context.catalogSecondary,
                         fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '$time · ${_paymentLabel(transaction.paymentMethod)} · ${transaction.itemCount} barang',
-                      style: const TextStyle(
-                        color: CatalogTheme.secondary,
+                      style: TextStyle(
+                        color: context.catalogSecondary,
                         fontSize: 11,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -453,7 +465,7 @@ class _TransactionRow extends StatelessWidget {
                   children: [
                     Text(
                       CurrencyFormatter.format(transaction.totalAmount),
-                      style: _numberStyle,
+                      style: numberStyle,
                       textAlign: TextAlign.end,
                     ),
                     if (transaction.status == 'voided') ...[
@@ -464,12 +476,12 @@ class _TransactionRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              const Padding(
-                padding: EdgeInsets.only(top: 14),
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
                 child: Icon(
                   Icons.chevron_right,
                   size: 15,
-                  color: CatalogTheme.secondary,
+                  color: context.catalogSecondary,
                 ),
               ),
             ],
@@ -486,21 +498,23 @@ class _VoidedBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: const Color(0xFFFDE9E8),
+      color: Theme.of(context).brightness == Brightness.dark
+          ? Theme.of(context).colorScheme.errorContainer
+          : const Color(0xFFFDE9E8),
       borderRadius: BorderRadius.circular(5),
     ),
-    child: const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       child: Wrap(
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 3,
         children: [
-          Icon(Icons.error_outline, size: 12, color: CatalogTheme.danger),
+          Icon(Icons.error_outline, size: 12, color: context.catalogDanger),
           Text(
             'Dibatalkan',
             style: TextStyle(
-              color: CatalogTheme.danger,
+              color: context.catalogDanger,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -531,12 +545,12 @@ class _HistoryEmpty extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: CatalogTheme.selection,
+              color: context.catalogSelection,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
               hasTransactions ? Icons.search_off : Icons.receipt_long_outlined,
-              color: CatalogTheme.accent,
+              color: context.catalogSelectedText,
             ),
           ),
           const SizedBox(height: 12),
@@ -555,10 +569,7 @@ class _HistoryEmpty extends StatelessWidget {
                   ? 'Ubah kata kunci atau filter untuk melihat transaksi lain.'
                   : 'Transaksi yang sudah selesai akan muncul di sini.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: CatalogTheme.secondary,
-                fontSize: 13,
-              ),
+              style: TextStyle(color: context.catalogSecondary, fontSize: 13),
             ),
           ),
           if (!hasTransactions) ...[
