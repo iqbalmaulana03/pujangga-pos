@@ -417,12 +417,60 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aktif'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'teh');
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.tap(find.text('Stok Menipis'));
     await tester.pumpAndSettle();
-    expect(find.text('Status: Aktif'), findsOneWidget);
-    expect(find.text('teh'), findsOneWidget);
-    expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'teh');
+    ButtonStyle style(String label) => tester
+        .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, label))
+        .style!;
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final field = tester.widget<TextField>(find.byType(TextField));
+      final accent = dark ? AppTheme.darkScheme.primary : CatalogTheme.accent;
+      final control = dark
+          ? AppTheme.darkScheme.surfaceContainerHighest
+          : Colors.white;
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(field.controller!.text, 'teh');
+      expect(field.cursorColor, accent);
+      expect(field.decoration!.focusedBorder!.borderSide.color, accent);
+      expect(field.decoration!.fillColor, control);
+      expect(find.byTooltip('Hapus pencarian'), findsOneWidget);
+      for (final label in ['Status: Aktif', 'Stok Menipis']) {
+        expect(
+          style(label).backgroundColor!.resolve({}),
+          dark ? const Color(0xFF263C63) : CatalogTheme.selection,
+        );
+        expect(
+          style(label).foregroundColor!.resolve({}),
+          dark ? const Color(0xFFBED1FF) : CatalogTheme.accent,
+        );
+      }
+      expect(style('Tersedia').backgroundColor!.resolve({}), control);
+      expect(find.text('Tidak ada item yang cocok'), findsOneWidget);
+      final resultIcon = find.byWidgetPredicate(
+        (widget) =>
+            widget is Icon && widget.icon == Icons.search && widget.size == 22,
+      );
+      expect(
+        tester.widget<Icon>(resultIcon).color,
+        dark ? const Color(0xFFBED1FF) : CatalogTheme.accent,
+      );
+      final reset = style('Reset filter');
+      expect(reset.backgroundColor!.resolve({}), control);
+      expect(reset.foregroundColor!.resolve({}), accent);
+      expect(
+        reset.side!.resolve({})!.color,
+        dark ? AppTheme.darkScheme.outline : const Color(0xFF8DACF5),
+      );
+      expect(tester.takeException(), isNull);
+    }
     await tester.tap(find.text('Reset filter'));
     await tester.pumpAndSettle();
     expect(find.text(_longName), findsOneWidget);
@@ -448,6 +496,31 @@ void main() {
       await tester.pumpAndSettle();
       final theme = Theme.of(tester.element(title));
       expect(theme.brightness, brightness);
+      final dark = brightness == Brightness.dark;
+      final barrier = tester.widget<ModalBarrier>(
+        find.byType(ModalBarrier).last,
+      );
+      expect(
+        barrier.color,
+        dark
+            ? const Color.fromRGBO(6, 10, 15, 0.72)
+            : CatalogTheme.ink.withValues(alpha: 0.40),
+      );
+      expect(
+        theme.bottomSheetTheme.dragHandleColor,
+        dark ? AppTheme.darkScheme.outline : CatalogTheme.searchBorder,
+      );
+      final selected = tester.widget<ListTile>(
+        find.widgetWithText(ListTile, 'Semua Status'),
+      );
+      expect(
+        selected.selectedColor,
+        dark ? const Color(0xFFBED1FF) : CatalogTheme.accent,
+      );
+      expect(
+        selected.selectedTileColor,
+        dark ? const Color(0xFF263C63) : CatalogTheme.selection,
+      );
       expect(
         tester.widget<Material>(sheet).color,
         brightness == Brightness.dark
@@ -466,6 +539,18 @@ void main() {
     expect(title, findsNothing);
     expect(find.text('Status: Aktif'), findsOneWidget);
     expect(find.text('Sirup Vanila'), findsNothing);
+    await tester.tap(find.text('Status: Aktif'));
+    await tester.pumpAndSettle();
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<ListTile>(find.widgetWithText(ListTile, 'Aktif')).selected,
+      isTrue,
+    );
+    await tester.tapAt(const Offset(20, 80));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(find.text('Status: Aktif'), findsOneWidget);
   });
 
   testWidgets('katalog kosong dalam mode gelap dapat menambah item', (
