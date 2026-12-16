@@ -156,6 +156,7 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                     )
                   : _CatalogMessage(
                       icon: Icons.search,
+                      iconColor: context.catalogSelectedText,
                       title: 'Tidak ada item yang cocok',
                       subtitle: 'Coba kata kunci lain atau reset filter.',
                       action: OutlinedButton(
@@ -168,10 +169,11 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                           side: BorderSide(
                             color:
                                 Theme.of(context).brightness == Brightness.dark
-                                ? context.catalogAccent
+                                ? context.catalogOutline
                                 : const Color(0xFF8DACF5),
                           ),
-                          backgroundColor: context.catalogSurface,
+                          foregroundColor: context.catalogAccent,
+                          backgroundColor: context.catalogControl,
                           shape: _buttonShape,
                         ),
                         child: const Text('Reset filter'),
@@ -210,7 +212,8 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       focusNode: _searchFocus,
       onChanged: _controller.updateSearch,
       textInputAction: TextInputAction.search,
-      style: const TextStyle(fontSize: 13),
+      cursorColor: context.catalogAccent,
+      style: TextStyle(fontSize: 13, color: context.catalogInk),
       decoration: InputDecoration(
         isDense: true,
         constraints: const BoxConstraints(minHeight: 46),
@@ -272,19 +275,10 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
 
   Future<void> _showStatuses(CatalogStatusFilter selected) async {
     FocusScope.of(context).unfocus();
-    // Open above the local Theme so the route doesn't capture a fixed palette.
-    final result = await showModalBottomSheet<CatalogStatusFilter>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      barrierColor: CatalogTheme.ink.withValues(alpha: 0.40),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (context) => Theme(
-        data: CatalogTheme.listTheme(context),
-        child: SafeArea(
+    final result = await Navigator.of(context).push(
+      _StatusFilterRoute(
+        localizations: MaterialLocalizations.of(context),
+        builder: (context) => SafeArea(
           top: false,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -303,7 +297,8 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
                     child: ListTile(
                       minTileHeight: 48,
                       selected: status == selected,
-                      selectedColor: context.catalogAccent,
+                      textColor: context.catalogInk,
+                      selectedColor: context.catalogSelectedText,
                       selectedTileColor: context.catalogSelection,
                       shape: _buttonShape,
                       contentPadding: const EdgeInsets.symmetric(
@@ -492,6 +487,41 @@ class _KatalogPageState extends ConsumerState<KatalogPage> {
       },
     );
   }
+}
+
+// showModalBottomSheet freezes the barrier color when the sheet opens.
+class _StatusFilterRoute extends ModalBottomSheetRoute<CatalogStatusFilter> {
+  _StatusFilterRoute({
+    required MaterialLocalizations localizations,
+    required super.builder,
+  }) : super(
+         isScrollControlled: true,
+         useSafeArea: true,
+         showDragHandle: true,
+         barrierLabel: localizations.scrimLabel,
+         barrierOnTapHint: localizations.scrimOnTapHint(
+           localizations.bottomSheetLabel,
+         ),
+         shape: const RoundedRectangleBorder(
+           borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+         ),
+       );
+
+  @override
+  Color get barrierColor =>
+      Theme.of(navigator!.context).brightness == Brightness.dark
+      ? const Color.fromRGBO(6, 10, 15, 0.72)
+      : CatalogTheme.ink.withValues(alpha: 0.40);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => Theme(
+    data: CatalogTheme.listTheme(context),
+    child: super.buildPage(context, animation, secondaryAnimation),
+  );
 }
 
 class _CatalogTabs extends StatelessWidget {
@@ -966,12 +996,14 @@ class _CatalogStatus extends StatelessWidget {
 class _CatalogMessage extends StatelessWidget {
   const _CatalogMessage({
     required this.icon,
+    this.iconColor,
     required this.title,
     required this.action,
     this.subtitle,
   });
 
   final IconData icon;
+  final Color? iconColor;
   final String title;
   final Widget action;
   final String? subtitle;
@@ -990,7 +1022,11 @@ class _CatalogMessage extends StatelessWidget {
               color: context.catalogSelection,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(icon, size: 22, color: context.catalogAccent),
+            child: Icon(
+              icon,
+              size: 22,
+              color: iconColor ?? context.catalogAccent,
+            ),
           ),
           const SizedBox(height: 12),
           Text(

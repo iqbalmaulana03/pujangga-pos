@@ -61,6 +61,7 @@ Design system utama:
 | Produk (Mode Gelap) | `5b5b1fce3ff14279a81c2d368ccbce24` |
 | Layanan (Mode Gelap) | `f2f8c3b2143d43dd9559aeb92d14db0b` |
 | Kategori (Mode Gelap) | `2905d65a22414b64924c42211dcc9945` |
+| Filter Status (Mode Gelap) | `6e3811081f9e4cc4b69e8d04ddde6be1` |
 | Katalog Kosong (Mode Gelap) | `e8ac953a848d4ad882f5c6f65c8f108f` |
 | Pencarian Tanpa Hasil (Mode Gelap) | `e21ce3a00dc344bb8a4885c442427142` |
 
