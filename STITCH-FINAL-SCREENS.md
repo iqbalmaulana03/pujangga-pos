@@ -174,6 +174,8 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 | Batalkan Transaksi — Konfirmasi | `cc49d165e63e4d33bbd2e450b48b1e08` | Dialog dengan nomor faktur, total, dan dampak pembatalan |
 | Batalkan Transaksi — Berhasil | `05844d2971a04a2299bfee746bbe94ca` | Faktur asli dengan status Dibatalkan dan Total Awal |
 | Batalkan Transaksi — Gagal | `77d96e321d634adabe55239b7b386c9f` | Pesan gagal di atas aksi yang membuka kembali dialog |
+| [Detail (Mode Gelap)](https://stitch.withgoogle.com/projects/10553121625197621191?screen=fbd092e3b2254bbb8e8a976a8ee0c67c) | `fbd092e3b2254bbb8e8a976a8ee0c67c` | Faktur selesai dan aksi pembatalan (#157) |
+| [Berhasil (Mode Gelap)](https://stitch.withgoogle.com/projects/10553121625197621191?screen=32d8bfc32dca48bbab4f1b6a425b6271) | `32d8bfc32dca48bbab4f1b6a425b6271` | Faktur dibatalkan dengan Total Awal (#157) |
 
 ### Alur Pengeluaran Operasional
 
