@@ -1072,7 +1072,12 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                               ),
                             ),
                     ),
-                    FilledButton(
+                    FilledButton.icon(
+                      icon:
+                          Theme.of(context).brightness == Brightness.dark &&
+                              !state.isSubmitting
+                          ? const Icon(Icons.payments_outlined, size: 18)
+                          : null,
                       onPressed: state.isSubmitting || !state.canSubmit
                           ? null
                           : () => _submitTransaction(
@@ -1083,7 +1088,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                           borderRadius: BorderRadius.circular(9),
                         ),
                       ),
-                      child: Text(
+                      label: Text(
                         state.isSubmitting
                             ? 'Memproses...'
                             : 'Proses Pembayaran',
@@ -1276,6 +1281,59 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     ),
   );
 
+  Widget _buildPaymentOption(
+    BuildContext context,
+    TransaksiState state,
+    String method,
+    String label,
+  ) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final selected = state.paymentMethod == method;
+    final background = dark
+        ? (selected ? context.catalogSelection : context.catalogControl)
+        : (selected ? context.catalogAccent : context.catalogSelection);
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: !state.isSubmitting,
+      child: GestureDetector(
+        onTap: state.isSubmitting
+            ? null
+            : () {
+                ref
+                    .read(transaksiControllerProvider.notifier)
+                    .updatePaymentMethod(method);
+                if (method != 'tunai') _cashController.clear();
+              },
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: dark ? 8 : 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: background,
+            border: dark
+                ? Border.all(
+                    color: selected
+                        ? context.catalogAccent
+                        : context.catalogOutline,
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(dark ? 7 : 12),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+              color: selected
+                  ? (dark ? context.catalogSelectedText : Colors.white)
+                  : context.catalogSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildCartCheckoutSummary(BuildContext context, TransaksiState state) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
@@ -1467,54 +1525,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   'ewallet': 'E-Wallet',
                   'kartu': 'Kartu',
                 }.entries) ...[
-                  GestureDetector(
-                    onTap: () {
-                      ref
-                          .read(transaksiControllerProvider.notifier)
-                          .updatePaymentMethod(entry.key);
-                      if (entry.key != 'tunai') {
-                        _cashController.clear();
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: state.paymentMethod == entry.key
-                            ? (dark
-                                  ? context.catalogSelection
-                                  : context.catalogAccent)
-                            : (dark
-                                  ? context.catalogControl
-                                  : context.catalogSelection),
-                        border: dark
-                            ? Border.all(
-                                color: state.paymentMethod == entry.key
-                                    ? context.catalogAccent
-                                    : context.catalogOutline,
-                              )
-                            : null,
-                        borderRadius: BorderRadius.circular(dark ? 7 : 12),
-                      ),
-                      child: Text(
-                        entry.value,
-                        style: TextStyle(
-                          fontFamily: 'Geist',
-                          fontSize: 11,
-                          fontWeight: state.paymentMethod == entry.key
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: state.paymentMethod == entry.key
-                              ? (dark
-                                    ? context.catalogSelectedText
-                                    : Colors.white)
-                              : context.catalogSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
+                  _buildPaymentOption(context, state, entry.key, entry.value),
                   const SizedBox(width: 6),
                 ],
               ],

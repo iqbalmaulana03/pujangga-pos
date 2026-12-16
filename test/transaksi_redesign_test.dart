@@ -450,6 +450,127 @@ void main() {
     },
   );
 
+  const methods = {
+    'qris': 'QRIS',
+    'transfer': 'Transfer',
+    'ewallet': 'E-Wallet',
+    'kartu': 'Kartu',
+  };
+  for (final width in [360.0, 720.0]) {
+    testWidgets(
+      'non-cash methods preserve the cart across theme changes at $width dp',
+      (tester) async {
+        final platform = tester.binding.platformDispatcher;
+        addTearDown(platform.clearPlatformBrightnessTestValue);
+        platform.platformBrightnessTestValue = Brightness.light;
+        await openCheckout(
+          tester,
+          width: width,
+          employees: [
+            Employee(
+              id: 7,
+              name: 'Kasir Uji',
+              isActive: true,
+              compensationType: 'salary',
+              effectiveFrom: DateTime(2026),
+            ),
+          ],
+        );
+        await addCoffee(tester);
+        await addCoffee(tester);
+        if (width < 720) await tapText(tester, 'Keranjang');
+        await tapText(tester, 'Tanpa karyawan');
+        await tapText(tester, 'Kasir Uji');
+        container
+            .read(transaksiControllerProvider.notifier)
+            .updateOrderDiscount(5000);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(cashInput);
+        await tester.enterText(cashInput, '60000');
+        await tester.pumpAndSettle();
+        final initial = container
+            .read(transaksiControllerProvider)
+            .requireValue;
+        expect(initial.changeAmount, greaterThan(0));
+        for (final method in methods.entries) {
+          await tapText(tester, method.value);
+          for (final brightness in [Brightness.dark, Brightness.light]) {
+            platform.platformBrightnessTestValue = brightness;
+            await tester.pumpAndSettle();
+            final state = container
+                .read(transaksiControllerProvider)
+                .requireValue;
+            expect(state.paymentMethod, method.key);
+            expect(state.cashPaidAmount, isNull);
+            expect(state.cartItems, initial.cartItems);
+            expect(state.cartItems.single.quantity, 2);
+            expect(state.employeeId, 7);
+            expect(state.orderDiscountAmount, 5000);
+            expect(state.taxAmount, initial.taxAmount);
+            expect(state.totalAmount, initial.totalAmount);
+            expect(cashInput, findsNothing);
+            for (final label in ['Jumlah Diterima', 'Uang Pas', 'Kembalian']) {
+              expect(find.text(label), findsNothing);
+            }
+            final selected = find.text(method.value);
+            final context = tester.element(selected);
+            expect(Theme.of(context).brightness, brightness);
+            expect(
+              tester.widget<Text>(selected).style!.color,
+              brightness == Brightness.dark
+                  ? context.catalogSelectedText
+                  : Colors.white,
+            );
+            expect(
+              tester.widget<Text>(find.text('Tunai')).style!.color,
+              context.catalogSecondary,
+            );
+            expect(tester.widget<FilledButton>(payButton).onPressed, isNotNull);
+            expect(Theme.of(tester.element(payButton)).brightness, brightness);
+          }
+        }
+        await tapText(tester, 'Tunai');
+        expect(tester.widget<TextField>(cashInput).controller!.text, isEmpty);
+        expect(tester.widget<FilledButton>(payButton).onPressed, isNull);
+      },
+    );
+  }
+
+  for (final method in methods.entries) {
+    testWidgets('dark checkout records ${method.value} once without cash', (
+      tester,
+    ) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await openCheckout(tester);
+      await addCoffee(tester);
+      await tapText(tester, 'Keranjang');
+      await tapText(tester, method.value);
+      repository.saveGate = Completer<void>();
+      await tester.tap(payButton);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Memproses...'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tapText(tester, 'Tunai');
+      expect(
+        container.read(transaksiControllerProvider).requireValue.paymentMethod,
+        method.key,
+      );
+      repository.saveGate!.complete();
+      await tester.pumpAndSettle();
+      expect(repository.requests.single.paymentMethod, method.key);
+      expect(repository.requests.single.cashPaidAmount, isNull);
+      expect(find.text('Pembayaran Berhasil'), findsOneWidget);
+    });
+  }
+
   testWidgets(
     '360 dp QRIS saves once and shows a receipt despite failed catalog refresh',
     (tester) async {
