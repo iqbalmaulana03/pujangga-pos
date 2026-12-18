@@ -584,6 +584,108 @@ void main() {
     },
   );
 
+  final discountInput = find.widgetWithText(TextField, 'Diskon Item');
+
+  Future<void> openDiscount(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).first);
+    await tester.pumpAndSettle();
+    expect(discountInput, findsOneWidget);
+  }
+
+  testWidgets(
+    'item discount keeps focus, input and errors across theme changes',
+    (tester) async {
+      final platform = tester.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.light;
+      await openCheckout(tester);
+      await addCoffee(tester);
+      await tapText(tester, 'Keranjang');
+      await openDiscount(tester, 'Diskon Item');
+      await tester.enterText(discountInput, '3000');
+      final controller = tester.widget<TextField>(discountInput).controller!;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      for (final brightness in [Brightness.dark, Brightness.light]) {
+        platform.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+        final colors = Theme.of(tester.element(discountInput)).colorScheme;
+        expect(colors.brightness, brightness);
+        final field = tester.widget<TextField>(discountInput);
+        expect(field.controller, same(controller));
+        expect(controller.text, '3000');
+        expect(field.style!.color, colors.onSurface);
+        expect(field.decoration!.prefixText, 'Rp ');
+        expect(field.decoration!.prefixStyle!.color, colors.onSurfaceVariant);
+        final limit = find.text('Maksimal Rp25.000 untuk item ini.');
+        expect(
+          tester.widget<Text>(limit).style!.color,
+          colors.onSurfaceVariant,
+        );
+        final editable = find.descendant(
+          of: discountInput,
+          matching: find.byType(EditableText),
+        );
+        expect(
+          tester.widget<EditableText>(editable).focusNode.hasFocus,
+          isTrue,
+        );
+        expect(find.text('Terapkan Diskon').hitTestable(), findsOneWidget);
+      }
+      for (final text in ['', '-1', 'abc', 'NaN', 'Infinity']) {
+        await tester.enterText(discountInput, text);
+        await tapText(tester, 'Terapkan Diskon');
+        expect(
+          find.text('Nominal diskon harus berupa angka yang valid.'),
+          findsOneWidget,
+        );
+      }
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      final error = find.text('Nominal diskon harus berupa angka yang valid.');
+      expect(
+        tester.widget<Text>(error).style?.color,
+        AppTheme.darkScheme.error,
+      );
+      await tester.enterText(discountInput, '3000');
+      await tapText(tester, 'Terapkan Diskon');
+      expectAmount('Total', 'Rp24.200');
+    },
+  );
+
+  testWidgets(
+    'item discount caps only the selected row and supports cancel and reset',
+    (tester) async {
+      await openCheckout(tester);
+      await addCoffee(tester);
+      container.read(transaksiControllerProvider.notifier).addItem(_catalog[1]);
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Keranjang');
+      await openDiscount(tester, 'Diskon Item');
+      await tester.enterText(discountInput, '1000');
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expectAmount('Total', 'Rp49.500');
+      for (final value in ['25000', '30000', '0']) {
+        await openDiscount(
+          tester,
+          value == '25000' ? 'Diskon Item' : '-Rp25.000',
+        );
+        await tester.enterText(discountInput, value);
+        await tapText(tester, 'Terapkan Diskon');
+        final items = container
+            .read(transaksiControllerProvider)
+            .requireValue
+            .cartItems;
+        expect(items.first.lineTotal, value == '0' ? 25000 : 0);
+        expect(items.last.lineTotal, 20000);
+        expectAmount('Subtotal', 'Rp45.000');
+        expectAmount('Pajak (10%)', value == '0' ? 'Rp4.500' : 'Rp2.000');
+        expectAmount('Total', value == '0' ? 'Rp49.500' : 'Rp22.000');
+      }
+    },
+  );
+
   testWidgets(
     '360 dp QRIS saves once and shows a receipt despite failed catalog refresh',
     (tester) async {

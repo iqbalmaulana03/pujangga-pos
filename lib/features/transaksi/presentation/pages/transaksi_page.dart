@@ -18,6 +18,126 @@ import '../../../../shared/widgets/barcode_scanner_page.dart';
 import '../controllers/transaksi_controller.dart';
 import '../models/transaksi_state.dart';
 
+const _invalidDiscount = 'Nominal diskon harus berupa angka yang valid.';
+
+double? _parseDiscount(String text) {
+  final value = double.tryParse(text.trim());
+  return value != null && value.isFinite && value >= 0 ? value : null;
+}
+
+class _ItemDiscountSheet extends StatefulWidget {
+  const _ItemDiscountSheet({required this.cartItem, required this.maximum});
+
+  final TransaksiCartItem cartItem;
+  final String maximum;
+
+  @override
+  State<_ItemDiscountSheet> createState() => _ItemDiscountSheetState();
+}
+
+class _ItemDiscountSheetState extends State<_ItemDiscountSheet> {
+  late final _controller = TextEditingController(
+    text: widget.cartItem.itemDiscountAmount.toStringAsFixed(0),
+  );
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final value = _parseDiscount(_controller.text);
+    if (value == null) {
+      setState(() => _invalid = true);
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Diskon ${widget.cartItem.item.name}',
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Maksimal ${widget.maximum} untuk item ini.',
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 14,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _controller,
+                style: TextStyle(color: colors.onSurface),
+                cursorColor: colors.primary,
+                onChanged: (_) {
+                  if (_invalid) setState(() => _invalid = false);
+                },
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Diskon Item',
+                  prefixText: '${CurrencyFormatter.symbol} ',
+                  prefixStyle: TextStyle(color: colors.onSurfaceVariant),
+                  fillColor: theme.brightness == Brightness.light
+                      ? CatalogTheme.background
+                      : colors.surfaceContainerHighest,
+                  errorText: _invalid ? _invalidDiscount : null,
+                  errorMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: _apply,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Terapkan Diskon',
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class TransaksiPage extends ConsumerStatefulWidget {
   const TransaksiPage({super.key});
 
@@ -42,13 +162,10 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
       value.isFinite ? CurrencyFormatter.format(value) : 'Nominal tidak valid';
 
   void _applyDiscount(BuildContext context, String text) {
-    final value = double.tryParse(text.trim());
-    if (value == null || !value.isFinite || value < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nominal diskon harus berupa angka yang valid.'),
-        ),
-      );
+    final value = _parseDiscount(text);
+    if (value == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(_invalidDiscount)));
       return;
     }
     Navigator.of(context).pop(value);
@@ -123,104 +240,25 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     await ref.read(transaksiControllerProvider.notifier).refreshCatalog();
   }
 
-  Future<void> _editItemDiscount(
-    BuildContext context,
-    TransaksiCartItem cartItem,
-  ) async {
-    final controller = TextEditingController(
-      text: cartItem.itemDiscountAmount.toStringAsFixed(0),
-    );
-
+  Future<void> _editItemDiscount(TransaksiCartItem cartItem) async {
     final result = await showModalBottomSheet<double>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            24 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Diskon ${cartItem.item.name}',
-                style: const TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: CatalogTheme.accent,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Maksimal ${_formatAmount(cartItem.lineSubtotal)} untuk item ini.',
-                style: const TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 14,
-                  color: CatalogTheme.secondary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Diskon Item',
-                  prefixText: '${CurrencyFormatter.symbol} ',
-                  filled: true,
-                  fillColor: CatalogTheme.background,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: CatalogTheme.accent,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: () {
-                    _applyDiscount(context, controller.text);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: CatalogTheme.accent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Terapkan Diskon',
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (context) => Theme(
+        data: CatalogTheme.listTheme(context),
+        child: _ItemDiscountSheet(
+          cartItem: cartItem,
+          maximum: _formatAmount(cartItem.lineSubtotal),
+        ),
+      ),
     );
 
-    if (result != null) {
+    if (mounted && result != null) {
       ref
           .read(transaksiControllerProvider.notifier)
           .updateItemDiscount(cartItem.item.id, result);
@@ -1095,7 +1133,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     GestureDetector(
-                      onTap: () => _editItemDiscount(context, cartItem),
+                      onTap: () => _editItemDiscount(cartItem),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
