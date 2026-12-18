@@ -176,7 +176,15 @@ Gunakan Geist, latar `#F7F6F2`, kartu transaksi `#1D3243`, dan aksen `#003FB0`. 
   - Fungsi: keadaan awal tanpa transaksi dengan aksi `Mulai Penjualan Baru`
   - Terkait issue: `#95`
 
-Kedua frame Riwayat tersebut ada di [proyek prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191). Gunakan palet Katalog, tipografi Geist, ikon garis, dan lima tujuan navigasi utama dengan Transaksi aktif.
+- `Riwayat Transaksi — Daftar — Mode Gelap`
+  - Screen ID: `9621b55b9aac4be3bda34e5e0f7c3484`
+  - Terkait issue: `#156`
+
+- `Riwayat Transaksi — Kosong — Mode Gelap`
+  - Screen ID: `e5555dc79d0841c68037e0b7964d096a`
+  - Terkait issue: `#156`
+
+Keempat frame Riwayat tersebut ada di [proyek prototipe Transaksi](https://stitch.withgoogle.com/projects/10553121625197621191). Gunakan palet Katalog, tipografi Geist, ikon garis, dan lima tujuan navigasi utama dengan Transaksi aktif.
 
 #### Detail dan Pembatalan Transaksi
 
