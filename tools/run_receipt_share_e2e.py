@@ -13,6 +13,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--device', required=True)
     parser.add_argument('--flutter', required=True)
+    parser.add_argument('--switch-theme', action='store_true',
+                        help='Exercise system theme changes on a disposable emulator')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = root / 'build/receipt-share-e2e'
@@ -29,9 +31,20 @@ def main():
         return set(adb_text('shell', 'pm', 'list', 'packages', 'pujangga').splitlines())
 
     before = inventory()
+    if f'package:{package}' in before:
+        raise RuntimeError('Use a clean device without an existing test package')
+    abi = adb_text('shell', 'getprop', 'ro.product.cpu.abi').strip()
+    target_platform = {'arm64-v8a': 'android-arm64', 'x86_64': 'android-x64'}[abi]
+    defines = []
+    if args.switch_theme:
+        if not args.device.startswith('emulator-') or before:
+            raise RuntimeError('Theme test requires a clean emulator')
+        if adb_text('shell', 'cmd', 'uimode', 'night').strip() != 'Night mode: no':
+            raise RuntimeError('Start the disposable emulator in light mode')
+        defines = ['--dart-define=RECEIPT_THEME_SWITCH=true']
     with (output / 'build.log').open('w', encoding='utf-8') as log:
         subprocess.run([args.flutter, 'build', 'apk', '--debug', '--no-pub',
-                        '--target-platform', 'android-arm64', '--target', target],
+                        '--target-platform', target_platform, '--target', target, *defines],
                        cwd=root, env=environment, stdout=log, stderr=subprocess.STDOUT, check=True)
     sdk_line = next(line for line in (root / 'android/local.properties').read_text().splitlines()
                     if line.startswith('sdk.dir='))
@@ -42,7 +55,7 @@ def main():
     if f"package: name='{package}'" not in manifest:
         raise RuntimeError('Wrong package: refusing device execution')
     process = subprocess.Popen([args.flutter, 'test', target, '-d', args.device,
-                               '--no-pub', '--no-uninstall', '--reporter', 'expanded'],
+                               '--no-pub', '--no-uninstall', '--reporter', 'expanded', *defines],
                               cwd=root, env=environment, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
     chooser_verified = False
@@ -52,6 +65,20 @@ def main():
                 print(line, end='', flush=True)
                 log.write(line)
                 log.flush()
+                if args.switch_theme and 'E2E_RECEIPT_' in line:
+                    marker = line.strip().split('E2E_RECEIPT_')[-1]
+                    if marker in ('tunai_light', 'tunai_dark', 'qris_dark', 'qris_light'):
+                        time.sleep(0.4)
+                        activity = adb_text('shell', 'dumpsys', 'activity', 'activities')
+                        if not any(package in row and 'ResumedActivity' in row
+                                   for row in activity.splitlines()):
+                            raise RuntimeError('Test receipt is not foreground')
+                        (output / f'{marker}.png').write_bytes(
+                            subprocess.check_output(adb + ['exec-out', 'screencap', '-p']))
+                        adb_text('shell', 'run-as', package, 'rm', f'cache/pending_{marker}')
+                        if marker in ('tunai_light', 'qris_dark'):
+                            adb_text('shell', 'cmd', 'uimode', 'night',
+                                     'yes' if marker == 'tunai_light' else 'no')
                 if 'E2E_SHARE_OPEN' in line:
                     for _ in range(20):
                         activity = adb_text('shell', 'dumpsys', 'activity', 'activities')
@@ -75,6 +102,8 @@ def main():
         if code or not chooser_verified or not before.issubset(after):
             raise RuntimeError('Receipt share E2E failed; inspect bounded build/run logs')
     finally:
+        if args.switch_theme:
+            adb_text('shell', 'cmd', 'uimode', 'night', 'no')
         if process.poll() is None:
             process.terminate()
             process.wait(timeout=15)
