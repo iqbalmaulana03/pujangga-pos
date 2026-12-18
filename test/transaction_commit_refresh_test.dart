@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:pujangga_pos/core/errors/app_exception.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/services/dataset_generation.dart';
+import 'package:pujangga_pos/core/services/mutation_revision.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
@@ -121,6 +122,47 @@ void main() {
     expect(state.catalogRefreshFailed, isFalse);
     expect(state.isRefreshingCatalog, isFalse);
     expect(repository.requests, isEmpty);
+  });
+
+  testWidgets('stock refresh is safe while checkout rebuilds', (tester) async {
+    final controller = checkout();
+    repository.failRefresh = false;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Consumer(
+            builder: (context, ref, _) {
+              final state = ref.watch(transaksiControllerProvider).requireValue;
+              return GestureDetector(
+                onTap: () => ref
+                    .read(transaksiControllerProvider.notifier)
+                    .updateSearch(''),
+                child: Text(
+                  '${state.isRefreshingCatalog}',
+                  textDirection: TextDirection.ltr,
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await container.read(mutationRevisionProvider.notifier).commit({
+      MutationDomain.stock,
+    }, () async {});
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(repository.reads, 2);
+    final state = container.read(transaksiControllerProvider).requireValue;
+    expect(state.isRefreshingCatalog, isFalse);
+    expect(state.catalogItems, [item]);
+    expect(state.cartItems.single.item.id, item.id);
+    expect(
+      container.read(transaksiControllerProvider.notifier),
+      same(controller),
+    );
   });
 
   test('checkout restart retries a cached catalog error', () async {
