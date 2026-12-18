@@ -9,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/app/theme/catalog_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
@@ -80,6 +82,7 @@ const _catalog = [
 ];
 
 class _MemoryRepository implements TransactionRepository {
+  List<TransaksiItem> catalog = _catalog;
   final requests = <TransaksiSubmitRequest>[];
   TransaksiReceipt? receipt;
   Completer<void>? saveGate;
@@ -90,7 +93,7 @@ class _MemoryRepository implements TransactionRepository {
     if (failCatalogAfterSave && receipt != null) {
       throw StateError('Catalog unavailable after commit');
     }
-    return _catalog;
+    return catalog;
   }
 
   @override
@@ -147,13 +150,17 @@ void main() {
   late ProviderContainer container;
   late GlobalKey captureKey;
 
-  Future<void> openCheckout(WidgetTester tester, {double width = 360}) async {
+  Future<void> openCheckout(
+    WidgetTester tester, {
+    double width = 360,
+    List<TransaksiItem> catalog = _catalog,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 800);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     CurrencyFormatter.configure(currencyCode: 'IDR', currencySymbol: 'Rp');
-    repository = _MemoryRepository();
+    repository = _MemoryRepository()..catalog = catalog;
     container = ProviderContainer(
       overrides: [
         transactionRepositoryProvider.overrideWithValue(repository),
@@ -274,7 +281,7 @@ void main() {
       );
       expect(
         tester.widget<Text>(count).style?.color,
-        AppTheme.light().colorScheme.primary,
+        CatalogTheme.accent,
       );
       await editCoffee(tester, '1,2345');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -344,6 +351,146 @@ void main() {
       expect(quantities(), {'roti': 1});
     },
   );
+
+  for (final width in [360.0, 720.0, 840.0]) {
+    testWidgets('item selection follows system theme at $width dp', (
+      tester,
+    ) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.light;
+      await openCheckout(tester, width: width);
+      final field = find.byType(TextField).first;
+      Color? fill() => tester.widget<TextField>(field).decoration!.fillColor;
+      expect(fill(), Colors.white);
+      await addCoffee(tester);
+      if (captureDirectory != null) {
+        platform.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+        await capture(tester, 'pilih-item-dark-${width.toInt()}');
+        platform.platformBrightnessTestValue = Brightness.light;
+        await tester.pumpAndSettle();
+      }
+      await tapText(tester, 'Barang');
+      await tester.enterText(field, '123');
+      await tester.pumpAndSettle();
+      for (final mode in [Brightness.dark, Brightness.light]) {
+        platform.platformBrightnessTestValue = mode;
+        await tester.pumpAndSettle();
+        final dark = mode == Brightness.dark;
+        expect(
+          fill(),
+          dark ? AppTheme.darkScheme.surfaceContainerHighest : Colors.white,
+        );
+        expect(
+          tester
+              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Barang'))
+              .selected,
+          isTrue,
+        );
+        expect(tester.widget<TextField>(field).controller!.text, '123');
+        expect(find.text('Roti Bakar Cokelat'), findsNothing);
+        expect(find.text('Rp25.000'), findsWidgets);
+        final grid = tester.widget<GridView>(find.byType(GridView));
+        expect(
+          (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+              .crossAxisCount,
+          width >= 840 ? 3 : 2,
+        );
+        final state = container.read(transaksiControllerProvider).requireValue;
+        expect(
+          find.text(CurrencyFormatter.format(state.totalAmount)),
+          findsWidgets,
+        );
+        expect(
+          find.text(width < 720 ? '1 item' : 'Keranjang Transaksi'),
+          findsOneWidget,
+        );
+        expect(state.cartItems.single.quantity, 1);
+
+        if (dark) {
+          expect(
+            tester.widget<Text>(find.text('12 stok tersedia')).style!.color,
+            AppSemanticColors.dark.success.foreground,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets('dark stock labels, service selection and no search results', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await openCheckout(
+      tester,
+      catalog: [
+        const TransaksiItem(
+          id: 'empty',
+          name: 'Habis',
+          category: 'Minuman',
+          itemType: 'barang',
+          sellingPrice: 10000,
+          stockQuantity: 0,
+          isActive: true,
+        ),
+        _catalog[3],
+        _catalog[4],
+      ],
+    );
+    const colors = AppSemanticColors.dark;
+    expect(
+      tester.widget<Text>(find.text('Stok habis')).style!.color,
+      colors.danger.foreground,
+    );
+    expect(
+      tester.widget<Text>(find.textContaining('Stok menipis')).style!.color,
+      colors.warning.foreground,
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(GridView),
+              matching: find.text('Jasa'),
+            ),
+          )
+          .style!
+          .color,
+      colors.neutral.foreground,
+    );
+    await tester.tap(find.byTooltip('Tambah Bungkus Kado'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'xyz');
+    await tester.pumpAndSettle();
+    expect(find.text('Katalog kosong atau tidak ditemukan.'), findsOneWidget);
+    expect(find.text('1 item'), findsOneWidget);
+    await tapText(tester, 'Keranjang');
+    expect(find.text('Keranjang Transaksi'), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.text('Keranjang Transaksi'))).brightness,
+      Brightness.dark,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty catalog uses dark secondary text', (tester) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await openCheckout(tester, catalog: const []);
+    expect(
+      tester
+          .widget<Text>(find.text('Katalog kosong atau tidak ditemukan.'))
+          .style!
+          .color,
+      AppTheme.darkScheme.onSurfaceVariant,
+    );
+    expect(find.text('Keranjang'), findsNothing);
+  });
 
   testWidgets(
     '360 dp supports search, type filters, and a mixed cash receipt',
