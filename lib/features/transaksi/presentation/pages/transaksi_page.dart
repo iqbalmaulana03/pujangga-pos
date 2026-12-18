@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -161,16 +162,6 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
   String _formatAmount(num value) =>
       value.isFinite ? CurrencyFormatter.format(value) : 'Nominal tidak valid';
 
-  void _applyDiscount(BuildContext context, String text) {
-    final value = _parseDiscount(text);
-    if (value == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text(_invalidDiscount)));
-      return;
-    }
-    Navigator.of(context).pop(value);
-  }
-
   Future<void> _scanAndAddItem() async {
     final barcode = await BarcodeScannerPage.scan(context);
     if (!mounted || barcode == null) return;
@@ -286,104 +277,19 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
         .setQuantity(cartItem.item.id, result);
   }
 
-  Future<void> _editOrderDiscount(
-    BuildContext context,
-    double currentDiscount,
-  ) async {
-    final controller = TextEditingController(
-      text: currentDiscount.toStringAsFixed(0),
-    );
-
+  Future<void> _editOrderDiscount(TransaksiState order) async {
     final result = await showModalBottomSheet<double>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Theme(
+        data: CatalogTheme.listTheme(context),
+        child: _OrderDiscountSheet(order: order),
       ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            24 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Diskon Transaksi (Order)',
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: CatalogTheme.accent,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Masukkan jumlah potongan harga untuk seluruh pesanan ini.',
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 14,
-                  color: CatalogTheme.secondary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Diskon Total',
-                  prefixText: '${CurrencyFormatter.symbol} ',
-                  filled: true,
-                  fillColor: CatalogTheme.background,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: CatalogTheme.accent,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: () {
-                    _applyDiscount(context, controller.text);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: CatalogTheme.accent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Terapkan Diskon',
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
-
-    if (result != null) {
+    if (mounted && result != null) {
       ref
           .read(transaksiControllerProvider.notifier)
           .updateOrderDiscount(result);
@@ -1318,7 +1224,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                 ? context.catalogDanger
                 : context.catalogAccent,
             isAction: true,
-            onTap: () => _editOrderDiscount(context, state.orderDiscountAmount),
+            onTap: () => _editOrderDiscount(state),
           ),
           _buildCalculationRow(taxLabel, _formatAmount(state.taxAmount)),
           Row(
@@ -1810,6 +1716,213 @@ class _QuantitySheetState extends State<_QuantitySheet> {
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
                         shape: shape,
+                      ),
+                      onPressed: _save,
+                      child: const Text('Simpan'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderDiscountSheet extends StatefulWidget {
+  const _OrderDiscountSheet({required this.order});
+
+  final TransaksiState order;
+
+  @override
+  State<_OrderDiscountSheet> createState() => _OrderDiscountSheetState();
+}
+
+class _OrderDiscountSheetState extends State<_OrderDiscountSheet> {
+  bool get _rupiah => widget.order.currencyCode == 'IDR';
+  late final _input = TextEditingController(
+    text: _rupiah
+        ? CurrencyFormatter.formatNoSymbol(widget.order.orderDiscountAmount)
+        : CurrencyFormatter.formatForInput(widget.order.orderDiscountAmount),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
+
+  TextEditingValue _groupRupiah(TextEditingValue old, TextEditingValue next) {
+    // Only regroup existing separators during a single digit edit. A pasted
+    // decimal such as 1.5 must never be silently converted to 15 rupiah.
+    if (next.text.contains('.')) {
+      final editingGrouped =
+          RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(old.text) &&
+          (next.text.length - old.text.length).abs() == 1 &&
+          '.'.allMatches(next.text).length == '.'.allMatches(old.text).length;
+      if (!editingGrouped) return next;
+    }
+    final digits = next.text.replaceAll('.', '');
+    if (!RegExp(r'^\d{1,16}$').hasMatch(digits)) return next;
+    final grouped = CurrencyFormatter.formatNoSymbol(int.parse(digits));
+    final after = next.selection.isValid
+        ? next.text.substring(next.selection.end).replaceAll('.', '').length
+        : 0;
+    var offset = grouped.length;
+    for (var count = 0; offset > 0 && count < after;) {
+      if (grouped[--offset] != '.') count++;
+    }
+    return TextEditingValue(
+      text: grouped,
+      selection: TextSelection.collapsed(offset: offset),
+    );
+  }
+
+  void _save() {
+    final raw = _input.text.trim();
+    final valid = _rupiah
+        ? RegExp(r'^\d{1,3}(\.\d{3})*$').hasMatch(raw)
+        : RegExp(r'^\d+([.,]\d{1,2})?$').hasMatch(raw);
+    final value = valid
+        ? _parseDiscount(
+            _rupiah ? raw.replaceAll('.', '') : raw.replaceAll(',', '.'),
+          )
+        : null;
+    if (value != null) {
+      try {
+        final calculation = widget.order
+            .copyWith(orderDiscountAmount: value)
+            .calculation;
+        if (calculation.net < 0) {
+          setState(
+            () => _error = 'Diskon melebihi subtotal setelah diskon item.',
+          );
+          return;
+        }
+        Navigator.pop(context, value);
+        return;
+      } on FormatException {
+        // The amount exceeds the supported monetary precision.
+      }
+    }
+    setState(() => _error = _invalidDiscount);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(12);
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide(color: color),
+    );
+    return Material(
+      color: colors.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            12,
+            16,
+            24 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outline.withValues(alpha: .6),
+                    borderRadius: radius,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Diskon Transaksi (Order)',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Masukkan jumlah potongan harga untuk seluruh pesanan ini.',
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+              const SizedBox(height: 20),
+              Semantics(
+                label: 'Diskon Total',
+                child: TextField(
+                  controller: _input,
+                  keyboardType: TextInputType.numberWithOptions(
+                    decimal: !_rupiah,
+                  ),
+                  inputFormatters: [
+                    if (_rupiah) TextInputFormatter.withFunction(_groupRupiah),
+                  ],
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                  onSubmitted: (_) => _save(),
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Text(
+                        CurrencyFormatter.symbol,
+                        style: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                    ),
+                    prefixIconConstraints: const BoxConstraints(),
+                    filled: true,
+                    fillColor: colors.brightness == Brightness.dark
+                        ? colors.surfaceContainerHighest
+                        : CatalogTheme.background,
+                    enabledBorder: border(colors.outline),
+                    focusedBorder: border(colors.primary),
+                    errorBorder: border(colors.error),
+                    focusedErrorBorder: border(colors.error),
+                    errorText: _error,
+                    errorMaxLines: 3,
+                    errorStyle: TextStyle(color: colors.error),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.onSurface,
+                        side: BorderSide(color: colors.outline),
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(borderRadius: radius),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.primary,
+                        foregroundColor: colors.onPrimary,
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(borderRadius: radius),
                       ),
                       onPressed: _save,
                       child: const Text('Simpan'),

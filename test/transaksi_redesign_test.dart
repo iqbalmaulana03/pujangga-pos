@@ -243,6 +243,82 @@ void main() {
     );
   }
 
+  final orderInput = find.descendant(
+    of: find.byType(BottomSheet).last,
+    matching: find.byType(TextField),
+  );
+
+  testWidgets('order discount follows system theme and preserves edits', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await openCheckout(tester);
+    await addCoffee(tester);
+    await tapText(tester, 'Keranjang');
+    await tapText(tester, 'Tambah Diskon');
+    await tester.enterText(orderInput, '5000');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    final colors = AppTheme.darkScheme;
+    final field = tester.widget<TextField>(orderInput);
+    expect(field.controller!.text, '5.000');
+    expect(field.style!.color, colors.onSurface);
+    expect(field.decoration!.fillColor, colors.surfaceContainerHighest);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: orderInput,
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+    await tapText(tester, 'Simpan');
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expectAmount('Diskon Transaksi', '-Rp5.000');
+    expectAmount('Total', 'Rp22.000');
+    expect(
+      tester.widget<Text>(find.text('-Rp5.000')).style!.color,
+      colors.error,
+    );
+    await tapText(tester, '-Rp5.000');
+    expect(tester.widget<TextField>(orderInput).controller!.text, '5.000');
+    for (final invalid in ['', '-1', 'abc', '1.5', '26000']) {
+      await tester.enterText(orderInput, invalid);
+      await tapText(tester, 'Simpan');
+      expect(
+        tester.widget<TextField>(orderInput).decoration!.errorText,
+        isNotEmpty,
+      );
+    }
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Diskon melebihi subtotal setelah diskon item.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(orderInput).style!.color,
+      isNot(colors.onSurface),
+    );
+    await tapText(tester, 'Batal');
+    expectAmount('Diskon Transaksi', '-Rp5.000');
+    await tapText(tester, '-Rp5.000');
+    await tester.enterText(orderInput, '0');
+    await tapText(tester, 'Simpan');
+    expectAmount('Diskon Transaksi', 'Tambah Diskon');
+    expectAmount('Total', 'Rp27.500');
+  });
+
   final coffeeQuantity = find.byKey(const ValueKey('cart-quantity-kopi'));
   final quantityField = find.widgetWithText(TextField, 'Kuantitas');
 
@@ -279,10 +355,7 @@ void main() {
         of: coffeeQuantity,
         matching: find.byType(Text),
       );
-      expect(
-        tester.widget<Text>(count).style?.color,
-        CatalogTheme.accent,
-      );
+      expect(tester.widget<Text>(count).style?.color, CatalogTheme.accent);
       await editCoffee(tester, '1,2345');
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
@@ -536,11 +609,8 @@ void main() {
       );
       await tapText(tester, 'Terapkan Diskon');
       await tapText(tester, 'Tambah Diskon');
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Diskon Total'),
-        '7000',
-      );
-      await tapText(tester, 'Terapkan Diskon');
+      await tester.enterText(orderInput, '7000');
+      await tapText(tester, 'Simpan');
       expectAmount('Subtotal', 'Rp60.000');
       expectAmount('Total', 'Rp55.000');
       expectAmount('Pajak (10%)', 'Rp5.000');
