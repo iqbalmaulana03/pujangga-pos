@@ -6,6 +6,7 @@ import '../../../../app/router/app_router.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
+import '../../../../core/utils/scaled_arithmetic.dart';
 import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
@@ -230,110 +231,21 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     BuildContext context,
     TransaksiCartItem cartItem,
   ) async {
-    final controller = TextEditingController(
-      text: QuantityFormatter.format(cartItem.quantity),
-    );
-
     final result = await showModalBottomSheet<double>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            24 + MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Ubah Kuantitas ${cartItem.item.name}',
-                style: const TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: CatalogTheme.accent,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Masukkan jumlah barang atau layanan secara manual.',
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 14,
-                  color: CatalogTheme.secondary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: 'Kuantitas',
-                  filled: true,
-                  fillColor: CatalogTheme.background,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: CatalogTheme.accent,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: () {
-                    Navigator.of(context)
-                        .pop(QuantityFormatter.parse(controller.text));
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: CatalogTheme.accent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    'Simpan',
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (_) => _QuantitySheet(cartItem: cartItem),
     );
 
-    if (result != null && result > 0) {
-      ref
-          .read(transaksiControllerProvider.notifier)
-          .setQuantity(cartItem.item.id, result);
-    } else if (result != null && result == 0) {
-      ref
-          .read(transaksiControllerProvider.notifier)
-          .removeItem(cartItem.item.id);
-    }
+    if (!mounted || result == null) return;
+    ref
+        .read(transaksiControllerProvider.notifier)
+        .setQuantity(cartItem.item.id, result);
   }
 
   Future<void> _editOrderDiscount(
@@ -1275,6 +1187,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   ),
                 ),
                 GestureDetector(
+                  key: ValueKey('cart-quantity-${cartItem.item.id}'),
                   onTap: () => _editQuantity(context, cartItem),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1741,6 +1654,133 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               label: const Text('Keranjang'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuantitySheet extends StatefulWidget {
+  const _QuantitySheet({required this.cartItem});
+
+  final TransaksiCartItem cartItem;
+
+  @override
+  State<_QuantitySheet> createState() => _QuantitySheetState();
+}
+
+class _QuantitySheetState extends State<_QuantitySheet> {
+  late final _controller = TextEditingController(
+    text: QuantityFormatter.format(widget.cartItem.quantity),
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final quantity = QuantityFormatter.parse(_controller.text);
+    if (quantity == null) {
+      setState(() {
+        _error =
+            'Masukkan angka mulai dari 0 dengan maksimal tiga angka desimal.';
+      });
+      return;
+    }
+    try {
+      Navigator.of(context).pop(ScaledArithmetic.inputQuantity(quantity));
+    } on FormatException {
+      setState(() => _error = 'Kuantitas melampaui batas yang dapat disimpan.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Ubah Kuantitas ${widget.cartItem.item.name}',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: colors.onSurface,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Masukkan jumlah barang atau layanan secara manual.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _controller,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w600,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Kuantitas',
+                  helperText: 'Isi 0 untuk menghapus item.',
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+                onChanged: (_) {
+                  if (_error != null) setState(() => _error = null);
+                },
+                onSubmitted: (_) => _save(),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.onSurface,
+                        minimumSize: const Size(0, 48),
+                        shape: shape,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: shape,
+                      ),
+                      onPressed: _save,
+                      child: const Text('Simpan'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

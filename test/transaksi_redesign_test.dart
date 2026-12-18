@@ -11,6 +11,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
 import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/app/theme/catalog_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
@@ -241,6 +242,115 @@ void main() {
       findsOneWidget,
     );
   }
+
+  final coffeeQuantity = find.byKey(const ValueKey('cart-quantity-kopi'));
+  final quantityField = find.widgetWithText(TextField, 'Kuantitas');
+
+  Future<void> openCart(WidgetTester tester) async {
+    await openCheckout(tester);
+    await addCoffee(tester);
+    container.read(transaksiControllerProvider.notifier).addItem(_catalog[1]);
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Keranjang');
+  }
+
+  Map<String, double> quantities() => {
+    for (final line
+        in container.read(transaksiControllerProvider).value!.cartItems)
+      line.item.id: line.quantity,
+  };
+
+  Future<void> editCoffee(WidgetTester tester, String text) async {
+    await tester.tap(coffeeQuantity);
+    await tester.pumpAndSettle();
+    await tester.enterText(quantityField, text);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Kuantitas tetap terbaca saat tema berubah dan keyboard terbuka',
+    (tester) async {
+      final platform = tester.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      addTearDown(tester.view.resetViewInsets);
+      platform.platformBrightnessTestValue = Brightness.light;
+      await openCart(tester);
+      final count = find.descendant(
+        of: coffeeQuantity,
+        matching: find.byType(Text),
+      );
+      expect(
+        tester.widget<Text>(count).style?.color,
+        CatalogTheme.accent,
+      );
+      await editCoffee(tester, '1,2345');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Simpan');
+      final error = find.textContaining('maksimal tiga angka desimal');
+      expect(error, findsOneWidget);
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      final dark = AppTheme.dark().colorScheme;
+      expect(tester.widget<Text>(count).style?.color, dark.primary);
+      final field = tester.widget<TextField>(quantityField);
+      expect(field.style?.color, dark.onSurface);
+      expect(field.controller!.text, '1,2345');
+      expect(tester.testTextInput.isVisible, isTrue);
+      for (final target in [
+        quantityField,
+        error,
+        find.text('Batal'),
+        find.text('Simpan'),
+      ]) {
+        expect(tester.getBottomRight(target).dy, lessThanOrEqualTo(500));
+        expect(target.hitTestable(), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+      for (final invalid in ['', '-1', '99999999999999']) {
+        await tester.enterText(quantityField, invalid);
+        await tapText(tester, 'Simpan');
+        expect(
+          tester.widget<TextField>(quantityField).decoration!.errorText,
+          isNotNull,
+        );
+        expect(quantities(), {'kopi': 1, 'roti': 1});
+      }
+      await tester.enterText(quantityField, '2,125');
+      await tapText(tester, 'Simpan');
+      expect(quantities(), {'kopi': 2.125, 'roti': 1});
+    },
+  );
+
+  testWidgets(
+    'Batal, kembali, tombol dan simpan hanya memengaruhi item pilihan',
+    (tester) async {
+      await openCart(tester);
+      final controls = find
+          .ancestor(of: coffeeQuantity, matching: find.byType(Row))
+          .first;
+      for (final icon in [Icons.add, Icons.remove]) {
+        await tester.tap(
+          find.descendant(of: controls, matching: find.byIcon(icon)),
+        );
+        await tester.pumpAndSettle();
+        expect(quantities(), {'kopi': icon == Icons.add ? 2 : 1, 'roti': 1});
+      }
+      await editCoffee(tester, '4');
+      await tapText(tester, 'Batal');
+      expect(quantities(), {'kopi': 1, 'roti': 1});
+      await editCoffee(tester, '3');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(quantities(), {'kopi': 1, 'roti': 1});
+      await editCoffee(tester, '1.5');
+      await tapText(tester, 'Simpan');
+      expect(quantities(), {'kopi': 1.5, 'roti': 1});
+      await editCoffee(tester, '0');
+      await tapText(tester, 'Simpan');
+      expect(quantities(), {'roti': 1});
+    },
+  );
 
   for (final width in [360.0, 720.0, 840.0]) {
     testWidgets('item selection follows system theme at $width dp', (
