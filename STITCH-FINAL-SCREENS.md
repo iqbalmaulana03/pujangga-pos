@@ -116,6 +116,8 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 
 Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak lebar menampilkan kisi dan keranjang berdampingan. Bukti transaksi tampil di cabang Transaksi dengan lima tujuan navigasi utama, serta aksi Transaksi Baru dan Selesai.
 
+- [Transaksi Baru — Pilih Item — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=23a651091d21447d8988d1f786c60e3f)
+
 ### Pemindai bersama
 
 - [Pindai Barcode — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=7df293c3b0ac4a91962d5e7114b804f0) — `7df293c3b0ac4a91962d5e7114b804f0` (#149)
