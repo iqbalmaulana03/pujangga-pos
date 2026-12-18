@@ -112,10 +112,21 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 | --- | --- |
 | Transaksi Baru — Pilih Item | `2e0e24008f444c44ab2bb07d40b04851` |
 | Transaksi Baru — Keranjang dan Pembayaran | `15273389c39e4bbab887e178d4a526f6` |
-| [Transaksi Baru � Keranjang dan Pembayaran (Mode Gelap, #153)](https://stitch.withgoogle.com/projects/10553121625197621191?screen=eaff0704889f4e37afcf91d1fbe9d494) | `eaff0704889f4e37afcf91d1fbe9d494` |
+| [Transaksi — Ubah Kuantitas — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=d8e2e9b03de9405789e7a4e0c0bba295) | `d8e2e9b03de9405789e7a4e0c0bba295` |
+| [Transaksi Baru — Keranjang dan Pembayaran (Mode Gelap, #153)](https://stitch.withgoogle.com/projects/10553121625197621191?screen=eaff0704889f4e37afcf91d1fbe9d494) | `eaff0704889f4e37afcf91d1fbe9d494` |
 | Transaksi Berhasil — Bukti Transaksi | `69f21e7bc6044a96a7426e86e14026e7` |
+| Transaksi — Diskon Item — Mode Gelap | `0e1ba5f0056b46778239ad4af8da8c32` |
+
+Bottom sheet `Diskon Transaksi (Order)` mengikuti tema sistem Android (#152). Gunakan [Transaksi — Diskon Transaksi — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=465e7ec3942a40cfb12d008a983b402e) sebagai acuan untuk input nominal, validasi, serta aksi `Batal` dan `Simpan`.
 
 Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak lebar menampilkan kisi dan keranjang berdampingan. Bukti transaksi tampil di cabang Transaksi dengan lima tujuan navigasi utama, serta aksi Transaksi Baru dan Selesai.
+
+- [Transaksi Baru — Pilih Item — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=23a651091d21447d8988d1f786c60e3f)
+
+### Pemindai bersama
+
+- [Pindai Barcode — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=7df293c3b0ac4a91962d5e7114b804f0) — `7df293c3b0ac4a91962d5e7114b804f0` (#149)
+- Gunakan untuk transaksi, stok, serta form tambah dan edit item. Pertahankan tombol kembali, lampu kilat, ganti kamera, bingkai pemindai, dan instruksi di bagian bawah.
 
 ### Alur Stok
 
