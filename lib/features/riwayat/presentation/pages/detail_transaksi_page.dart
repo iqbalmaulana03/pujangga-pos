@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/dataset_generation.dart';
 import '../../../../core/utils/currency_formatter.dart';
@@ -13,8 +14,14 @@ import '../../../transaksi/domain/entities/transaksi_receipt.dart';
 import '../../../transaksi/presentation/controllers/transaksi_controller.dart';
 import '../controllers/riwayat_controller.dart';
 
-const _positiveInk = Color(0xFF14613E);
-const _positiveBackground = Color(0xFFE7F5ED);
+AppSemanticColors _statusColors(BuildContext context) {
+  final theme = Theme.of(context);
+  return theme.extension<AppSemanticColors>() ??
+      (theme.brightness == Brightness.dark
+          ? AppSemanticColors.dark
+          : AppSemanticColors.light);
+}
+
 const _dangerBackground = Color(0xFFFDE9E8);
 const _controlShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(8)),
@@ -132,17 +139,21 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
         _cancellation == _Cancellation.pending ||
         _cancellation == _Cancellation.unreadable;
 
+    final theme = CatalogTheme.listTheme(context);
+    final background = theme.brightness == Brightness.dark
+        ? theme.scaffoldBackgroundColor
+        : CatalogTheme.background;
     return Theme(
-      data: CatalogTheme.of(context),
+      data: theme,
       child: Builder(
         builder: (context) => Scaffold(
-          backgroundColor: CatalogTheme.background,
+          backgroundColor: background,
           appBar: AppBar(
-            backgroundColor: CatalogTheme.background,
+            backgroundColor: background,
             scrolledUnderElevation: 0,
             titleSpacing: 0,
             leading: BackButton(
-              color: CatalogTheme.secondary,
+              color: context.catalogSecondary,
               onPressed: _returnToHistory,
             ),
             title: const Text(
@@ -224,7 +235,7 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              style: _outlineStyle(),
+                              style: _outlineStyle(context),
                               onPressed: () =>
                                   _showMessage(context, 'Mencetak struk...'),
                               icon: const Icon(Icons.print_outlined, size: 18),
@@ -237,7 +248,7 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: OutlinedButton.icon(
-                              style: _outlineStyle(),
+                              style: _outlineStyle(context),
                               onPressed: () =>
                                   _showMessage(context, 'Membagikan struk...'),
                               icon: const Icon(
@@ -260,9 +271,9 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
           ),
           Container(
             width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: CatalogTheme.divider)),
+            decoration: BoxDecoration(
+              color: context.catalogSurface,
+              border: Border(top: BorderSide(color: context.catalogDivider)),
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -288,7 +299,7 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                             'Status transaksi belum dapat dipastikan.',
                           ),
                           OutlinedButton(
-                            style: _outlineStyle(),
+                            style: _outlineStyle(context),
                             onPressed: _readCancellationStatus,
                             child: const Text('Muat ulang status'),
                           ),
@@ -300,8 +311,9 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                           ],
                           OutlinedButton(
                             style: _outlineStyle(
-                              color: CatalogTheme.danger,
-                              border: CatalogTheme.danger,
+                              context,
+                              color: context.catalogDanger,
+                              border: context.catalogDanger,
                             ),
                             onPressed:
                                 isReloading ||
@@ -316,7 +328,12 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                           children: [
                             Expanded(
                               child: FilledButton(
-                                style: _filledStyle(CatalogTheme.accent),
+                                style: _filledStyle(
+                                  context.catalogAccent,
+                                  foreground: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimary,
+                                ),
                                 onPressed: () =>
                                     context.go(AppRoutes.transaction),
                                 child: const Text(
@@ -328,7 +345,7 @@ class _DetailTransaksiPageState extends ConsumerState<DetailTransaksiPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: OutlinedButton(
-                                style: _outlineStyle(),
+                                style: _outlineStyle(context),
                                 onPressed: _returnToHistory,
                                 child: const Text('Selesai'),
                               ),
@@ -363,7 +380,8 @@ class _ReceiptStatus extends StatelessWidget {
     final isVoided = receipt.status == 'voided';
     final isCompleted = receipt.status == 'completed';
     final hasProducts = receipt.items.any((line) => line.item.isBarang);
-    final color = isVoided ? CatalogTheme.danger : _positiveInk;
+    final colors = _statusColors(context);
+    final status = isVoided ? colors.danger : colors.success;
     final title = switch (receipt.status) {
       'voided' => 'Transaksi Dibatalkan',
       'completed' => 'Pembayaran Berhasil',
@@ -383,15 +401,17 @@ class _ReceiptStatus extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: _statusIcon(
               isVoided ? Icons.cancel_outlined : Icons.check_circle_outline,
-              color,
-              isVoided ? _dangerBackground : _positiveBackground,
+              status.foreground,
+              isVoided && Theme.of(context).brightness == Brightness.light
+                  ? _dangerBackground
+                  : status.background,
             ),
           ),
         Text(
           title,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: isVoided ? color : CatalogTheme.ink,
+            color: isVoided ? status.foreground : context.catalogInk,
             fontSize: 18,
             fontWeight: FontWeight.w800,
           ),
@@ -400,7 +420,7 @@ class _ReceiptStatus extends StatelessWidget {
         Text(
           description,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: CatalogTheme.secondary, fontSize: 13),
+          style: TextStyle(color: context.catalogSecondary, fontSize: 13),
         ),
       ],
     );
@@ -430,35 +450,40 @@ class _ReceiptCard extends StatelessWidget {
     ).format(receipt.createdAt);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: CatalogTheme.divider),
+        color: context.catalogSurface,
+        border: Border.all(color: context.catalogDivider),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _section([
-            _row('Nomor Faktur', receipt.invoiceNumber),
-            _row('Tanggal & Waktu', formattedDate),
-            _row('Metode Pembayaran', _paymentLabel(receipt.paymentMethod)),
+            _row(context, 'Nomor Faktur', receipt.invoiceNumber),
+            _row(context, 'Tanggal & Waktu', formattedDate),
+            _row(
+              context,
+              'Metode Pembayaran',
+              _paymentLabel(receipt.paymentMethod),
+            ),
             if (receipt.employeeName case final employee?) ...[
-              _row('Karyawan', employee),
+              _row(context, 'Karyawan', employee),
               if (receipt.compensationType == 'commission') ...[
                 _row(
+                  context,
                   'Bagi hasil (${receipt.commissionPercent ?? 0}%)',
                   _money(receipt.commissionAmount),
                 ),
-                _row('Cakupan komisi', receipt.commissionScopeLabel),
+                _row(context, 'Cakupan komisi', receipt.commissionScopeLabel),
                 Text(
                   isVoided
                       ? 'Pengeluaran komisi dibatalkan.'
                       : 'Dicatat sebagai pengeluaran komisi karyawan.',
-                  style: const TextStyle(color: CatalogTheme.secondary),
+                  style: TextStyle(color: context.catalogSecondary),
                 ),
               ],
             ],
           ]),
-          const Divider(height: 1, color: CatalogTheme.divider),
+          Divider(height: 1, color: context.catalogDivider),
           _section([
             const Text(
               'Detail Barang',
@@ -468,6 +493,7 @@ class _ReceiptCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: _row(
+                  context,
                   line.item.name,
                   _money(line.lineTotal),
                   details:
@@ -475,34 +501,43 @@ class _ReceiptCard extends StatelessWidget {
                 ),
               ),
           ]),
-          const Divider(height: 1, color: CatalogTheme.divider),
+          Divider(height: 1, color: context.catalogDivider),
           _section([
-            _row('Subtotal', _money(receipt.subtotalAmount)),
+            _row(context, 'Subtotal', _money(receipt.subtotalAmount)),
             if (receipt.itemDiscountAmount > 0)
-              _row('Diskon Item', '−${_money(receipt.itemDiscountAmount)}'),
+              _row(
+                context,
+                'Diskon Item',
+                '−${_money(receipt.itemDiscountAmount)}',
+              ),
             if (receipt.orderDiscountAmount > 0)
               _row(
+                context,
                 'Diskon Transaksi',
                 '−${_money(receipt.orderDiscountAmount)}',
               ),
-            _row('Pajak ($taxPercent%)', _money(receipt.taxAmount)),
-            const Divider(height: 12, color: CatalogTheme.divider),
+            _row(context, 'Pajak ($taxPercent%)', _money(receipt.taxAmount)),
+            Divider(height: 12, color: context.catalogDivider),
             _row(
+              context,
               isVoided ? 'Total Awal' : 'Jumlah Total',
               _money(receipt.totalAmount),
               emphasis: true,
             ),
             if (cashPaid != null) ...[
-              _row('Jumlah Diterima', _money(cashPaid)),
+              _row(context, 'Jumlah Diterima', _money(cashPaid)),
               Container(
                 padding: isVoided
                     ? EdgeInsets.zero
                     : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: isVoided ? Colors.transparent : _positiveBackground,
+                  color: isVoided
+                      ? Colors.transparent
+                      : _statusColors(context).success.background,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: _row(
+                  context,
                   'Kembalian',
                   _money(receipt.changeAmount),
                   positive: !isVoided,
@@ -525,6 +560,7 @@ class _ReceiptCard extends StatelessWidget {
   );
 
   Widget _row(
+    BuildContext context,
     String label,
     String value, {
     String? details,
@@ -532,7 +568,9 @@ class _ReceiptCard extends StatelessWidget {
     bool positive = false,
   }) {
     final standout = emphasis || positive;
-    final color = positive ? _positiveInk : CatalogTheme.ink;
+    final color = positive
+        ? _statusColors(context).success.foreground
+        : context.catalogInk;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -545,7 +583,7 @@ class _ReceiptCard extends StatelessWidget {
                 style: TextStyle(
                   color: standout || details != null
                       ? color
-                      : CatalogTheme.secondary,
+                      : context.catalogSecondary,
                   fontWeight: standout ? FontWeight.w700 : FontWeight.w400,
                   fontSize: emphasis ? 16 : 13,
                 ),
@@ -553,8 +591,8 @@ class _ReceiptCard extends StatelessWidget {
               if (details != null)
                 Text(
                   details,
-                  style: const TextStyle(
-                    color: CatalogTheme.secondary,
+                  style: TextStyle(
+                    color: context.catalogSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -670,6 +708,7 @@ class _CancellationDialogState extends State<_CancellationDialog> {
                 Expanded(
                   child: OutlinedButton(
                     style: _outlineStyle(
+                      context,
                       color: CatalogTheme.ink,
                       border: CatalogTheme.searchBorder,
                     ),
@@ -770,26 +809,34 @@ Widget _statusIcon(IconData icon, Color color, Color background) => Container(
   child: Icon(icon, color: color, size: 24),
 );
 
-ButtonStyle _outlineStyle({
-  Color color = CatalogTheme.accent,
-  Color border = const Color(0xFF8FAEF6),
+ButtonStyle _outlineStyle(
+  BuildContext context, {
+  Color? color,
+  Color? border,
 }) => OutlinedButton.styleFrom(
-  foregroundColor: color,
-  side: BorderSide(color: border),
+  foregroundColor: color ?? context.catalogAccent,
+  side: BorderSide(
+    color:
+        border ??
+        (Theme.of(context).brightness == Brightness.dark
+            ? context.catalogAccent
+            : const Color(0xFF8FAEF6)),
+  ),
   shape: _controlShape,
   minimumSize: _controlSize,
   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
   textStyle: const TextStyle(fontWeight: FontWeight.w700),
 );
 
-ButtonStyle _filledStyle(Color color) => FilledButton.styleFrom(
-  backgroundColor: color,
-  foregroundColor: Colors.white,
-  shape: _controlShape,
-  minimumSize: _controlSize,
-  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-  textStyle: const TextStyle(fontWeight: FontWeight.w700),
-);
+ButtonStyle _filledStyle(Color color, {Color foreground = Colors.white}) =>
+    FilledButton.styleFrom(
+      backgroundColor: color,
+      foregroundColor: foreground,
+      shape: _controlShape,
+      minimumSize: _controlSize,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      textStyle: const TextStyle(fontWeight: FontWeight.w700),
+    );
 
 String _money(double amount) => CurrencyFormatter.format(amount);
 
