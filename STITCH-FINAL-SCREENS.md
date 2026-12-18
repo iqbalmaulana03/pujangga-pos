@@ -118,6 +118,11 @@ Pada layar sempit, keranjang tampil sebagai panel yang dapat digulir. Tata letak
 
 - [Transaksi Baru — Pilih Item — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=23a651091d21447d8988d1f786c60e3f)
 
+### Pemindai bersama
+
+- [Pindai Barcode — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=7df293c3b0ac4a91962d5e7114b804f0) — `7df293c3b0ac4a91962d5e7114b804f0` (#149)
+- Gunakan untuk transaksi, stok, serta form tambah dan edit item. Pertahankan tombol kembali, lampu kilat, ganti kamera, bingkai pemindai, dan instruksi di bagian bawah.
+
 ### Alur Stok
 
 - `Manajemen Stok (Refined)`

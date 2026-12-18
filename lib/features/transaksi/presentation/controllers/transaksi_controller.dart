@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/scaled_arithmetic.dart';
@@ -78,10 +80,14 @@ class TransaksiController extends AsyncNotifier<TransaksiState> {
     if (cachedCatalog.hasError && !cachedCatalog.isLoading) {
       buildRef.invalidate(_checkoutCatalogProvider);
     }
-    buildRef.listen(_checkoutCatalogProvider, (_, catalog) {
-      if (_isCurrentDataset(buildRef, generation)) {
-        _applyCatalog(catalog);
-      }
+    buildRef.listen(_checkoutCatalogProvider, (_, _) {
+      // A catalog revision can be observed while a widget is reading this
+      // controller during build. Publish the latest catalog after that frame.
+      scheduleMicrotask(() {
+        if (_isCurrentDataset(buildRef, generation)) {
+          _applyCatalog(buildRef.read(_checkoutCatalogProvider));
+        }
+      });
     });
     final items = await buildRef.read(_checkoutCatalogProvider.future);
     if (!_isCurrentDataset(buildRef, generation)) return const TransaksiState();
