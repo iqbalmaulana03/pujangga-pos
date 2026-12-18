@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
@@ -54,13 +55,17 @@ class TransaksiBerhasilPage extends ConsumerWidget {
     final isSharing = ref.watch(receiptShareControllerProvider);
     final receipt = receiptAsync.asData?.value;
 
+    final theme = CatalogTheme.listTheme(context);
+    final background = theme.brightness == Brightness.dark
+        ? theme.scaffoldBackgroundColor
+        : CatalogTheme.background;
     return Theme(
-      data: CatalogTheme.of(context),
+      data: theme,
       child: Scaffold(
-        backgroundColor: CatalogTheme.background,
+        backgroundColor: background,
         appBar: AppBar(
-          backgroundColor: CatalogTheme.background,
-          foregroundColor: CatalogTheme.ink,
+          backgroundColor: background,
+          foregroundColor: context.catalogInk,
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
           leading: BackButton(
@@ -121,6 +126,17 @@ class _ReceiptBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final success =
+        (theme.extension<AppSemanticColors>() ??
+                (dark ? AppSemanticColors.dark : AppSemanticColors.light))
+            .success;
+    final actionStyle = OutlinedButton.styleFrom(
+      shape: _actionShape,
+      backgroundColor: dark ? context.catalogSurface : null,
+      padding: dark ? const EdgeInsets.symmetric(horizontal: 8) : null,
+    );
     final cashPaid = receipt.cashPaidAmount;
     final date = DateFormat(
       'd MMM yyyy · HH.mm',
@@ -136,12 +152,15 @@ class _ReceiptBody extends StatelessWidget {
         Center(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: const Color(0xFFE7F5ED),
+              color: success.background,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Padding(
-              padding: EdgeInsets.all(10),
-              child: Icon(Icons.check, color: Color(0xFF14613E)),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Icon(
+                dark ? Icons.check_circle_outline : Icons.check,
+                color: success.foreground,
+              ),
             ),
           ),
         ),
@@ -152,19 +171,19 @@ class _ReceiptBody extends StatelessWidget {
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
-        const Text(
+        Text(
           'Struk telah dibuat',
           textAlign: TextAlign.center,
-          style: TextStyle(color: CatalogTheme.secondary, fontSize: 12),
+          style: TextStyle(color: context.catalogSecondary, fontSize: 12),
         ),
         const SizedBox(height: 12),
         Card(
-          color: Colors.white,
+          color: context.catalogSurface,
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: CatalogTheme.divider),
+            side: BorderSide(color: context.catalogDivider),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -174,7 +193,7 @@ class _ReceiptBody extends StatelessWidget {
                 _ReceiptLine('Nomor Faktur', receipt.invoiceNumber),
                 _ReceiptLine('Tanggal & Waktu', date),
                 _ReceiptLine('Metode Pembayaran', paymentLabel),
-                const Divider(color: CatalogTheme.divider),
+                Divider(color: context.catalogDivider),
                 const Text(
                   'Detail Barang',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
@@ -183,16 +202,17 @@ class _ReceiptBody extends StatelessWidget {
                   _ReceiptLine(
                     item.item.name,
                     CurrencyFormatter.format(item.lineTotal),
+                    isItem: true,
                   ),
                   Text(
                     '${QuantityFormatter.format(item.quantity)} × ${CurrencyFormatter.format(item.unitPrice)}',
-                    style: const TextStyle(
-                      color: CatalogTheme.secondary,
+                    style: TextStyle(
+                      color: context.catalogSecondary,
                       fontSize: 11,
                     ),
                   ),
                 ],
-                const Divider(color: CatalogTheme.divider),
+                Divider(color: context.catalogDivider),
                 _ReceiptLine(
                   'Subtotal',
                   CurrencyFormatter.format(receipt.subtotalAmount),
@@ -212,6 +232,7 @@ class _ReceiptBody extends StatelessWidget {
                   'Pajak',
                   CurrencyFormatter.format(receipt.taxAmount),
                 ),
+                if (dark) Divider(color: context.catalogDivider),
                 _ReceiptLine(
                   'Jumlah Total',
                   CurrencyFormatter.format(receipt.totalAmount),
@@ -226,6 +247,7 @@ class _ReceiptBody extends StatelessWidget {
                     'Kembalian',
                     CurrencyFormatter.format(receipt.changeAmount),
                     emphasis: true,
+                    highlight: dark ? success : null,
                   ),
                 ],
               ],
@@ -244,7 +266,7 @@ class _ReceiptBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                style: OutlinedButton.styleFrom(shape: _actionShape),
+                style: actionStyle,
                 icon: const Icon(Icons.print_outlined, size: 17),
                 label: const Text('Cetak Struk'),
               ),
@@ -253,7 +275,7 @@ class _ReceiptBody extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: onShare,
-                style: OutlinedButton.styleFrom(shape: _actionShape),
+                style: actionStyle,
                 icon: const Icon(Icons.share_outlined, size: 17),
                 label: const Text('Bagikan Struk'),
               ),
@@ -274,9 +296,9 @@ class _ReceiptActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: CatalogTheme.divider)),
+      decoration: BoxDecoration(
+        color: context.catalogSurface,
+        border: Border(top: BorderSide(color: context.catalogDivider)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -293,29 +315,67 @@ class _ReceiptActions extends StatelessWidget {
 }
 
 class _ReceiptLine extends StatelessWidget {
-  const _ReceiptLine(this.label, this.value, {this.emphasis = false});
+  const _ReceiptLine(
+    this.label,
+    this.value, {
+    this.emphasis = false,
+    this.isItem = false,
+    this.highlight,
+  });
 
   final String label;
   final String value;
   final bool emphasis;
+  final bool isItem;
+  final StatusColors? highlight;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final total = dark && emphasis && highlight == null;
+    final double fontSize = total ? 16 : (dark ? 13 : 12);
+    final labelColor =
+        highlight?.foreground ??
+        (dark && !isItem && !total
+            ? context.catalogSecondary
+            : context.catalogInk);
+    return Container(
+      decoration: highlight == null
+          ? null
+          : BoxDecoration(
+              color: highlight!.background,
+              borderRadius: BorderRadius.circular(8),
+            ),
+      padding: EdgeInsets.symmetric(
+        vertical: 3,
+        horizontal: highlight == null ? 0 : 8,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: labelColor,
+                fontSize: fontSize,
+                fontWeight: dark && emphasis ? FontWeight.w700 : null,
+              ),
+            ),
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
-                fontSize: emphasis ? 15 : 12,
+                fontSize: !dark && emphasis ? 15 : fontSize,
                 fontWeight: FontWeight.w700,
-                color: emphasis ? CatalogTheme.accent : CatalogTheme.ink,
+                color:
+                    highlight?.foreground ??
+                    (!dark && emphasis
+                        ? context.catalogAccent
+                        : context.catalogInk),
               ),
             ),
           ),
