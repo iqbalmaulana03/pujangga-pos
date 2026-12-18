@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pujangga_pos/app/app.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
@@ -20,6 +21,7 @@ import 'package:pujangga_pos/features/transaksi/domain/entities/transaksi_submit
 import 'package:sqflite/sqflite.dart';
 
 const _package = 'com.pujanggapos.pujangga_pos.issue97e2e';
+const _switchTheme = bool.fromEnvironment('CANCELLATION_THEME_SWITCH');
 const _productName = 'Kopi Susu Gula Aren';
 const _serviceName = 'Seduh Manual';
 
@@ -59,6 +61,7 @@ void main() {
       container.dispose();
       await database.reset();
       await directory.delete(recursive: true);
+      if (_switchTheme) await screenshots.delete(recursive: true);
     });
 
     final db = await database.database();
@@ -169,12 +172,34 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await binding.convertFlutterSurfaceToImage();
+    if (!_switchTheme) await binding.convertFlutterSurfaceToImage();
 
     Future<void> capture(String frame) async {
       await tester.pumpAndSettle();
+      if (_switchTheme) {
+        final pending = File(p.join(screenshots.path, 'pending_$frame'));
+        await pending.create();
+        debugPrint('E2E158_FRAME:$frame');
+        final deadline = DateTime.now().add(const Duration(seconds: 45));
+        while (await pending.exists() && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          await tester.pump();
+        }
+        expect(await pending.exists(), isFalse, reason: 'ADB capture $frame');
+        return;
+      }
       final bytes = await binding.takeScreenshot(frame);
       await File(p.join(screenshots.path, '$frame.png')).writeAsBytes(bytes);
+    }
+
+    Future<void> expectTheme(Finder finder, Brightness brightness) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      while (DateTime.now().isBefore(deadline)) {
+        await tester.pumpAndSettle();
+        if (Theme.of(tester.element(finder)).brightness == brightness) return;
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      }
+      expect(Theme.of(tester.element(finder)).brightness, brightness);
     }
 
     Future<void> tap(Finder finder) async {
@@ -187,7 +212,7 @@ void main() {
     await expectPersisted(false);
     await tap(find.widgetWithText(NavigationDestination, 'Transaksi'));
     await tap(find.byTooltip('Riwayat Transaksi'));
-      final historyInvoice = find.text(invoice);
+    final historyInvoice = find.text(invoice);
     await tap(historyInvoice);
     expect(find.byType(DetailTransaksiPage), findsOneWidget);
     expect(find.text('Pembayaran Berhasil'), findsOneWidget);
@@ -208,7 +233,24 @@ void main() {
     );
     expect(find.textContaining('laporan penjualan'), findsOneWidget);
     expect(find.text('Pembatalan ini permanen.'), findsOneWidget);
+    if (_switchTheme) {
+      await expectTheme(dialog, Brightness.light);
+      expect(tester.widget<Dialog>(dialog).backgroundColor, Colors.white);
+    }
     await capture('02-konfirmasi');
+    if (_switchTheme) {
+      await expectTheme(dialog, Brightness.dark);
+      expect(
+        tester.widget<Dialog>(dialog).backgroundColor,
+        AppTheme.darkScheme.surface,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text(invoice)),
+        findsOneWidget,
+      );
+      expect(confirm, findsOneWidget);
+      await capture('02b-konfirmasi-gelap');
+    }
     await tap(find.widgetWithText(OutlinedButton, 'Tutup'));
     expect(dialog, findsNothing);
     await expectPersisted(false);
@@ -232,6 +274,12 @@ void main() {
     );
     await expectPersisted(false);
     await capture('03-gagal');
+    if (_switchTheme) {
+      final failure = find.text('Pembatalan gagal');
+      await expectTheme(failure, Brightness.light);
+      await capture('03b-gagal-terang');
+      await expectTheme(failure, Brightness.dark);
+    }
     debugPrint(
       'E2E97_FAILURE: SQLite rollback preserved invoice, stock and sales',
     );
@@ -249,6 +297,12 @@ void main() {
     expect(cancel, findsNothing);
     await expectPersisted(true);
     await capture('04-berhasil');
+    if (_switchTheme) {
+      final success = find.text('Transaksi Dibatalkan');
+      await expectTheme(success, Brightness.light);
+      await capture('04b-berhasil-terang');
+      await expectTheme(success, Brightness.dark);
+    }
 
     await tap(find.widgetWithText(OutlinedButton, 'Selesai'));
     expect(historyInvoice, findsOneWidget);
