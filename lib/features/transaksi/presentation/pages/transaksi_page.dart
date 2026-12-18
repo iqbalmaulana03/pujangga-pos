@@ -148,12 +148,14 @@ class TransaksiPage extends ConsumerStatefulWidget {
 
 class _TransaksiPageState extends ConsumerState<TransaksiPage> {
   final _searchController = TextEditingController();
+  final _cashFocus = FocusNode();
   final _cashController = TextEditingController();
   final _submitError = ValueNotifier<String?>(null);
 
   @override
   void dispose() {
     _searchController.dispose();
+    _cashFocus.dispose();
     _cashController.dispose();
     _submitError.dispose();
     super.dispose();
@@ -1187,6 +1189,24 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
   );
 
   Widget _buildCartCheckoutSummary(TransaksiState state) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final success =
+        (theme.extension<AppSemanticColors>() ?? AppSemanticColors.dark)
+            .success;
+    final quickCashStyle = dark
+        ? _quickCashStyle.copyWith(
+            backgroundColor: WidgetStatePropertyAll(context.catalogControl),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? null
+                  : context.catalogSelectedText,
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(color: context.catalogOutline),
+            ),
+          )
+        : _quickCashStyle;
     final isCash = state.paymentMethod == 'tunai';
     final taxPercent =
         ref.watch(appSettingsProvider).asData?.value.defaultTaxPercent ?? 0;
@@ -1367,9 +1387,20 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                       ),
                       decoration: BoxDecoration(
                         color: state.paymentMethod == entry.key
-                            ? context.catalogAccent
-                            : context.catalogSelection,
-                        borderRadius: BorderRadius.circular(12),
+                            ? (dark
+                                  ? context.catalogSelection
+                                  : context.catalogAccent)
+                            : (dark
+                                  ? context.catalogControl
+                                  : context.catalogSelection),
+                        border: dark
+                            ? Border.all(
+                                color: state.paymentMethod == entry.key
+                                    ? context.catalogAccent
+                                    : context.catalogOutline,
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(dark ? 7 : 12),
                       ),
                       child: Text(
                         entry.value,
@@ -1380,8 +1411,8 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                               ? FontWeight.bold
                               : FontWeight.normal,
                           color: state.paymentMethod == entry.key
-                              ? (_isDark
-                                    ? Theme.of(context).colorScheme.onPrimary
+                              ? (dark
+                                    ? context.catalogSelectedText
                                     : Colors.white)
                               : context.catalogSecondary,
                         ),
@@ -1405,12 +1436,25 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               ),
             ),
             const SizedBox(height: 6),
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: _background,
-                borderRadius: BorderRadius.circular(12),
+            ListenableBuilder(
+              listenable: _cashFocus,
+              builder: (context, child) => Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? context.catalogControl
+                      : CatalogTheme.background,
+                  border: _cashFocus.hasFocus || dark
+                      ? Border.all(
+                          color: _cashFocus.hasFocus
+                              ? context.catalogAccent
+                              : context.catalogOutline,
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: child,
               ),
               child: Row(
                 children: [
@@ -1426,6 +1470,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
+                      focusNode: _cashFocus,
                       controller: _cashController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
@@ -1472,21 +1517,33 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
               children: [
                 OutlinedButton(
                   onPressed: validTotal ? () => _setCashPaid(exact) : null,
-                  style: _quickCashStyle,
+                  style: quickCashStyle,
                   child: const Text('Uang Pas'),
                 ),
                 for (final amount in cashOptions)
                   OutlinedButton(
                     onPressed: () => _setCashPaid(amount),
-                    style: _quickCashStyle,
+                    style: quickCashStyle,
                     child: Text(_formatAmount(amount)),
                   ),
               ],
             ),
-            _buildCalculationRow(
-              'Kembalian',
-              _formatAmount(state.changeAmount.clamp(0, double.infinity)),
-              textColor: context.catalogAccent,
+            Container(
+              padding: dark
+                  ? const EdgeInsets.symmetric(horizontal: 8, vertical: 1)
+                  : null,
+              decoration: dark
+                  ? BoxDecoration(
+                      color: success.background,
+                      borderRadius: BorderRadius.circular(7),
+                    )
+                  : null,
+              child: _buildCalculationRow(
+                'Kembalian',
+                _formatAmount(state.changeAmount.clamp(0, double.infinity)),
+                labelColor: dark ? success.foreground : null,
+                textColor: dark ? success.foreground : context.catalogAccent,
+              ),
             ),
           ],
         ],
@@ -1498,6 +1555,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
     String label,
     String value, {
     Color? textColor,
+    Color? labelColor,
     bool isAction = false,
     VoidCallback? onTap,
   }) {
@@ -1511,7 +1569,7 @@ class _TransaksiPageState extends ConsumerState<TransaksiPage> {
             style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 12,
-              color: context.catalogSecondary,
+              color: labelColor ?? context.catalogSecondary,
             ),
           ),
           Flexible(

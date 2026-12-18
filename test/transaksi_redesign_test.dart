@@ -12,6 +12,7 @@ import 'package:pujangga_pos/app/router/app_router.dart';
 import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/app/theme/catalog_theme.dart';
+import 'package:pujangga_pos/features/karyawan/domain/entities/employee.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
@@ -153,6 +154,7 @@ void main() {
   Future<void> openCheckout(
     WidgetTester tester, {
     double width = 360,
+    List<Employee> employees = const [],
     List<TransaksiItem> catalog = _catalog,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -165,7 +167,7 @@ void main() {
       overrides: [
         transactionRepositoryProvider.overrideWithValue(repository),
         businessProfileProvider.overrideWith((ref) async => null),
-        activeEmployeesProvider.overrideWith((ref) async => []),
+        activeEmployeesProvider.overrideWith((ref) async => employees),
         appSettingsProvider.overrideWith(
           (ref) async => const AppSettings(
             currencyCode: 'IDR',
@@ -240,6 +242,121 @@ void main() {
     expect(
       find.descendant(of: row, matching: find.text(amount)),
       findsOneWidget,
+    );
+  }
+
+  for (final width in [360.0, 720.0]) {
+    testWidgets(
+      'cash checkout keeps input across Android theme changes at $width dp',
+      (tester) async {
+        final platform = tester.binding.platformDispatcher;
+        addTearDown(platform.clearPlatformBrightnessTestValue);
+        platform.platformBrightnessTestValue = Brightness.light;
+        await openCheckout(
+          tester,
+          width: width,
+          employees: [
+            Employee(
+              id: 7,
+              name: 'Kasir Uji',
+              isActive: true,
+              compensationType: 'salary',
+              effectiveFrom: DateTime(2026),
+            ),
+          ],
+        );
+        await addCoffee(tester);
+        if (width < 720) await tapText(tester, 'Keranjang');
+        await tapText(tester, 'Tanpa karyawan');
+        await tapText(tester, 'Kasir Uji');
+        await tester.ensureVisible(cashInput);
+        await tester.enterText(cashInput, '20000');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(cashInput).style!.color,
+          CatalogTheme.ink,
+        );
+        final focus = tester.widget<TextField>(cashInput).focusNode!;
+        expect(focus.hasFocus, isTrue);
+        final scroll = Scrollable.of(tester.element(cashInput)).position;
+        final offset = scroll.pixels;
+        platform.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+        final field = tester.widget<TextField>(cashInput);
+        expect(field.controller!.text, '20000');
+        expect(field.style!.color, AppTheme.darkScheme.onSurface);
+        expect(field.focusNode, same(focus));
+        expect(focus.hasFocus, isTrue);
+        expect(scroll.pixels, offset);
+        final inputBox =
+            tester
+                    .widget<Container>(
+                      find
+                          .ancestor(
+                            of: cashInput,
+                            matching: find.byType(Container),
+                          )
+                          .first,
+                    )
+                    .decoration!
+                as BoxDecoration;
+        expect(
+          (inputBox.border! as Border).top.color,
+          AppTheme.darkScheme.primary,
+        );
+        final exactCash = tester.widget<OutlinedButton>(
+          find.widgetWithText(OutlinedButton, 'Uang Pas'),
+        );
+        expect(
+          exactCash.style!.backgroundColor!.resolve({}),
+          AppTheme.darkScheme.surfaceContainerHighest,
+        );
+        expect(find.text('Kasir Uji'), findsOneWidget);
+        expectAmount('Pajak (10%)', 'Rp2.500');
+        expectAmount('Total', 'Rp27.500');
+        expect(
+          tester.widget<Text>(find.text('Tunai')).style!.color,
+          tester.element(cashInput).catalogSelectedText,
+        );
+        expect(
+          tester
+              .widget<Text>(
+                find.text(
+                  'Nominal pembayaran harus valid dan mencukupi total.',
+                ),
+              )
+              .style!
+              .color,
+          AppTheme.darkScheme.error,
+        );
+        expect(tester.widget<FilledButton>(payButton).onPressed, isNull);
+        expect(repository.requests, isEmpty);
+        await tapText(tester, 'Uang Pas');
+        expect(field.controller!.text, '27500');
+        expectAmount('Kembalian', 'Rp0');
+        expect(tester.widget<FilledButton>(payButton).onPressed, isNotNull);
+        await tester.enterText(cashInput, '50000');
+        await tester.pumpAndSettle();
+        expectAmount('Kembalian', 'Rp22.500');
+        expect(
+          tester.widget<Text>(find.text('Rp22.500')).style!.color,
+          AppSemanticColors.dark.success.foreground,
+        );
+        platform.platformBrightnessTestValue = Brightness.light;
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(cashInput).style!.color,
+          CatalogTheme.ink,
+        );
+        expectAmount('Kembalian', 'Rp22.500');
+        platform.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+        await tapText(tester, 'Proses Pembayaran');
+        expect(repository.requests.single.employeeId, 7);
+        expect(repository.requests.single.cashPaidAmount, 50000);
+        expect(find.text('Pembayaran Berhasil'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
     );
   }
 

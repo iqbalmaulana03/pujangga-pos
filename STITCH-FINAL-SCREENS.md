@@ -113,6 +113,7 @@ Gunakan frame Produk sebagai acuan visual bersama, termasuk render 360 × 800 dp
 | Transaksi Baru — Pilih Item | `2e0e24008f444c44ab2bb07d40b04851` |
 | Transaksi Baru — Keranjang dan Pembayaran | `15273389c39e4bbab887e178d4a526f6` |
 | [Transaksi — Ubah Kuantitas — Mode Gelap](https://stitch.withgoogle.com/projects/10553121625197621191?screen=d8e2e9b03de9405789e7a4e0c0bba295) | `d8e2e9b03de9405789e7a4e0c0bba295` |
+| [Transaksi Baru — Keranjang dan Pembayaran (Mode Gelap, #153)](https://stitch.withgoogle.com/projects/10553121625197621191?screen=eaff0704889f4e37afcf91d1fbe9d494) | `eaff0704889f4e37afcf91d1fbe9d494` |
 | Transaksi Berhasil — Bukti Transaksi | `69f21e7bc6044a96a7426e86e14026e7` |
 | Transaksi — Diskon Item — Mode Gelap | `0e1ba5f0056b46778239ad4af8da8c32` |
 
