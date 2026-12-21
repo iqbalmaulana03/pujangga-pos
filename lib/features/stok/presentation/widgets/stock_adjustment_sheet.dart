@@ -17,22 +17,10 @@ class StockAdjustmentSheet extends ConsumerStatefulWidget {
   final StockItem item;
 
   static Future<void> show(BuildContext context, StockItem item) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      isDismissible: false,
-      enableDrag: false,
-      showDragHandle: false,
-      requestFocus: false,
-      constraints: const BoxConstraints(maxWidth: double.infinity),
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-      ),
-      builder: (context) => Theme(
-        data: CatalogTheme.of(context),
-        child: StockAdjustmentSheet._(item: item),
+    final saved = await Navigator.of(context).push(
+      _StockAdjustmentRoute(
+        localizations: MaterialLocalizations.of(context),
+        builder: (_) => StockAdjustmentSheet._(item: item),
       ),
     );
     if (saved == true && context.mounted) {
@@ -47,12 +35,58 @@ class StockAdjustmentSheet extends ConsumerStatefulWidget {
       _StockAdjustmentSheetState();
 }
 
+class _StockAdjustmentRoute extends ModalBottomSheetRoute<bool> {
+  _StockAdjustmentRoute({
+    required MaterialLocalizations localizations,
+    required super.builder,
+  }) : super(
+         isScrollControlled: true,
+         useSafeArea: true,
+         isDismissible: false,
+         enableDrag: false,
+         showDragHandle: false,
+         requestFocus: false,
+         constraints: const BoxConstraints(maxWidth: double.infinity),
+         barrierLabel: localizations.scrimLabel,
+       );
+
+  // Read the live theme because showModalBottomSheet captures the scrim color.
+  @override
+  Color get barrierColor =>
+      Theme.of(navigator!.context).bottomSheetTheme.modalBarrierColor ??
+      Colors.black54;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final theme = CatalogTheme.listTheme(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Theme(
+      data: theme.copyWith(
+        bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+          modalBackgroundColor: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+            side: isDark
+                ? BorderSide(color: theme.colorScheme.outlineVariant)
+                : BorderSide.none,
+          ),
+        ),
+      ),
+      child: super.buildPage(context, animation, secondaryAnimation),
+    );
+  }
+}
+
 class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
   static const _outline = OutlineInputBorder(
     borderRadius: BorderRadius.all(Radius.circular(8)),
     borderSide: BorderSide(color: CatalogTheme.searchBorder),
   );
-  static const _inputDecoration = InputDecoration(
+  static const _lightInputDecoration = InputDecoration(
     filled: false,
     border: _outline,
     enabledBorder: _outline,
@@ -81,6 +115,37 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
+    final titleStyle = StockStyle.title.copyWith(color: colors.onSurface);
+    final secondaryStyle = StockStyle.secondaryText.copyWith(
+      color: colors.onSurfaceVariant,
+      fontSize: 13,
+    );
+    final outline = isDark ? colors.outline : CatalogTheme.searchBorder;
+    final inputDecoration = isDark
+        ? _lightInputDecoration.copyWith(
+            filled: true,
+            border: _inputBorder(outline),
+            enabledBorder: _inputBorder(outline),
+            focusedBorder: _inputBorder(colors.primary, width: 1.4),
+            errorBorder: _inputBorder(colors.error),
+            focusedErrorBorder: _inputBorder(colors.error, width: 1.4),
+          )
+        : _lightInputDecoration;
+    final labelStyle = isDark
+        ? TextStyle(
+            color: colors.onSurfaceVariant,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          )
+        : null;
+    const controlRadius = BorderRadius.all(Radius.circular(8));
+    final summaryDecoration = BoxDecoration(
+      color: isDark ? colors.surfaceContainerHighest : StockStyle.background,
+      border: Border.all(color: outline),
+      borderRadius: controlRadius,
+    );
     final item = widget.item;
     final unit = stockUnitLabel(item.unitLabel);
     final isSetBalance = _adjustmentType == 'set_balance';
@@ -116,7 +181,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                       width: 36,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: CatalogTheme.searchBorder,
+                        color: outline,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -129,13 +194,13 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                           header: true,
                           child: Text(
                             'Sesuaikan Stok',
-                            style: StockStyle.title.copyWith(fontSize: 20),
+                            style: titleStyle.copyWith(fontSize: 20),
                           ),
                         ),
                       ),
                       IconButton(
                         tooltip: 'Tutup penyesuaian stok',
-                        color: StockStyle.secondary,
+                        color: colors.onSurfaceVariant,
                         onPressed: _isSubmitting
                             ? null
                             : () => Navigator.of(context).pop(),
@@ -144,21 +209,26 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(item.name, style: StockStyle.title),
+                  Text(item.name, style: titleStyle),
                   const SizedBox(height: 4),
                   Text(
                     'Stok saat ini: ${stockQuantityWithUnit(item.currentStock, item.unitLabel)}',
-                    style: StockStyle.secondaryText.copyWith(fontSize: 13),
+                    style: secondaryStyle,
                   ),
                   const SizedBox(height: 16),
-                  const Divider(height: 1, color: StockStyle.line),
+                  Divider(
+                    height: 1,
+                    color: isDark ? colors.outlineVariant : StockStyle.line,
+                  ),
                   const SizedBox(height: 16),
-                  const Text('Jenis penyesuaian'),
+                  Text('Jenis penyesuaian', style: labelStyle),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
                     initialValue: _adjustmentType,
                     isExpanded: true,
-                    decoration: _inputDecoration,
+                    decoration: inputDecoration,
+                    dropdownColor: isDark ? colors.surface : null,
+                    iconEnabledColor: isDark ? colors.onSurfaceVariant : null,
                     items: const [
                       DropdownMenuItem(
                         value: 'manual_add',
@@ -185,7 +255,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                           }),
                   ),
                   const SizedBox(height: 16),
-                  Text(quantityLabel),
+                  Text(quantityLabel, style: labelStyle),
                   const SizedBox(height: 6),
                   Row(
                     spacing: 8,
@@ -201,7 +271,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                               decimal: true,
                               signed: isSetBalance,
                             ),
-                            decoration: _inputDecoration.copyWith(
+                            decoration: inputDecoration.copyWith(
                               errorText: _quantityEdited ? input.error : null,
                             ),
                             onChanged: (_) => setState(() {
@@ -220,12 +290,12 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                           horizontal: 12,
                           vertical: 13,
                         ),
-                        decoration: _summaryDecoration,
+                        decoration: summaryDecoration,
                         child: Text(
                           unit,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: StockStyle.secondary,
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -238,7 +308,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                         horizontal: 14,
                         vertical: 10,
                       ),
-                      decoration: _summaryDecoration,
+                      decoration: summaryDecoration,
                       child: LayoutBuilder(
                         builder: (context, constraints) => Row(
                           spacing: 8,
@@ -246,9 +316,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                             Expanded(
                               child: Text(
                                 'Stok setelah penyesuaian',
-                                style: StockStyle.secondaryText.copyWith(
-                                  fontSize: 13,
-                                ),
+                                style: secondaryStyle,
                               ),
                             ),
                             ConstrainedBox(
@@ -261,7 +329,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                                     : '${QuantityFormatter.format(item.currentStock)} → '
                                           '${nextStock == null ? '—' : stockQuantityWithUnit(nextStock, item.unitLabel)}',
                                 textAlign: TextAlign.end,
-                                style: StockStyle.title.copyWith(
+                                style: titleStyle.copyWith(
                                   fontFeatures: StockStyle.numbers,
                                 ),
                               ),
@@ -272,7 +340,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  const Text('Catatan (opsional)'),
+                  Text('Catatan (opsional)', style: labelStyle),
                   const SizedBox(height: 6),
                   Semantics(
                     label: 'Catatan (opsional)',
@@ -282,10 +350,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                       minLines: 2,
                       maxLines: 4,
                       decoration: isReduction
-                          ? _inputDecoration.copyWith(
+                          ? inputDecoration.copyWith(
                               hintText: 'Tambahkan catatan penyesuaian...',
                             )
-                          : _inputDecoration,
+                          : inputDecoration,
                     ),
                   ),
                   if (settings?.hasError == true)
@@ -310,7 +378,7 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 48),
                       shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(8)),
+                        borderRadius: controlRadius,
                       ),
                     ),
                     onPressed: _isSubmitting || quantity == null
@@ -329,11 +397,10 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     );
   }
 
-  static final _summaryDecoration = BoxDecoration(
-    color: StockStyle.background,
-    border: Border.all(color: CatalogTheme.searchBorder),
-    borderRadius: BorderRadius.circular(8),
-  );
+  OutlineInputBorder _inputBorder(Color color, {double width = 1}) =>
+      _outline.copyWith(
+        borderSide: BorderSide(color: color, width: width),
+      );
 
   ({double? quantity, double? nextStock, String? error}) _readQuantity({
     required bool? allowNegativeStock,
