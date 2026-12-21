@@ -89,9 +89,10 @@ class StokController extends AsyncNotifier<StokState> {
     state = AsyncData(_buildState(current, categoryFilter: value));
   }
 
-  Future<void> refresh() => ref
-      .refresh(stokControllerProvider.future)
-      .then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  Future<void> refresh() {
+    ref.invalidateSelf();
+    return future.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  }
 
   Future<void> submitAdjustment(StockAdjustmentRequest request) async {
     // The detail route can submit an adjustment without mounting the stock list.
