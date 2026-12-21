@@ -451,6 +451,96 @@ void main() {
     },
   );
 
+  for (final initialBrightness in Brightness.values) {
+    testWidgets('panel tambah stok mengikuti tema dari $initialBrightness', (
+      tester,
+    ) async {
+      final dispatcher = tester.binding.platformDispatcher;
+      dispatcher.platformBrightnessTestValue = initialBrightness;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+
+      final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+      await _openAdjustment(tester, repository);
+
+      final sheet = find.byType(StockAdjustmentSheet);
+      final sheetState = tester.state(sheet);
+      final preview = find.text('3 → 7 pak');
+      final save = await _fillAdjustment(tester);
+      final noteEditable = find.descendant(
+        of: _adjustmentFields.last,
+        matching: find.byType(EditableText),
+      );
+
+      for (final brightness in [
+        initialBrightness,
+        initialBrightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        initialBrightness,
+      ]) {
+        dispatcher.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+
+        final dark = brightness == Brightness.dark;
+        final theme = Theme.of(tester.element(sheet));
+        final sheetMaterial = find.ancestor(
+          of: sheet,
+          matching: find.byType(Material),
+        );
+        expect(tester.state(sheet), same(sheetState));
+        expect(theme.brightness, brightness);
+        expect(
+          tester.widget<Material>(sheetMaterial.first).color,
+          dark ? const Color(0xFF19232E) : Colors.white,
+        );
+        expect(
+          tester.widget<ModalBarrier>(find.byType(ModalBarrier).last).color,
+          Colors.black.withValues(alpha: dark ? 0.65 : 0.54),
+        );
+
+        final quantity = tester.widget<TextField>(_adjustmentFields.first);
+        final decoration = quantity.decoration!.applyDefaults(
+          theme.inputDecorationTheme,
+        );
+        expect(decoration.filled, dark);
+        expect(
+          decoration.enabledBorder!.borderSide.color,
+          dark ? const Color(0xFF6B8095) : const Color(0xFFC8D0D4),
+        );
+        if (dark) expect(decoration.fillColor, const Color(0xFF202D3A));
+        expect(quantity.controller!.text, '4');
+        final note = tester.widget<EditableText>(noteEditable);
+        expect(note.controller.text, '  Restok pemasok  ');
+        expect(note.focusNode.hasFocus, isTrue);
+        expect(
+          tester.widget<Text>(preview).style!.color,
+          dark ? const Color(0xFFEDF3F9) : StockStyle.ink,
+        );
+        final buttonMaterial = tester.widget<Material>(
+          find.descendant(of: save, matching: find.byType(Material)),
+        );
+        expect(
+          buttonMaterial.color,
+          dark ? const Color(0xFF9BB9FF) : StockStyle.primary,
+        );
+        expect(
+          buttonMaterial.textStyle!.color,
+          dark ? const Color(0xFF102343) : Colors.white,
+        );
+      }
+      expect(repository.requests, isEmpty);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(repository.requests, hasLength(1));
+      expect(sheet, findsNothing);
+      expect(find.text('7 pak'), findsOneWidget);
+      expect(find.text('Tambah stok manual'), findsOneWidget);
+      expect(preview, findsOneWidget);
+      expect(find.text('Restok pemasok'), findsOneWidget);
+    });
+  }
+
   testWidgets('histori gagal dan kosong tetap terbaca dan dapat dimuat ulang', (
     tester,
   ) async {
