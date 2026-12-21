@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/quantity_formatter.dart';
@@ -117,6 +118,11 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final colors = theme.colorScheme;
+    final isReduction = _adjustmentType == 'manual_reduce';
+    final isDarkReduction = isDark && isReduction;
+    final disabledSaveColors = isDarkReduction
+        ? theme.extension<AppSemanticColors>()?.neutral
+        : null;
     final titleStyle = StockStyle.title.copyWith(color: colors.onSurface);
     final secondaryStyle = StockStyle.secondaryText.copyWith(
       color: colors.onSurfaceVariant,
@@ -149,7 +155,6 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     final item = widget.item;
     final unit = stockUnitLabel(item.unitLabel);
     final isSetBalance = _adjustmentType == 'set_balance';
-    final isReduction = _adjustmentType == 'manual_reduce';
     final settings = isReduction ? ref.watch(appSettingsProvider) : null;
     final quantityLabel = isSetBalance ? 'Stok akhir' : 'Jumlah penyesuaian';
     final input = _readQuantity(
@@ -273,6 +278,9 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                             ),
                             decoration: inputDecoration.copyWith(
                               errorText: _quantityEdited ? input.error : null,
+                              errorStyle: isDarkReduction
+                                  ? TextStyle(color: colors.error)
+                                  : null,
                             ),
                             onChanged: (_) => setState(() {
                               _quantityEdited = true;
@@ -308,7 +316,11 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                         horizontal: 14,
                         vertical: 10,
                       ),
-                      decoration: summaryDecoration,
+                      decoration: isDarkReduction
+                          ? summaryDecoration.copyWith(
+                              border: Border.all(color: colors.outlineVariant),
+                            )
+                          : summaryDecoration,
                       child: LayoutBuilder(
                         builder: (context, constraints) => Row(
                           spacing: 8,
@@ -377,6 +389,8 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 48),
+                      disabledBackgroundColor: disabledSaveColors?.background,
+                      disabledForegroundColor: disabledSaveColors?.foreground,
                       shape: const RoundedRectangleBorder(
                         borderRadius: controlRadius,
                       ),
