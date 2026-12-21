@@ -341,6 +341,98 @@ void main() {
     });
   }
 
+  for (final initialBrightness in Brightness.values) {
+    testWidgets('panel kurangi stok mengikuti tema dari $initialBrightness', (
+      tester,
+    ) async {
+      final dispatcher = tester.binding.platformDispatcher;
+      dispatcher.platformBrightnessTestValue = initialBrightness;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+
+      final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
+      await _openReduction(tester, repository);
+      final sheet = find.byType(StockAdjustmentSheet);
+      final sheetState = tester.state(sheet);
+      final quantity = _adjustmentFields.first;
+      final note = find.descendant(
+        of: _adjustmentFields.last,
+        matching: find.byType(EditableText),
+      );
+      final save = await _fillAdjustment(
+        tester,
+        quantity: '5',
+        note: 'Kemasan rusak',
+      );
+      const error = 'Jumlah melebihi stok yang tersedia (3 pak).';
+
+      for (final brightness in [
+        initialBrightness,
+        initialBrightness == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+        initialBrightness,
+      ]) {
+        dispatcher.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+
+        expect(tester.state(sheet), same(sheetState));
+        expect(Theme.of(tester.element(sheet)).brightness, brightness);
+        expect(find.text('Kurangi stok'), findsOneWidget);
+        expect(tester.widget<TextField>(quantity).controller!.text, '5');
+        expect(
+          tester.widget<EditableText>(note).controller.text,
+          'Kemasan rusak',
+        );
+        expect(tester.widget<EditableText>(note).focusNode.hasFocus, isTrue);
+        expect(find.text(error), findsOneWidget);
+        expect(find.text('—'), findsOneWidget);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull);
+
+        if (brightness == Brightness.dark) {
+          final decoration = tester.widget<TextField>(quantity).decoration!;
+          const errorColor = Color(0xFFFFB4C0);
+          expect(decoration.errorStyle!.color, errorColor);
+          expect(decoration.errorBorder!.borderSide.color, errorColor);
+          expect(decoration.focusedErrorBorder!.borderSide.color, errorColor);
+          final button = tester.widget<Material>(
+            find.descendant(of: save, matching: find.byType(Material)),
+          );
+          expect(button.color, const Color(0xFF303B48));
+          expect(button.textStyle!.color, const Color(0xFFCFD9E5));
+        }
+      }
+      expect(repository.requests, isEmpty);
+      expect(repository.movements, isEmpty);
+
+      await tester.enterText(quantity, '1');
+      await tester.pumpAndSettle();
+      final preview = find.text('3 → 2 pak');
+      expect(preview, findsOneWidget);
+      expect(find.text(error), findsNothing);
+      if (initialBrightness == Brightness.dark) {
+        final summary = tester.widget<Container>(
+          find.ancestor(of: preview, matching: find.byType(Container)).first,
+        );
+        expect(
+          (summary.decoration! as BoxDecoration).border,
+          Border.all(color: const Color(0xFF354454)),
+        );
+      }
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      expect(repository.requests.single.adjustmentType, 'manual_reduce');
+      expect(repository.movements.single.quantityChange, -1);
+      expect(sheet, findsNothing);
+      expect(find.text('2 pak'), findsOneWidget);
+      expect(find.text('Kurangi stok manual'), findsOneWidget);
+      expect(preview, findsOneWidget);
+      expect(find.text('Kemasan rusak'), findsOneWidget);
+    });
+  }
+
   testWidgets('kurangi stok memvalidasi jumlah dan batas stok', (tester) async {
     final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
     await _openReduction(tester, repository);
@@ -378,6 +470,9 @@ void main() {
   testWidgets('kurangi stok menyimpan saldo minus dengan satu pengiriman', (
     tester,
   ) async {
+    final dispatcher = tester.binding.platformDispatcher;
+    dispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(dispatcher.clearPlatformBrightnessTestValue);
     final repository = _AdjustmentRepository(_item('1', 'Kopi Arabika', 3));
     final write = Completer<void>();
     repository.pendingWrite = write.future;
