@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
 import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
@@ -23,6 +25,132 @@ import 'package:pujangga_pos/features/stok/presentation/stock_style.dart';
 import 'package:pujangga_pos/features/stok/presentation/widgets/stock_adjustment_sheet.dart';
 
 void main() {
+  testWidgets('dialog barcode mengikuti tema dan menyimpan jumlah desimal', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final repository = _AdjustmentRepository(
+      _item('1', 'Kopi Arabika', 3, sku: 'SKU-014', barcode: '12345'),
+    );
+    _mockStockScanner(tester);
+    await _pumpStock(tester, repository: repository);
+    await _openStockScanner(tester);
+    await _scanStockBarcode(tester, '12345');
+
+    final dialog = find.byType(AlertDialog);
+    final field = find.descendant(of: dialog, matching: find.byType(TextField));
+    final editor = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    final confirm = find.widgetWithText(FilledButton, 'Tambah');
+    const stockLabel = 'Bahan Baku • SKU-014 • Stok saat ini: 3 pak';
+    final name = find.descendant(
+      of: dialog,
+      matching: find.text('Kopi Arabika'),
+    );
+    final controller = tester.widget<EditableText>(editor).controller;
+    final focus = tester.widget<EditableText>(editor).focusNode;
+    expect(controller.text, isEmpty);
+    for (final quantity in ['', '0', '1,2345']) {
+      await tester.enterText(field, quantity);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(dialog, findsOneWidget);
+      expect(repository.requests, isEmpty);
+    }
+
+    await tester.enterText(field, '2,5');
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 420 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    for (final theme in [AppTheme.light(), AppTheme.dark(), AppTheme.light()]) {
+      platform.platformBrightnessTestValue = theme.brightness;
+      await tester.pumpAndSettle();
+      final colors = theme.colorScheme;
+      expect(
+        tester.widget<AlertDialog>(dialog).backgroundColor,
+        colors.surface,
+      );
+      expect(find.text(stockLabel), findsOneWidget);
+      expect(find.text('Jumlah Tambah'), findsOneWidget);
+      final input = tester.widget<TextField>(field);
+      expect(input.decoration!.suffixText, 'pak');
+      _expectStockContrast(
+        tester.widget<Text>(name).style!.color!,
+        colors.surface,
+      );
+      _expectStockContrast(colors.onSurfaceVariant, colors.surface);
+      _expectStockContrast(
+        input.style!.color!,
+        theme.inputDecorationTheme.fillColor!,
+      );
+      _expectStockContrast(colors.onPrimary, colors.primary);
+      expect(tester.widget<EditableText>(editor).controller, same(controller));
+      expect(tester.widget<EditableText>(editor).focusNode, same(focus));
+      expect(focus.hasFocus, isTrue);
+      expect(controller.text, '2,5');
+      expect(tester.takeException(), isNull);
+    }
+
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    final request = repository.requests.single;
+    expect(request.itemId, '1');
+    expect(request.adjustmentType, 'manual_add');
+    expect(request.quantity, 2.5);
+    expect(request.notes, 'Tambah stok melalui pemindaian barcode');
+    expect(find.text('Stok Kopi Arabika bertambah 2,5.'), findsOneWidget);
+  });
+
+  testWidgets('barcode tidak dikenal dan pembatalan tidak menulis stok', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final repository = _AdjustmentRepository(
+      _item('1', 'Kopi Arabika', 3, barcode: '12345', unit: null),
+    );
+    _mockStockScanner(tester);
+    await _pumpStock(tester, repository: repository);
+    final dialog = find.byType(AlertDialog);
+
+    await _openStockScanner(tester);
+    await _scanStockBarcode(tester, '99999');
+    expect(dialog, findsNothing);
+    expect(
+      find.text('Barcode 99999 belum terdaftar di katalog.'),
+      findsOneWidget,
+    );
+
+    await _openStockScanner(tester);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+
+    await _openStockScanner(tester);
+    await _scanStockBarcode(tester, '12345');
+    expect(find.text('Bahan Baku • Stok saat ini: 3'), findsOneWidget);
+    final field = find.descendant(of: dialog, matching: find.byType(TextField));
+    expect(tester.widget<TextField>(field).decoration!.suffixText, isNull);
+    await tester.enterText(field, '2');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Batal'));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+
+    await _openStockScanner(tester);
+    await _scanStockBarcode(tester, '12345');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(repository.requests, isEmpty);
+  });
+
   testWidgets('tema sistem memperbarui daftar dan mempertahankan filter', (
     tester,
   ) async {
@@ -778,6 +906,45 @@ Future<void> _pumpStock(
   await tester.pumpAndSettle();
 }
 
+void _mockStockScanner(WidgetTester tester) {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  for (final name in ['event', 'deviceOrientation', 'method']) {
+    final channel = MethodChannel(
+      'dev.steenbakker.mobile_scanner/scanner/$name',
+    );
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return switch (call.method) {
+        'state' => 1,
+        'start' => {
+          'textureId': 1,
+          'cameraDirection': 1,
+          'numberOfCameras': 2,
+          'currentTorchState': 0,
+          'size': {'width': 640.0, 'height': 480.0},
+          'handlesCropAndRotation': true,
+          'naturalDeviceOrientation': 'PORTRAIT_UP',
+          'sensorOrientation': 90,
+        },
+        _ => null,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+}
+
+Future<void> _openStockScanner(WidgetTester tester) async {
+  await tester.tap(find.text('Pindai Barcode untuk Tambah Stok'));
+  await tester.pumpAndSettle();
+  expect(find.byType(MobileScanner), findsOneWidget);
+}
+
+Future<void> _scanStockBarcode(WidgetTester tester, String value) async {
+  tester.widget<MobileScanner>(find.byType(MobileScanner)).onDetect!(
+    BarcodeCapture(barcodes: [Barcode(rawValue: value)]),
+  );
+  await tester.pumpAndSettle();
+}
+
 void _expectStockContrast(Color foreground, Color background) {
   final foregroundLuminance = foreground.computeLuminance();
   final backgroundLuminance = background.computeLuminance();
@@ -791,7 +958,8 @@ StockItem _item(
   double quantity, {
   String category = 'Bahan Baku',
   String? sku,
-  String unit = 'pak',
+  String? barcode,
+  String? unit = 'pak',
 }) => StockItem(
   id: id,
   name: name,
@@ -801,6 +969,7 @@ StockItem _item(
   costPrice: 40000,
   unitLabel: unit,
   sku: sku,
+  barcode: barcode,
   isActive: true,
   createdAt: DateTime(2026, 5, 1),
 );

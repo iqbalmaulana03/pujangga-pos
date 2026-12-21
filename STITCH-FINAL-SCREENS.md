@@ -154,6 +154,12 @@ Mode gelap daftar dan filter Stok mengikuti tema sistem Android serta memakai he
 | Lihat Stok — Daftar Barang — Mode Gelap | `a3e19716cdf94aedbda92b8d94587029` |
 | Lihat Stok — Daftar Kosong — Mode Gelap | `de54483b43dd4226a8e800674da49333` |
 
+Gunakan dialog `Tambah Stok` setelah pemindaian barcode yang terdaftar di Katalog. [Issue #164](https://github.com/iqbalmaulana03/pujangga-pos/issues/164)
+
+| Layar | ID Stitch |
+| --- | --- |
+| Stok — Tambah dari Barcode — Mode Gelap | `d88413bd67d741e0a5ebff2b13f71658` |
+
 Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok. [Issue #100](https://github.com/iqbalmaulana03/pujangga-pos/issues/100)
 
 | Layar | ID Stitch |
