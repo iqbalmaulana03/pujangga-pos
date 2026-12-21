@@ -48,6 +48,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = if (
+                providers.environmentVariable("PUJANGGA_STOCK_BARCODE_E2E").orNull == "1"
+            ) ".issue164e2e" else if (
                 providers.environmentVariable("PUJANGGA_STOCK_DETAIL_E2E").orNull == "1"
             ) ".issue160e2e" else if (
                 providers.environmentVariable("PUJANGGA_STOCK_THEME_E2E").orNull == "1"

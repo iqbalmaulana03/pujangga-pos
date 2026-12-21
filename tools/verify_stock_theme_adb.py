@@ -9,10 +9,10 @@ from datetime import datetime
 from pathlib import Path
 
 if len(sys.argv) not in (3, 4) or (
-    len(sys.argv) == 4 and sys.argv[3] not in ("detail", "set-balance")
+    len(sys.argv) == 4 and sys.argv[3] not in ("detail", "set-balance", "barcode")
 ):
     raise SystemExit(
-        "Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER [detail|set-balance]"
+        "Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER [detail|set-balance|barcode]"
     )
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -22,6 +22,7 @@ issue, package_issue, test, env_flag, expected_frames = {
     "list": (159, 159, "stock_theme_test.dart", "PUJANGGA_STOCK_THEME_E2E", 11),
     "detail": (160, 160, "stock_detail_theme_test.dart", "PUJANGGA_STOCK_DETAIL_E2E", 4),
     "set-balance": (163, 101, "set_stock_balance_test.dart", "PUJANGGA_SET_BALANCE_E2E", 6),
+    "barcode": (164, 164, "stock_barcode_test.dart", "PUJANGGA_STOCK_BARCODE_E2E", 4),
 }[scenario]
 package = f"com.pujanggapos.pujangga_pos.issue{package_issue}e2e"
 regular_package = "com.pujanggapos.pujangga_pos"
@@ -103,6 +104,8 @@ try:
     shell("settings", "put", "global", "stay_on_while_plugged_in", "7")
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("cmd", "uimode", "night", "no")
+    if scenario == "barcode":
+        adb("install", "-g", str(apk))
     with subprocess.Popen(
         [flutter, "test", "-d", serial, "--no-pub", "--no-uninstall",
          "--reporter", "expanded", *defines, target],
@@ -129,6 +132,12 @@ try:
                         if re.search(r"topResumedActivity|mResumedActivity", activity)
                     ):
                         raise RuntimeError("The test app is not in the foreground")
+                    if scenario == "barcode" and not any(
+                        package in window
+                        for window in shell("dumpsys", "window").splitlines()
+                        if "mCurrentFocus=" in window
+                    ):
+                        raise RuntimeError("Another window covers the test app")
                     png = adb("exec-out", "screencap", "-p")
                     if not png.startswith(b"\x89PNG\r\n\x1a\n"):
                         raise RuntimeError(f"ADB did not capture a PNG for {frame[1]}")

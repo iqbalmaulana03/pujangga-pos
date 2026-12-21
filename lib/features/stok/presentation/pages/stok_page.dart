@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -51,6 +53,117 @@ class StokPage extends ConsumerStatefulWidget {
   ConsumerState<StokPage> createState() => _StokPageState();
 }
 
+class _BarcodeStockDialog extends StatelessWidget {
+  const _BarcodeStockDialog({
+    required this.item,
+    required this.quantityController,
+  });
+
+  final StockItem item;
+  final TextEditingController quantityController;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final unit = item.unitLabel?.trim() ?? '';
+    final stock = QuantityFormatter.format(item.currentStock);
+    final stockLabel = unit.isEmpty ? stock : '$stock $unit';
+    final secondary = StockStyle.secondaryText.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    const padding = EdgeInsets.all(20);
+    const buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(8)),
+    );
+
+    return BackdropFilter(
+      enabled: theme.brightness == Brightness.dark,
+      filter: ImageFilter.blur(sigmaX: 1, sigmaY: 1),
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        constraints: const BoxConstraints(maxWidth: 358),
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        scrollable: true,
+        titlePadding: padding.copyWith(bottom: 8),
+        contentPadding: padding.copyWith(top: 0, bottom: 0),
+        actionsPadding: padding,
+        title: Text(
+          'Tambah Stok',
+          style: StockStyle.title.copyWith(
+            color: colors.onSurface,
+            fontSize: 18,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item.name,
+              style: StockStyle.title.copyWith(color: colors.onSurface),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${stockItemMetadata(item)} • Stok saat ini: $stockLabel',
+              style: secondary,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: quantityController,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: StockStyle.title.copyWith(
+                color: colors.onSurface,
+                fontFeatures: StockStyle.numbers,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Jumlah Tambah',
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                labelStyle: secondary,
+                floatingLabelStyle: secondary,
+                suffixText: unit.isEmpty ? null : unit,
+                suffixStyle: secondary,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: colors.onSurface,
+              side: BorderSide(color: colors.outline),
+              shape: buttonShape,
+              minimumSize: const Size(64, 42),
+            ),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              shape: buttonShape,
+              minimumSize: const Size(64, 42),
+            ),
+            onPressed: () {
+              final quantity = QuantityFormatter.parse(quantityController.text);
+              if (quantity != null && quantity > 0) {
+                Navigator.pop(context, quantity);
+              }
+            },
+            child: const Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StokPageState extends ConsumerState<StokPage> {
   final _searchController = TextEditingController();
 
@@ -85,39 +198,9 @@ class _StokPageState extends ConsumerState<StokPage> {
     final navigator = Navigator.of(context, rootNavigator: true);
     final quantityRoute = DialogRoute<double>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Tambah Stok'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(selectedItem.name),
-            const SizedBox(height: 12),
-            TextField(
-              controller: quantityController,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Jumlah barang'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = QuantityFormatter.parse(quantityController.text);
-              if (value != null && value > 0) {
-                Navigator.pop(dialogContext, value);
-              }
-            },
-            child: const Text('Tambah'),
-          ),
-        ],
+      builder: (_) => _BarcodeStockDialog(
+        item: selectedItem,
+        quantityController: quantityController,
       ),
     );
     final quantity = await navigator.push<double>(quantityRoute);
