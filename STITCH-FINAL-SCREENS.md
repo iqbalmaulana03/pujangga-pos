@@ -155,6 +155,7 @@ Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok
 | Sesuaikan Stok — Jumlah Melebihi Stok | `f26ca194f75143489f7f1cf7c522a36e` |
 | Sesuaikan Stok — Kurangi — Mode Gelap (#162) | `4454f5f5bde34feaa3702c912141921e` |
 | Sesuaikan Stok — Jumlah Melebihi Stok — Mode Gelap (#162) | `2557b6231e0d406b9e24afcbaac299e4` |
+| Sesuaikan Stok — Set Stok Akhir — Mode Gelap (#163) | `4548ee94f2eb4c6a91485fa8b86ce20c` |
 
 ### Alur Laporan
 
