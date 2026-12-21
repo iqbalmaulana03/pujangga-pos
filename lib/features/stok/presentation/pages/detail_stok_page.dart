@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../domain/entities/stock_item.dart';
@@ -10,6 +12,24 @@ import '../../domain/entities/stock_movement.dart';
 import '../controllers/stok_controller.dart';
 import '../stock_style.dart';
 import '../widgets/stock_adjustment_sheet.dart';
+
+extension _StockDetailStyle on BuildContext {
+  bool get _isDark => Theme.of(this).brightness == Brightness.dark;
+
+  AppSemanticColors get _statusColors =>
+      Theme.of(this).extension<AppSemanticColors>() ??
+      (_isDark ? AppSemanticColors.dark : AppSemanticColors.light);
+
+  BoxDecoration get _panel => BoxDecoration(
+    color: catalogSurface,
+    border: Border.all(color: catalogDivider),
+    borderRadius: StockStyle.radius,
+  );
+
+  TextStyle get _title => StockStyle.title.copyWith(color: catalogInk);
+  TextStyle get _secondaryText =>
+      StockStyle.secondaryText.copyWith(color: catalogSecondary);
+}
 
 class DetailStokPage extends ConsumerWidget {
   const DetailStokPage({required this.itemId, super.key});
@@ -20,6 +40,8 @@ class DetailStokPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final itemAsync = ref.watch(stockItemDetailProvider(itemId));
     final movementAsync = ref.watch(stockMovementDetailProvider(itemId));
+    final theme = Theme.of(context);
+
     void goBack() {
       if (context.canPop()) {
         context.pop();
@@ -29,13 +51,18 @@ class DetailStokPage extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: StockStyle.background,
+      backgroundColor: context._isDark
+          ? theme.scaffoldBackgroundColor
+          : StockStyle.background,
       appBar: AppBar(
-        leading: BackButton(color: StockStyle.ink, onPressed: goBack),
-        centerTitle: true,
+        leading: BackButton(color: context.catalogInk, onPressed: goBack),
+        centerTitle: false,
         title: const Text('Detail Stok'),
-        titleTextStyle: StockStyle.title.copyWith(fontSize: 18),
-        backgroundColor: Colors.white,
+        titleTextStyle: context._title.copyWith(fontSize: 20),
+        backgroundColor: context.catalogSurface,
+        shape: context._isDark
+            ? Border(bottom: BorderSide(color: context.catalogDivider))
+            : null,
         elevation: 0,
         scrolledUnderElevation: 0,
       ),
@@ -59,7 +86,7 @@ class DetailStokPage extends ConsumerWidget {
                       const SizedBox(height: 24),
                       Text(
                         'Histori Pergerakan',
-                        style: StockStyle.title.copyWith(fontSize: 17),
+                        style: context._title.copyWith(fontSize: 17),
                       ),
                     ],
                   ),
@@ -71,15 +98,15 @@ class DetailStokPage extends ConsumerWidget {
                   data: (movements) => movements.isEmpty
                       ? const SliverToBoxAdapter(child: _EmptyHistory())
                       : DecoratedSliver(
-                          decoration: StockStyle.panel,
+                          decoration: context._panel,
                           sliver: SliverList.builder(
                             itemCount: movements.length,
                             itemBuilder: (context, index) => Column(
                               children: [
                                 if (index > 0)
-                                  const Divider(
+                                  Divider(
                                     height: 1,
-                                    color: StockStyle.line,
+                                    color: context.catalogDivider,
                                   ),
                                 _MovementTile(
                                   movement: movements[index],
@@ -126,8 +153,15 @@ class _ItemSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final level = StockLevel.of(item);
+    final status = context._statusColors;
+    final levelColors = switch (level) {
+      StockLevel.available => status.success,
+      StockLevel.low => status.warning,
+      StockLevel.empty => status.danger,
+    };
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      decoration: StockStyle.panel,
+      decoration: context._panel,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -143,11 +177,11 @@ class _ItemSummaryCard extends StatelessWidget {
                   children: [
                     Text(
                       item.name,
-                      style: StockStyle.title.copyWith(fontSize: 21),
+                      style: context._title.copyWith(fontSize: 21),
                     ),
                     Text(
                       stockItemMetadata(item),
-                      style: StockStyle.secondaryText,
+                      style: context._secondaryText,
                     ),
                   ],
                 ),
@@ -155,17 +189,17 @@ class _ItemSummaryCard extends StatelessWidget {
               StockBadge(
                 label: item.isActive ? 'Aktif' : 'Nonaktif',
                 background: item.isActive
-                    ? StockStyle.selection
-                    : const Color(0xFFEEF0F2),
+                    ? context.catalogSelection
+                    : context.catalogIcon,
                 foreground: item.isActive
-                    ? StockStyle.primary
-                    : StockStyle.secondary,
+                    ? context.catalogSelectedText
+                    : context.catalogSecondary,
               ),
             ],
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(height: 1, color: StockStyle.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, color: context.catalogDivider),
           ),
           Row(
             spacing: 12,
@@ -177,10 +211,7 @@ class _ItemSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 4,
                   children: [
-                    const Text(
-                      'Stok Saat Ini',
-                      style: StockStyle.secondaryText,
-                    ),
+                    Text('Stok Saat Ini', style: context._secondaryText),
                     Wrap(
                       spacing: 8,
                       runSpacing: 4,
@@ -191,12 +222,18 @@ class _ItemSummaryCard extends StatelessWidget {
                             item.currentStock,
                             item.unitLabel,
                           ),
-                          style: StockStyle.title.copyWith(
+                          style: context._title.copyWith(
                             fontSize: 24,
                             fontFeatures: StockStyle.numbers,
                           ),
                         ),
-                        StockBadge.level(level),
+                        context._isDark
+                            ? StockBadge(
+                                label: level.label,
+                                background: levelColors.background,
+                                foreground: levelColors.foreground,
+                              )
+                            : StockBadge.level(level),
                       ],
                     ),
                   ],
@@ -208,11 +245,11 @@ class _ItemSummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   spacing: 4,
                   children: [
-                    const Text('Harga Jual', style: StockStyle.secondaryText),
+                    Text('Harga Jual', style: context._secondaryText),
                     Text(
                       CurrencyFormatter.format(item.sellingPrice),
                       textAlign: TextAlign.end,
-                      style: StockStyle.title.copyWith(
+                      style: context._title.copyWith(
                         fontSize: 17,
                         fontFeatures: StockStyle.numbers,
                       ),
@@ -228,7 +265,10 @@ class _ItemSummaryCard extends StatelessWidget {
             icon: const Icon(Icons.tune_rounded, size: 20),
             label: const Text('Sesuaikan Stok'),
             style: FilledButton.styleFrom(
-              backgroundColor: StockStyle.primary,
+              backgroundColor: context.catalogAccent,
+              foregroundColor: context._isDark
+                  ? scheme.onPrimary
+                  : Colors.white,
               minimumSize: const Size(0, 48),
               shape: const RoundedRectangleBorder(
                 borderRadius: StockStyle.radius,
@@ -250,22 +290,22 @@ class _EmptyHistory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: StockStyle.panel,
+    decoration: context._panel,
     padding: const EdgeInsets.all(24),
-    child: const Column(
+    child: Column(
       children: [
         Icon(
           Icons.history_toggle_off_rounded,
           size: 32,
-          color: StockStyle.secondary,
+          color: context.catalogSecondary,
         ),
-        SizedBox(height: 12),
-        Text('Belum ada histori stok', style: StockStyle.title),
-        SizedBox(height: 4),
+        const SizedBox(height: 12),
+        Text('Belum ada histori stok', style: context._title),
+        const SizedBox(height: 4),
         Text(
           'Pergerakan stok dari transaksi dan penyesuaian manual akan muncul di sini.',
           textAlign: TextAlign.center,
-          style: StockStyle.secondaryText,
+          style: context._secondaryText,
         ),
       ],
     ),
@@ -311,9 +351,11 @@ class _MovementTile extends StatelessWidget {
     };
     final change = movement.quantityChange;
     final direction = change > 0 ? '+' : '';
-    final deltaColor = change < 0
-        ? StockLevel.empty.foreground
-        : StockStyle.primary;
+    final deltaColor = switch (change) {
+      < 0 => context._statusColors.danger.foreground,
+      > 0 => context.catalogAccent,
+      _ => context.catalogSecondary,
+    };
     final notes = movement.notes?.trim();
     final reference = movement.referenceId;
     final transition =
@@ -330,10 +372,16 @@ class _MovementTile extends StatelessWidget {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFFEEF0F2),
+              color: context.catalogIcon,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: StockStyle.secondary, size: 20),
+            child: Icon(
+              icon,
+              color: change > 0
+                  ? context.catalogAccent
+                  : context.catalogSecondary,
+              size: 20,
+            ),
           ),
           Expanded(
             child: Column(
@@ -346,7 +394,7 @@ class _MovementTile extends StatelessWidget {
                   children: [
                     Expanded(
                       flex: 3,
-                      child: Text(label, style: StockStyle.title),
+                      child: Text(label, style: context._title),
                     ),
                     Flexible(
                       flex: 2,
@@ -355,7 +403,7 @@ class _MovementTile extends StatelessWidget {
                         child: Text(
                           '$direction${stockQuantityWithUnit(change, unitLabel)}',
                           textAlign: TextAlign.end,
-                          style: StockStyle.title.copyWith(
+                          style: context._title.copyWith(
                             color: deltaColor,
                             fontFeatures: StockStyle.numbers,
                           ),
@@ -371,14 +419,14 @@ class _MovementTile extends StatelessWidget {
                     Expanded(
                       child: Text(
                         _formatDateTime(movement.createdAt),
-                        style: StockStyle.secondaryText,
+                        style: context._secondaryText,
                       ),
                     ),
                     Expanded(
                       child: Text(
                         transition,
                         textAlign: TextAlign.end,
-                        style: StockStyle.secondaryText.copyWith(
+                        style: context._secondaryText.copyWith(
                           fontFeatures: StockStyle.numbers,
                         ),
                       ),
@@ -391,10 +439,10 @@ class _MovementTile extends StatelessWidget {
                             movement.movementType == 'sale'
                         ? 'Transaksi #$reference'
                         : 'Referensi #$reference',
-                    style: StockStyle.secondaryText,
+                    style: context._secondaryText,
                   ),
                 if (notes != null && notes.isNotEmpty)
-                  Text(notes, style: StockStyle.secondaryText),
+                  Text(notes, style: context._secondaryText),
               ],
             ),
           ),
@@ -417,15 +465,20 @@ class _MissingItemState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.inventory_2_outlined, size: 48),
+            Icon(
+              Icons.inventory_2_outlined,
+              color: context.catalogSecondary,
+              size: 48,
+            ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Item stok tidak ditemukan',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: context._title.copyWith(fontSize: 18),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Barang ini mungkin sudah dihapus atau bukan item bertipe barang.',
+              style: context._secondaryText.copyWith(fontSize: 14),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -451,10 +504,20 @@ class _ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded, size: 48),
+            Icon(
+              Icons.warning_amber_rounded,
+              color: context._statusColors.warning.foreground,
+              size: 48,
+            ),
             const SizedBox(height: 16),
-            Text(title, style: StockStyle.title, textAlign: TextAlign.center),
-            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            Text(title, style: context._title, textAlign: TextAlign.center),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: context.catalogAccent,
+              ),
+              onPressed: onRetry,
+              child: const Text('Coba lagi'),
+            ),
           ],
         ),
       ),
