@@ -2,18 +2,25 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 
-if len(sys.argv) != 3:
-    raise SystemExit("Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER")
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "detail"):
+    raise SystemExit("Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER [detail]")
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 serial, flutter = sys.argv[1:3]
-package = "com.pujanggapos.pujangga_pos.issue159e2e"
-output = Path(".dart_tool/issue159-adb")
+detail = len(sys.argv) == 4
+issue = 160 if detail else 159
+test = "stock_detail_theme_test.dart" if detail else "stock_theme_test.dart"
+env_flag = "PUJANGGA_STOCK_DETAIL_E2E" if detail else "PUJANGGA_STOCK_THEME_E2E"
+expected_frames = 4 if detail else 11
+package = f"com.pujanggapos.pujangga_pos.issue{issue}e2e"
+regular_package = "com.pujanggapos.pujangga_pos"
+output = Path(f".dart_tool/issue{issue}-adb")
 output.mkdir(exist_ok=True)
 
 
@@ -29,6 +36,47 @@ def display_override(property_name):
     return re.search(r"Override [^:]+: (\S+)", shell("wm", property_name))
 
 
+def installed(target):
+    return f"package:{target}" in shell("pm", "list", "packages", "-u", target).splitlines()
+
+
+def find_aapt():
+    if executable := shutil.which("aapt"):
+        return executable
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    properties = Path("android/local.properties")
+    if not sdk and properties.is_file():
+        setting = re.search(r"^sdk\.dir=(.+)$", properties.read_text(encoding="utf-8"), re.M)
+        if setting:
+            sdk = setting[1].replace("\\\\", "\\").replace(r"\:", ":")
+    if sdk:
+        filename = "aapt.exe" if os.name == "nt" else "aapt"
+        tools = sorted((Path(sdk) / "build-tools").glob(f"*/{filename}"), reverse=True)
+        if tools:
+            return str(tools[0])
+    raise RuntimeError("Android SDK build-tools with aapt are required")
+
+
+if installed(package):
+    raise SystemExit(f"Test package already exists: {package}")
+
+regular_installed = installed(regular_package)
+env = dict(os.environ, **{env_flag: "1"})
+target = f"integration_test/{test}"
+aapt = find_aapt()
+# Flutter selects the package before building and could otherwise choose the
+# main manifest's ID on a clean checkout. Inspect the built APK first.
+subprocess.run(
+    [flutter, "build", "apk", "--debug", "--no-pub", "--target", target],
+    env=env, check=True,
+)
+apk = Path("build/app/outputs/flutter-apk/app-debug.apk")
+badging = subprocess.check_output([aapt, "dump", "badging", str(apk)], text=True)
+match = re.search(r"^package: name='([^']+)'", badging, re.M)
+if not match or match[1] != package:
+    raise RuntimeError(f"Expected APK package {package}")
+print("Verified APK package", package, flush=True)
+
 size = display_override("size")
 density = display_override("density")
 night = shell("cmd", "uimode", "night").split()[-1]
@@ -42,10 +90,6 @@ with (output / "device.txt").open("w", encoding="utf-8") as info:
     )
     print("720x1800 at 320 dpi, initial mode", night, file=info)
 
-if shell("pm", "list", "packages", "-u", package):
-    raise SystemExit(f"Test package already exists: {package}")
-
-env = dict(os.environ, PUJANGGA_STOCK_THEME_E2E="1")
 captured = []
 try:
     shell("wm", "size", "720x1800")
@@ -54,8 +98,8 @@ try:
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("cmd", "uimode", "night", "no")
     with subprocess.Popen(
-        [flutter, "test", "-d", serial, "--no-pub", "--reporter", "expanded",
-         "integration_test/stock_theme_test.dart"],
+        [flutter, "test", "-d", serial, "--no-pub", "--no-uninstall",
+         "--reporter", "expanded", target],
         env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         encoding="utf-8", errors="replace",
     ) as process, (output / "test.log").open("w", encoding="utf-8") as log:
@@ -64,8 +108,8 @@ try:
                 print(line, end="", flush=True)
                 log.write(line)
                 log.flush()
-                theme = re.search(r"E2E159_THEME:(dark|light)", line)
-                frame = re.search(r"E2E159_FRAME:([\w-]+)", line)
+                theme = re.search(rf"E2E{issue}_THEME:(dark|light)", line)
+                frame = re.search(rf"E2E{issue}_FRAME:([\w-]+)", line)
                 if theme:
                     mode = "yes" if theme[1] == "dark" else "no"
                     shell("cmd", "uimode", "night", mode)
@@ -83,7 +127,7 @@ try:
                     if not png.startswith(b"\x89PNG\r\n\x1a\n"):
                         raise RuntimeError(f"ADB did not capture a PNG for {frame[1]}")
                     (output / f"{frame[1]}.png").write_bytes(png)
-                    shell("run-as", package, "rm", f"cache/issue159_pending_{frame[1]}")
+                    shell("run-as", package, "rm", f"cache/issue{issue}_pending_{frame[1]}")
                     captured.append(frame[1])
                     print("ADB captured", frame[1], flush=True)
         except BaseException:
@@ -98,6 +142,10 @@ finally:
         shell("settings", "delete", "global", "stay_on_while_plugged_in")
     else:
         shell("settings", "put", "global", "stay_on_while_plugged_in", stay_awake)
+    if installed(package):
+        adb("uninstall", package)
+    if installed(package) or installed(regular_package) != regular_installed:
+        raise RuntimeError("Unexpected Android package state after the test")
 
 print("Screenshots:", ", ".join(captured), flush=True)
-raise SystemExit(result or (0 if len(captured) == 11 else 1))
+raise SystemExit(result or (0 if len(set(captured)) == expected_frames else 1))
