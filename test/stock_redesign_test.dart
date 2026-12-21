@@ -24,6 +24,132 @@ import 'package:pujangga_pos/features/stok/presentation/stock_style.dart';
 import 'package:pujangga_pos/features/stok/presentation/widgets/stock_adjustment_sheet.dart';
 
 void main() {
+  testWidgets('tema sistem memperbarui daftar dan mempertahankan filter', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await _pumpStock(
+      tester,
+      items: [
+        _item('1', 'Kopi Arabika', 3, sku: 'SKU-014'),
+        _item('2', 'Susu UHT', 0, category: 'Minuman'),
+        _item('3', 'Gula Aren', 12),
+      ],
+    );
+    final search = find.byType(TextField);
+    final stockTab = find.byType(NavigationBar);
+
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      platform.platformBrightnessTestValue = theme.brightness;
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(search);
+      final dark = theme.brightness == Brightness.dark;
+      expect(
+        field.decoration!.fillColor,
+        dark ? theme.colorScheme.surfaceContainerHighest : Colors.white,
+      );
+      _expectStockContrast(
+        field.decoration!.hintStyle!.color!,
+        field.decoration!.fillColor!,
+      );
+      final colors = theme.extension<AppSemanticColors>()!;
+      for (final (label, pair) in [
+        ('Stok Menipis', colors.warning),
+        ('Stok Habis', colors.danger),
+        ('Tersedia', colors.success),
+      ]) {
+        final badge = find.widgetWithText(StockBadge, label);
+        await tester.scrollUntilVisible(
+          badge,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        final widget = tester.widget<StockBadge>(badge);
+        _expectStockContrast(widget.foreground, widget.background);
+        if (dark) {
+          expect(widget.foreground, pair.foreground);
+          expect(widget.background, pair.background);
+        }
+      }
+      await tester.ensureVisible(search);
+    }
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    final category = find.widgetWithText(ChoiceChip, 'Bahan Baku');
+    await tester.enterText(search, 'SKU-014');
+    await tester.tap(category);
+    await tester.pumpAndSettle();
+    for (final theme in [AppTheme.dark(), AppTheme.light()]) {
+      platform.platformBrightnessTestValue = theme.brightness;
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(search);
+      final chip = tester.widget<ChoiceChip>(category);
+      expect(field.controller!.text, 'SKU-014');
+      expect(Theme.of(tester.element(search)).brightness, theme.brightness);
+      expect(tester.widget<NavigationBar>(stockTab).selectedIndex, 3);
+      expect(chip.selected, isTrue);
+      _expectStockContrast(chip.labelStyle!.color!, chip.selectedColor!);
+      expect(find.text('1 barang'), findsOneWidget);
+      expect(find.text('Gula Aren'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('daftar kosong mengikuti tema dan tetap menawarkan tambah item', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await _pumpStock(tester);
+
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final title = find.text('Belum ada barang di katalog');
+      final action = find.widgetWithText(FilledButton, 'Tambah Item');
+      expect(title, findsOneWidget);
+      expect(Theme.of(tester.element(title)).brightness, brightness);
+      expect(find.text('0'), findsNWidgets(3));
+      expect(find.text('Perlu Perhatian'), findsNothing);
+      final style = tester.widget<FilledButton>(action).style!;
+      _expectStockContrast(
+        style.foregroundColor!.resolve({})!,
+        style.backgroundColor!.resolve({})!,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('gagal memuat mengikuti tema dan dapat dicoba kembali', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await _pumpStock(tester, repository: _RetryStockRepository());
+    final title = find.text('Gagal memuat data stok');
+    for (final theme in [AppTheme.dark(), AppTheme.light()]) {
+      platform.platformBrightnessTestValue = theme.brightness;
+      await tester.pumpAndSettle();
+      final background = theme.brightness == Brightness.dark
+          ? theme.scaffoldBackgroundColor
+          : StockStyle.background;
+      _expectStockContrast(
+        tester.widget<Text>(title).style!.color!,
+        background,
+      );
+      expect(find.text('Coba lagi'), findsOneWidget);
+    }
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(find.text('Kopi Arabika'), findsOneWidget);
+  });
+
   testWidgets('menampilkan ringkasan dan status stok pada 360 dp', (
     tester,
   ) async {
@@ -99,8 +225,21 @@ void main() {
       await tester.ensureVisible(category);
       await tester.tap(category);
       await tester.pumpAndSettle();
-      expect(find.text('Tidak ada barang yang cocok'), findsOneWidget);
-      expect(find.text('Tambah Item'), findsNothing);
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+        platform.platformBrightnessTestValue = theme.brightness;
+        await tester.pumpAndSettle();
+        final message = find.text('Tidak ada barang yang cocok');
+        expect(message, findsOneWidget);
+        expect(find.text('Tambah Item'), findsNothing);
+        _expectStockContrast(
+          tester.widget<Text>(message).style!.color!,
+          theme.brightness == Brightness.dark
+              ? theme.colorScheme.surface
+              : Colors.white,
+        );
+      }
 
       await tester.enterText(search, '');
       await tester.pumpAndSettle();
@@ -190,7 +329,7 @@ void main() {
         final appBar = tester.widget<AppBar>(find.byType(AppBar));
         expect(appBar.backgroundColor, surface);
         expect(appBar.centerTitle, isFalse);
-        _expectDetailContrast(appBar.titleTextStyle!.color!, surface);
+        _expectStockContrast(appBar.titleTextStyle!.color!, surface);
         final colors = theme.extension<AppSemanticColors>()!;
         for (final (label, color) in [
           ('-2 pak', colors.danger.foreground),
@@ -198,7 +337,7 @@ void main() {
           ('0 pak', dark ? scheme.onSurfaceVariant : StockStyle.secondary),
         ]) {
           expect(tester.widget<Text>(find.text(label)).style!.color, color);
-          _expectDetailContrast(color, surface);
+          _expectStockContrast(color, surface);
         }
         for (final label in [
           'Kopi Arabika',
@@ -208,7 +347,7 @@ void main() {
           'Transaksi #1042',
           'Restok pemasok',
         ]) {
-          _expectDetailContrast(
+          _expectStockContrast(
             tester.widget<Text>(find.text(label)).style!.color!,
             surface,
           );
@@ -216,10 +355,10 @@ void main() {
         final badge = tester.widget<StockBadge>(
           find.widgetWithText(StockBadge, 'Stok Menipis'),
         );
-        _expectDetailContrast(badge.foreground, badge.background);
+        _expectStockContrast(badge.foreground, badge.background);
         if (dark) expect(badge.background, colors.warning.background);
         final button = tester.widget<FilledButton>(adjust).style!;
-        _expectDetailContrast(
+        _expectStockContrast(
           button.foregroundColor!.resolve({})!,
           button.backgroundColor!.resolve({})!,
         );
@@ -323,7 +462,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final error = find.text('Gagal memuat histori stok');
-    _expectDetailContrast(
+    _expectStockContrast(
       tester.widget<Text>(error).style!.color!,
       AppTheme.dark().scaffoldBackgroundColor,
     );
@@ -335,7 +474,7 @@ void main() {
       platform.platformBrightnessTestValue = theme.brightness;
       await tester.pumpAndSettle();
       final empty = tester.widget<Text>(find.text('Belum ada histori stok'));
-      _expectDetailContrast(
+      _expectStockContrast(
         empty.style!.color!,
         theme.brightness == Brightness.dark
             ? theme.colorScheme.surface
@@ -732,24 +871,11 @@ Future<void> _pumpStock(
   await tester.pumpAndSettle();
 }
 
-void _expectDetailContrast(Color foreground, Color background) {
-  final ratio =
-      (foreground.computeLuminance() + 0.05) /
-      (background.computeLuminance() + 0.05);
+void _expectStockContrast(Color foreground, Color background) {
+  final foregroundLuminance = foreground.computeLuminance();
+  final backgroundLuminance = background.computeLuminance();
+  final ratio = (foregroundLuminance + 0.05) / (backgroundLuminance + 0.05);
   expect(ratio < 1 ? 1 / ratio : ratio, greaterThanOrEqualTo(4.5));
-}
-
-class _RetryMovementRepository extends _StockRepository {
-  _RetryMovementRepository() : super([_item('1', 'Kopi Arabika', 3)], []);
-
-  var _failed = false;
-
-  @override
-  Future<List<StockMovement>> getStockMovements(String itemId) async {
-    if (_failed) return super.getStockMovements(itemId);
-    _failed = true;
-    throw StateError('Test movement load failed');
-  }
 }
 
 StockItem _item(
@@ -819,6 +945,32 @@ class _StockRepository implements StockRepository {
   @override
   Future<void> adjustStock(StockAdjustmentRequest request) async {
     throw UnsupportedError('This test repository is read-only');
+  }
+}
+
+class _RetryStockRepository extends _StockRepository {
+  _RetryStockRepository() : super([_item('1', 'Kopi Arabika', 12)], []);
+
+  var _failed = false;
+
+  @override
+  Future<List<StockItem>> getStockItems() async {
+    if (_failed) return items;
+    _failed = true;
+    throw StateError('Test stock load failed');
+  }
+}
+
+class _RetryMovementRepository extends _StockRepository {
+  _RetryMovementRepository() : super([_item('1', 'Kopi Arabika', 3)], []);
+
+  var _failed = false;
+
+  @override
+  Future<List<StockMovement>> getStockMovements(String itemId) async {
+    if (_failed) return super.getStockMovements(itemId);
+    _failed = true;
+    throw StateError('Test movement load failed');
   }
 }
 
