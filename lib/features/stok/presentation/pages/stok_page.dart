@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../../../shared/widgets/barcode_scanner_page.dart';
@@ -11,6 +13,36 @@ import '../../domain/entities/stock_item.dart';
 import '../controllers/stok_controller.dart';
 import '../models/stok_state.dart';
 import '../stock_style.dart';
+
+extension _StockListTheme on BuildContext {
+  ThemeData get _theme => Theme.of(this);
+  bool get _isDark => _theme.brightness == Brightness.dark;
+  Color get _background =>
+      _isDark ? _theme.scaffoldBackgroundColor : StockStyle.background;
+  Color get _controlBorder => _isDark ? catalogOutline : StockStyle.line;
+  Color get _buttonForeground =>
+      _isDark ? _theme.colorScheme.onPrimary : Colors.white;
+  TextStyle get _title => StockStyle.title.copyWith(color: catalogInk);
+  TextStyle get _secondaryText =>
+      StockStyle.secondaryText.copyWith(color: catalogSecondary);
+  BoxDecoration get _panel => BoxDecoration(
+    color: catalogSurface,
+    border: Border.all(color: catalogDivider),
+    borderRadius: StockStyle.radius,
+  );
+
+  StatusColors _stockColors(StockLevel level) {
+    if (!_isDark) {
+      return (background: level.background, foreground: level.foreground);
+    }
+    final colors = _theme.extension<AppSemanticColors>()!;
+    return switch (level) {
+      StockLevel.available => colors.success,
+      StockLevel.low => colors.warning,
+      StockLevel.empty => colors.danger,
+    };
+  }
+}
 
 class StokPage extends ConsumerStatefulWidget {
   const StokPage({super.key});
@@ -134,9 +166,9 @@ class _StokPageState extends ConsumerState<StokPage> {
     });
 
     return DefaultTextStyle.merge(
-      style: const TextStyle(fontFamily: 'Geist', color: StockStyle.ink),
+      style: TextStyle(fontFamily: 'Geist', color: context.catalogInk),
       child: ColoredBox(
-        color: StockStyle.background,
+        color: context._background,
         child: stock.when(
           data: (state) {
             final attention = state.lowStockItems
@@ -164,33 +196,44 @@ class _StokPageState extends ConsumerState<StokPage> {
                           TextField(
                             controller: _searchController,
                             onChanged: controller.updateSearch,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Geist',
                               fontSize: 14,
+                              color: context._isDark
+                                  ? context.catalogInk
+                                  : null,
                             ),
                             decoration: InputDecoration(
                               hintText: 'Cari nama barang, kategori, atau SKU',
-                              hintStyle: StockStyle.secondaryText,
-                              prefixIcon: const Icon(Icons.search, size: 20),
+                              hintStyle: context._secondaryText,
+                              prefixIcon: Icon(
+                                Icons.search,
+                                size: 20,
+                                color: context._isDark
+                                    ? context.catalogSecondary
+                                    : null,
+                              ),
                               filled: true,
-                              fillColor: Colors.white,
+                              fillColor: context.catalogControl,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: StockStyle.radius,
-                                borderSide: const BorderSide(
-                                  color: StockStyle.line,
+                                borderSide: BorderSide(
+                                  color: context._controlBorder,
                                 ),
                               ),
-                              enabledBorder: const OutlineInputBorder(
-                                borderRadius: StockStyle.radius,
-                                borderSide: BorderSide(color: StockStyle.line),
-                              ),
-                              focusedBorder: const OutlineInputBorder(
+                              enabledBorder: OutlineInputBorder(
                                 borderRadius: StockStyle.radius,
                                 borderSide: BorderSide(
-                                  color: StockStyle.primary,
+                                  color: context._controlBorder,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: StockStyle.radius,
+                                borderSide: BorderSide(
+                                  color: context.catalogAccent,
                                 ),
                               ),
                             ),
@@ -204,13 +247,13 @@ class _StokPageState extends ConsumerState<StokPage> {
                               textAlign: TextAlign.center,
                             ),
                             style: OutlinedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: StockStyle.primary,
+                              backgroundColor: context.catalogControl,
+                              foregroundColor: context.catalogAccent,
                               minimumSize: const Size(0, 48),
                               shape: const RoundedRectangleBorder(
                                 borderRadius: StockStyle.radius,
                               ),
-                              side: const BorderSide(color: StockStyle.line),
+                              side: BorderSide(color: context._controlBorder),
                               textStyle: const TextStyle(
                                 fontFamily: 'Geist',
                                 fontWeight: FontWeight.w600,
@@ -227,7 +270,9 @@ class _StokPageState extends ConsumerState<StokPage> {
                             _SectionTitle(
                               title: 'Perlu Perhatian',
                               count: '${attention.length} item',
-                              countColor: StockLevel.low.foreground,
+                              countColor: context
+                                  ._stockColors(StockLevel.low)
+                                  .foreground,
                             ),
                             for (final item in attention.take(2)) ...[
                               const SizedBox(height: 8),
@@ -260,15 +305,15 @@ class _StokPageState extends ConsumerState<StokPage> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       sliver: DecoratedSliver(
-                        decoration: StockStyle.panel,
+                        decoration: context._panel,
                         sliver: SliverList.builder(
                           itemCount: items.length,
                           itemBuilder: (context, index) => Column(
                             children: [
                               if (index > 0)
-                                const Divider(
+                                Divider(
                                   height: 1,
-                                  color: StockStyle.line,
+                                  color: context.catalogDivider,
                                 ),
                               _StockRow(
                                 item: items[index],
@@ -290,9 +335,12 @@ class _StokPageState extends ConsumerState<StokPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.warning_amber_rounded),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: context._isDark ? context.catalogDanger : null,
+                  ),
                   const SizedBox(height: 12),
-                  const Text('Gagal memuat data stok', style: StockStyle.title),
+                  Text('Gagal memuat data stok', style: context._title),
                   TextButton(
                     onPressed: controller.refresh,
                     child: const Text('Coba lagi'),
@@ -324,7 +372,7 @@ class _StockSummary extends StatelessWidget {
         .where((item) => StockLevel.of(item) == StockLevel.empty)
         .length;
     return Container(
-      decoration: StockStyle.panel,
+      decoration: context._panel,
       padding: const EdgeInsets.all(12),
       child: Column(
         children: [
@@ -343,22 +391,26 @@ class _StockSummary extends StatelessWidget {
                   child: _Metric(
                     label: 'Stok Menipis',
                     value: '$lowCount',
-                    color: StockLevel.low.foreground,
+                    color: context._isDark && lowCount == 0
+                        ? null
+                        : context._stockColors(StockLevel.low).foreground,
                   ),
                 ),
                 Expanded(
                   child: _Metric(
                     label: 'Stok Habis',
                     value: '$emptyCount',
-                    color: StockLevel.empty.foreground,
+                    color: context._isDark && emptyCount == 0
+                        ? null
+                        : context._stockColors(StockLevel.empty).foreground,
                   ),
                 ),
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Divider(height: 1, color: StockStyle.line),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1, color: context.catalogDivider),
           ),
           Row(
             spacing: 8,
@@ -385,15 +437,11 @@ class _StockSummary extends StatelessWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({
-    required this.label,
-    required this.value,
-    this.color = StockStyle.ink,
-  });
+  const _Metric({required this.label, required this.value, this.color});
 
   final String label;
   final String value;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -401,10 +449,10 @@ class _Metric extends StatelessWidget {
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     spacing: 2,
     children: [
-      Text(label, style: StockStyle.secondaryText.copyWith(fontSize: 11)),
+      Text(label, style: context._secondaryText.copyWith(fontSize: 11)),
       Text(
         value,
-        style: StockStyle.title.copyWith(
+        style: context._title.copyWith(
           fontSize: 23,
           color: color,
           fontFeatures: StockStyle.numbers,
@@ -425,10 +473,10 @@ class _Valuation extends StatelessWidget {
     spacing: 6,
     runSpacing: 2,
     children: [
-      Text(label, style: StockStyle.secondaryText),
+      Text(label, style: context._secondaryText),
       Text(
         value,
-        style: StockStyle.title.copyWith(
+        style: context._title.copyWith(
           fontSize: 12,
           fontFeatures: StockStyle.numbers,
         ),
@@ -458,16 +506,16 @@ class _CategoryFilters extends StatelessWidget {
             labelStyle: TextStyle(
               fontFamily: 'Geist',
               color: category == state.categoryFilter
-                  ? StockStyle.primary
-                  : StockStyle.secondary,
+                  ? context.catalogSelectedText
+                  : context.catalogSecondary,
               fontWeight: FontWeight.w600,
             ),
-            backgroundColor: Colors.white,
-            selectedColor: StockStyle.selection,
+            backgroundColor: context.catalogControl,
+            selectedColor: context.catalogSelection,
             side: BorderSide(
               color: category == state.categoryFilter
-                  ? StockStyle.primary
-                  : StockStyle.line,
+                  ? context.catalogAccent
+                  : context._controlBorder,
             ),
             shape: const RoundedRectangleBorder(
               borderRadius: StockStyle.radius,
@@ -479,26 +527,19 @@ class _CategoryFilters extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.title,
-    this.count,
-    this.countColor = StockStyle.secondary,
-  });
+  const _SectionTitle({required this.title, this.count, this.countColor});
 
   final String title;
   final String? count;
-  final Color countColor;
+  final Color? countColor;
 
   @override
   Widget build(BuildContext context) => Row(
     spacing: 8,
     children: [
-      Expanded(child: Text(title, style: StockStyle.title)),
+      Expanded(child: Text(title, style: context._title)),
       if (count case final label?)
-        Text(
-          label,
-          style: StockStyle.secondaryText.copyWith(color: countColor),
-        ),
+        Text(label, style: context._secondaryText.copyWith(color: countColor)),
     ],
   );
 }
@@ -510,44 +551,43 @@ class _AttentionTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: StockStyle.radius,
-      side: BorderSide(color: StockStyle.line),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-      leading: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          color: StockLevel.low.background,
+  Widget build(BuildContext context) {
+    final warning = context._stockColors(StockLevel.low);
+    return Material(
+      color: context.catalogSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: StockStyle.radius,
+        side: BorderSide(color: context.catalogDivider),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            color: warning.background,
+          ),
+          child: Icon(Icons.warning_amber, size: 20, color: warning.foreground),
         ),
-        child: Icon(
-          Icons.warning_amber,
-          size: 20,
-          color: StockLevel.low.foreground,
+        title: Text(
+          item.name,
+          style: context._title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
         ),
+        subtitle: Text(
+          'Sisa stok: ${stockQuantityWithUnit(item.currentStock, item.unitLabel)} • ${item.category}',
+          style: context._secondaryText,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: Icon(Icons.chevron_right, color: context.catalogSecondary),
+        onTap: onTap,
       ),
-      title: Text(
-        item.name,
-        style: StockStyle.title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        'Sisa stok: ${stockQuantityWithUnit(item.currentStock, item.unitLabel)} • ${item.category}',
-        style: StockStyle.secondaryText,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: const Icon(Icons.chevron_right, color: StockStyle.secondary),
-      onTap: onTap,
-    ),
-  );
+    );
+  }
 }
 
 class _StockRow extends StatelessWidget {
@@ -557,67 +597,75 @@ class _StockRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: InkWell(
-      borderRadius: StockStyle.radius,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  Text(
-                    item.name,
-                    style: StockStyle.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    stockItemMetadata(item),
-                    style: StockStyle.secondaryText,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    CurrencyFormatter.format(item.sellingPrice),
-                    style: StockStyle.secondaryText.copyWith(
-                      fontFeatures: StockStyle.numbers,
+  Widget build(BuildContext context) {
+    final level = StockLevel.of(item);
+    final colors = context._stockColors(level);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: StockStyle.radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      item.name,
+                      style: context._title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  if (!item.isActive)
-                    const Text('Nonaktif', style: StockStyle.secondaryText),
-                ],
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                spacing: 5,
-                children: [
-                  Text(
-                    stockQuantityWithUnit(item.currentStock, item.unitLabel),
-                    textAlign: TextAlign.end,
-                    style: StockStyle.title.copyWith(
-                      fontFeatures: StockStyle.numbers,
+                    Text(
+                      stockItemMetadata(item),
+                      style: context._secondaryText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                  StockBadge.level(StockLevel.of(item)),
-                ],
+                    Text(
+                      CurrencyFormatter.format(item.sellingPrice),
+                      style: context._secondaryText.copyWith(
+                        fontFeatures: StockStyle.numbers,
+                      ),
+                    ),
+                    if (!item.isActive)
+                      Text('Nonaktif', style: context._secondaryText),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 5,
+                  children: [
+                    Text(
+                      stockQuantityWithUnit(item.currentStock, item.unitLabel),
+                      textAlign: TextAlign.end,
+                      style: context._title.copyWith(
+                        fontFeatures: StockStyle.numbers,
+                      ),
+                    ),
+                    StockBadge(
+                      label: level.label,
+                      background: colors.background,
+                      foreground: colors.foreground,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _EmptyStock extends StatelessWidget {
@@ -628,16 +676,27 @@ class _EmptyStock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: StockStyle.panel,
+    decoration: context._panel,
     padding: const EdgeInsets.all(24),
     child: Column(
       children: [
-        Icon(
-          catalogEmpty
-              ? Icons.inventory_2_outlined
-              : Icons.filter_alt_off_outlined,
-          size: 32,
-          color: StockStyle.primary,
+        Container(
+          padding: context._isDark ? const EdgeInsets.all(12) : null,
+          decoration: context._isDark
+              ? BoxDecoration(
+                  color: context.catalogIcon,
+                  borderRadius: StockStyle.radius,
+                )
+              : null,
+          child: Icon(
+            catalogEmpty
+                ? Icons.inventory_2_outlined
+                : Icons.filter_alt_off_outlined,
+            size: context._isDark ? 24 : 32,
+            color: context._isDark
+                ? context.catalogSecondary
+                : context.catalogAccent,
+          ),
         ),
         const SizedBox(height: 12),
         Text(
@@ -645,7 +704,7 @@ class _EmptyStock extends StatelessWidget {
               ? 'Belum ada barang di katalog'
               : 'Tidak ada barang yang cocok',
           textAlign: TextAlign.center,
-          style: StockStyle.title,
+          style: context._title,
         ),
         const SizedBox(height: 4),
         Text(
@@ -653,15 +712,15 @@ class _EmptyStock extends StatelessWidget {
               ? 'Tambahkan produk di Katalog untuk mulai memantau stok.'
               : 'Ubah kata kunci pencarian atau filter kategori untuk melihat item lain.',
           textAlign: TextAlign.center,
-          style: StockStyle.secondaryText,
+          style: context._secondaryText,
         ),
         if (catalogEmpty) ...[
           const SizedBox(height: 16),
           FilledButton(
             onPressed: onAddItem,
             style: FilledButton.styleFrom(
-              backgroundColor: StockStyle.primary,
-              foregroundColor: Colors.white,
+              backgroundColor: context.catalogAccent,
+              foregroundColor: context._buttonForeground,
               minimumSize: const Size(0, 48),
               shape: const RoundedRectangleBorder(
                 borderRadius: StockStyle.radius,
