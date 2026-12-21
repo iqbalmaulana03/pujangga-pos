@@ -144,6 +144,7 @@ Untuk desain ulang Lihat Stok, gunakan ketiga layar terbaru di [proyek Stitch St
 | Lihat Stok — Daftar Barang | `e2f0e2665f024a20b2ebd674e780fd13` |
 | Lihat Stok — Daftar Kosong | `9235da1e42e5474885eb14effd91b0b2` |
 | Lihat Stok — Detail & Riwayat | `0147fb2ff3aa481585b2cdf7f994fd3b` |
+| Lihat Stok — Detail & Riwayat — Mode Gelap ([#160](https://github.com/iqbalmaulana03/pujangga-pos/issues/160)) | `49bab627647a4c5ea4c8a1896bda878d` |
 
 Tab Stok memakai komponen header Beranda (logo toko, nama usaha, dan tombol Pengaturan) serta navigasi utama. Detail Stok memiliki tombol kembali. Label stok `Tersedia` memakai latar `#E7F5ED` dan teks `#14613E` dari Katalog.
 
@@ -166,6 +167,9 @@ Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok
 | --- | --- |
 | Sesuaikan Stok — Kurangi | `066ed730cb45458ba87e8a84e94666fe` |
 | Sesuaikan Stok — Jumlah Melebihi Stok | `f26ca194f75143489f7f1cf7c522a36e` |
+| Sesuaikan Stok — Kurangi — Mode Gelap (#162) | `4454f5f5bde34feaa3702c912141921e` |
+| Sesuaikan Stok — Jumlah Melebihi Stok — Mode Gelap (#162) | `2557b6231e0d406b9e24afcbaac299e4` |
+| Sesuaikan Stok — Set Stok Akhir — Mode Gelap (#163) | `4548ee94f2eb4c6a91485fa8b86ce20c` |
 
 ### Alur Laporan
 
