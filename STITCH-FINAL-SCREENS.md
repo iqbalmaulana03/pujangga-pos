@@ -147,6 +147,13 @@ Untuk desain ulang Lihat Stok, gunakan ketiga layar terbaru di [proyek Stitch St
 
 Tab Stok memakai komponen header Beranda (logo toko, nama usaha, dan tombol Pengaturan) serta navigasi utama. Detail Stok memiliki tombol kembali. Label stok `Tersedia` memakai latar `#E7F5ED` dan teks `#14613E` dari Katalog.
 
+Mode gelap daftar dan filter Stok mengikuti tema sistem Android serta memakai header dan navigasi utama yang sama. [Issue #159](https://github.com/iqbalmaulana03/pujangga-pos/issues/159)
+
+| Layar | ID Stitch |
+| --- | --- |
+| Lihat Stok — Daftar Barang — Mode Gelap | `a3e19716cdf94aedbda92b8d94587029` |
+| Lihat Stok — Daftar Kosong — Mode Gelap | `de54483b43dd4226a8e800674da49333` |
+
 Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok. [Issue #100](https://github.com/iqbalmaulana03/pujangga-pos/issues/100)
 
 | Layar | ID Stitch |
