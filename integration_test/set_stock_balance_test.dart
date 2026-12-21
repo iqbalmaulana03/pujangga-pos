@@ -15,6 +15,7 @@ import 'package:sqflite/sqflite.dart';
 
 const _package = 'com.pujanggapos.pujangga_pos.issue101e2e';
 const _product = 'Kopi Arabika Uji 101';
+const _captureWithAdb = bool.fromEnvironment('PUJANGGA_SET_BALANCE_ADB');
 
 class _TestDatabase extends AppDatabase {
   _TestDatabase(this.file);
@@ -49,6 +50,10 @@ void main() {
     final effective = (await db.rawQuery('PRAGMA database_list'))
         .singleWhere((row) => row['name'] == 'main');
     expect(effective['file'], path);
+    expect(p.isWithin(fixture.path, effective['file']! as String), isTrue);
+    if (_captureWithAdb) {
+      debugPrint('E2E163_ISOLATED: dedicated package and temporary SQLite');
+    }
     final now = DateTime.now().toIso8601String();
     await db.insert('business_profile', {
       'business_name': 'Toko Uji 101',
@@ -77,12 +82,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     tester.testTextInput.register();
-    await binding.convertFlutterSurfaceToImage();
-
-    Future<void> capture(String name) async {
-      await tester.pumpAndSettle();
-      final bytes = await binding.takeScreenshot(name);
-      await File(p.join(screenshots.path, '$name.png')).writeAsBytes(bytes);
+    if (!_captureWithAdb) {
+      await binding.convertFlutterSurfaceToImage();
     }
 
     Future<void> tap(Finder control) async {
@@ -92,10 +93,52 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> waitFor(Finder finder) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 30));
+      while (finder.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await tester.pumpAndSettle();
+      }
+      expect(finder, findsOneWidget);
+    }
+
     final adjust = find.widgetWithText(FilledButton, 'Sesuaikan Stok');
     final save = find.widgetWithText(FilledButton, 'Simpan Penyesuaian');
     final sheet = find.byType(StockAdjustmentSheet);
     final fields = find.descendant(of: sheet, matching: find.byType(TextField));
+    Future<void> capture(String name, {Brightness? brightness}) async {
+      await tester.pumpAndSettle();
+      if (!_captureWithAdb) {
+        final bytes = await binding.takeScreenshot(name);
+        await File(p.join(screenshots.path, '$name.png')).writeAsBytes(bytes);
+        return;
+      }
+
+      if (brightness != null) {
+        debugPrint('E2E163_THEME:${brightness.name}');
+        final deadline = DateTime.now().add(const Duration(seconds: 45));
+        while (DateTime.now().isBefore(deadline)) {
+          await tester.pumpAndSettle();
+          if (Theme.of(tester.element(sheet)).brightness == brightness) break;
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        }
+        expect(Theme.of(tester.element(sheet)).brightness, brightness);
+      }
+
+      final pending = File(p.join(cache.path, 'issue163_pending_$name'));
+      await pending.create();
+      addTearDown(() async {
+        if (await pending.exists()) await pending.delete();
+      });
+      debugPrint('E2E163_FRAME:$name');
+      final deadline = DateTime.now().add(const Duration(seconds: 45));
+      while (await pending.exists() && DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await tester.pump();
+      }
+      expect(await pending.exists(), isFalse, reason: 'ADB capture $name');
+    }
+
     final summary = find
         .ancestor(of: find.text('Stok Saat Ini'), matching: find.byType(Column))
         .first;
@@ -165,8 +208,45 @@ void main() {
     ]) {
       await enterTarget('$target', notes: note == null ? null : '  $note  ');
       expect(find.text('$before → $target pak'), findsWidgets);
-      if (target == 0) await capture('01-pratinjau-nol');
+      if (target == 0) {
+        await capture('01-pratinjau-nol', brightness: Brightness.light);
+        if (_captureWithAdb) {
+          final originalSheet = tester.state(sheet);
+          await capture('02-pratinjau-gelap', brightness: Brightness.dark);
+          expect(tester.state(sheet), same(originalSheet));
+          expect(
+            find.descendant(of: sheet, matching: find.text('Set stok akhir')),
+            findsOneWidget,
+          );
+          expect(tester.widget<TextField>(fields.first).controller!.text, '0');
+          expect(
+            tester.widget<TextField>(fields.last).controller!.text.trim(),
+            note,
+          );
+          expect(
+            tester.widget<TextField>(fields.first).decoration!.suffixIcon,
+            isNotNull,
+          );
+          expect(find.text('$before → 0 pak'), findsOneWidget);
+
+          await tester.enterText(fields.first, '1,2345');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpAndSettle();
+          expect(find.text('Masukkan angka yang valid.'), findsOneWidget);
+          expect(tester.widget<FilledButton>(save).onPressed, isNull);
+          await expectPersisted(before, expected);
+          await capture('03-validasi-gelap');
+          await tester.enterText(fields.first, '0');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpAndSettle();
+          debugPrint(
+            'E2E163_LIVE_THEME: same panel, unchanged balance and notes',
+          );
+        }
+      }
       await tap(save);
+      await waitFor(find.text('Penyesuaian stok berhasil disimpan.'));
+      await waitFor(currentBalance(target));
       expect(sheet, findsNothing);
       expect(currentBalance(target), findsOneWidget);
       expect(find.text('$before → $target pak'), findsOneWidget);
@@ -174,16 +254,20 @@ void main() {
       await expectPersisted(target, expected);
     }
     expect(find.text('Hasil stok opname'), findsOneWidget);
-    await capture('02-histori-nol');
+    expect(find.text('-2 pak'), findsOneWidget);
+    await capture(_captureWithAdb ? '04-histori-nol-gelap' : '02-histori-nol');
+    if (_captureWithAdb) {
+      debugPrint('E2E163_PERSISTED: 2 to 0, delta -2, one entry with notes');
+    }
 
     await enterTarget('-2');
     expect(find.text('0 → -2 pak'), findsOneWidget);
     await tap(save);
-    expect(find.text('Stok akhir tidak boleh negatif.'), findsOneWidget);
+    await waitFor(find.text('Stok akhir tidak boleh negatif.'));
     expect(tester.widget<TextField>(fields.first).controller!.text, '-2');
     expect(currentBalance(0), findsOneWidget);
     await expectPersisted(0, expected);
-    await capture('03-minus-ditolak');
+    await capture(_captureWithAdb ? '05-minus-ditolak' : '03-minus-ditolak');
     await tap(find.byTooltip('Tutup penyesuaian stok'));
 
     await tap(find.byType(BackButton));
@@ -200,13 +284,17 @@ void main() {
     await enterTarget('-2', notes: 'Koreksi minus');
     expect(find.text('0 → -2 pak'), findsOneWidget);
     await tap(save);
+    await waitFor(find.text('Penyesuaian stok berhasil disimpan.'));
+    await waitFor(currentBalance(-2));
     expect(sheet, findsNothing);
     expect(currentBalance(-2), findsOneWidget);
     expect(find.text('0 → -2 pak'), findsOneWidget);
     expect(find.text('Koreksi minus'), findsOneWidget);
     expected.add(['set_balance', 0, -2, -2, 'Koreksi minus']);
     await expectPersisted(-2, expected);
-    await capture('04-minus-tersimpan');
+    await capture(
+      _captureWithAdb ? '06-minus-tersimpan' : '04-minus-tersimpan',
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();

@@ -8,17 +8,22 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "detail"):
-    raise SystemExit("Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER [detail]")
+if len(sys.argv) not in (3, 4) or (
+    len(sys.argv) == 4 and sys.argv[3] not in ("detail", "set-balance")
+):
+    raise SystemExit(
+        "Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER [detail|set-balance]"
+    )
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 serial, flutter = sys.argv[1:3]
-detail = len(sys.argv) == 4
-issue = 160 if detail else 159
-test = "stock_detail_theme_test.dart" if detail else "stock_theme_test.dart"
-env_flag = "PUJANGGA_STOCK_DETAIL_E2E" if detail else "PUJANGGA_STOCK_THEME_E2E"
-expected_frames = 4 if detail else 11
-package = f"com.pujanggapos.pujangga_pos.issue{issue}e2e"
+scenario = sys.argv[3] if len(sys.argv) == 4 else "list"
+issue, package_issue, test, env_flag, expected_frames = {
+    "list": (159, 159, "stock_theme_test.dart", "PUJANGGA_STOCK_THEME_E2E", 11),
+    "detail": (160, 160, "stock_detail_theme_test.dart", "PUJANGGA_STOCK_DETAIL_E2E", 4),
+    "set-balance": (163, 101, "set_stock_balance_test.dart", "PUJANGGA_SET_BALANCE_E2E", 6),
+}[scenario]
+package = f"com.pujanggapos.pujangga_pos.issue{package_issue}e2e"
 regular_package = "com.pujanggapos.pujangga_pos"
 output = Path(f".dart_tool/issue{issue}-adb")
 output.mkdir(exist_ok=True)
@@ -63,11 +68,12 @@ if installed(package):
 regular_installed = installed(regular_package)
 env = dict(os.environ, **{env_flag: "1"})
 target = f"integration_test/{test}"
+defines = ["--dart-define=PUJANGGA_SET_BALANCE_ADB=true"] if scenario == "set-balance" else []
 aapt = find_aapt()
 # Flutter selects the package before building and could otherwise choose the
 # main manifest's ID on a clean checkout. Inspect the built APK first.
 subprocess.run(
-    [flutter, "build", "apk", "--debug", "--no-pub", "--target", target],
+    [flutter, "build", "apk", "--debug", "--no-pub", *defines, "--target", target],
     env=env, check=True,
 )
 apk = Path("build/app/outputs/flutter-apk/app-debug.apk")
@@ -99,7 +105,7 @@ try:
     shell("cmd", "uimode", "night", "no")
     with subprocess.Popen(
         [flutter, "test", "-d", serial, "--no-pub", "--no-uninstall",
-         "--reporter", "expanded", target],
+         "--reporter", "expanded", *defines, target],
         env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         encoding="utf-8", errors="replace",
     ) as process, (output / "test.log").open("w", encoding="utf-8") as log:
