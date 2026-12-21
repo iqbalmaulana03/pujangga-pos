@@ -119,8 +119,11 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     final isDark = theme.brightness == Brightness.dark;
     final colors = theme.colorScheme;
     final isReduction = _adjustmentType == 'manual_reduce';
+    final isSetBalance = _adjustmentType == 'set_balance';
     final isDarkReduction = isDark && isReduction;
-    final disabledSaveColors = isDarkReduction
+    final isDarkSetBalance = isDark && isSetBalance;
+    final useDarkValidationColors = isDarkReduction || isDarkSetBalance;
+    final disabledSaveColors = useDarkValidationColors
         ? theme.extension<AppSemanticColors>()?.neutral
         : null;
     final titleStyle = StockStyle.title.copyWith(color: colors.onSurface);
@@ -154,7 +157,9 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
     );
     final item = widget.item;
     final unit = stockUnitLabel(item.unitLabel);
-    final isSetBalance = _adjustmentType == 'set_balance';
+    final unitStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
     final settings = isReduction ? ref.watch(appSettingsProvider) : null;
     final quantityLabel = isSetBalance ? 'Stok akhir' : 'Jumlah penyesuaian';
     final input = _readQuantity(
@@ -272,14 +277,50 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                           child: TextField(
                             controller: _quantityController,
                             enabled: !_isSubmitting,
+                            style: isDarkSetBalance
+                                ? theme.textTheme.bodyLarge?.copyWith(
+                                    fontFeatures: StockStyle.numbers,
+                                  )
+                                : null,
                             keyboardType: TextInputType.numberWithOptions(
                               decimal: true,
                               signed: isSetBalance,
                             ),
                             decoration: inputDecoration.copyWith(
                               errorText: _quantityEdited ? input.error : null,
-                              errorStyle: isDarkReduction
+                              errorStyle: useDarkValidationColors
                                   ? TextStyle(color: colors.error)
+                                  : null,
+                              suffixIcon: isDarkSetBalance
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        border: BorderDirectional(
+                                          start: BorderSide(
+                                            color: colors.outlineVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Center(
+                                        widthFactor: 1,
+                                        heightFactor: 1,
+                                        child: Text(
+                                          unit,
+                                          textAlign: TextAlign.center,
+                                          style: unitStyle,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                              suffixIconConstraints: isDarkSetBalance
+                                  ? const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                      maxWidth: 100,
+                                    )
                                   : null,
                             ),
                             onChanged: (_) => setState(() {
@@ -289,24 +330,23 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                           ),
                         ),
                       ),
-                      Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 56,
-                          maxWidth: 100,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 13,
-                        ),
-                        decoration: summaryDecoration,
-                        child: Text(
-                          unit,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
+                      if (!isDarkSetBalance)
+                        Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 56,
+                            maxWidth: 100,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 13,
+                          ),
+                          decoration: summaryDecoration,
+                          child: Text(
+                            unit,
+                            textAlign: TextAlign.center,
+                            style: unitStyle,
                           ),
                         ),
-                      ),
                     ],
                   ),
                   if (isSetBalance || isReduction || nextStock != null) ...[
@@ -316,11 +356,16 @@ class _StockAdjustmentSheetState extends ConsumerState<StockAdjustmentSheet> {
                         horizontal: 14,
                         vertical: 10,
                       ),
-                      decoration: isDarkReduction
-                          ? summaryDecoration.copyWith(
-                              border: Border.all(color: colors.outlineVariant),
-                            )
-                          : summaryDecoration,
+                      decoration: switch ((isDarkSetBalance, isDarkReduction)) {
+                        (true, _) => BoxDecoration(
+                          color: colors.surfaceContainerHighest,
+                          borderRadius: controlRadius,
+                        ),
+                        (_, true) => summaryDecoration.copyWith(
+                          border: Border.all(color: colors.outlineVariant),
+                        ),
+                        _ => summaryDecoration,
+                      },
                       child: LayoutBuilder(
                         builder: (context, constraints) => Row(
                           spacing: 8,
