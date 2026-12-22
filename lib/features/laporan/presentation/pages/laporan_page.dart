@@ -28,6 +28,8 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
   _ReportTopic? _openTopic;
   bool _profitOpen = false;
 
+  LaporanStyle get _style => LaporanStyle.of(context);
+
   Future<void> _refresh(ReportPeriod period) async {
     ref.invalidate(salesReportSnapshotByPeriodProvider(period));
     ref.invalidate(salesReportSnapshotProvider);
@@ -59,12 +61,17 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             current?.start ?? DateTime(today.year, today.month, today.day - 7),
         end: current == null ? today : _lastDay(current.endExclusive),
       ),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: const ColorScheme.light(primary: LaporanStyle.accent),
-        ),
-        child: child!,
-      ),
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(
+            colorScheme: theme.colorScheme.copyWith(
+              primary: LaporanStyle.of(context).accent,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (!mounted || picked == null) return;
     final end = picked.end;
@@ -94,58 +101,60 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
         : (period == ReportPeriod.kustom ? customRange : null) ??
               period.resolveRange();
     final theme = Theme.of(context);
+    final style = _style;
 
-    return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.apply(
-          fontFamily: 'Geist',
-          bodyColor: LaporanStyle.ink,
-          displayColor: LaporanStyle.ink,
-        ),
-        colorScheme: theme.colorScheme.copyWith(primary: LaporanStyle.accent),
+    final reportTheme = theme.copyWith(
+      textTheme: theme.textTheme.apply(
+        fontFamily: 'Geist',
+        bodyColor: style.ink,
+        displayColor: style.ink,
       ),
-      child: ColoredBox(
-        color: LaporanStyle.background,
-        child: SafeArea(
-          top: false,
-          bottom: false,
-          child: RefreshIndicator(
-            color: LaporanStyle.accent,
-            onRefresh: () => _refresh(period),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              children: [
-                _periodPicker(period, range),
-                const SizedBox(height: 12),
-                ...report.when(
-                  data: _reportContent,
-                  loading: () => <Widget>[
-                    const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ],
-                  error: (_, _) => <Widget>[
-                    _ReportSurface(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            const Text('Gagal memuat laporan'),
-                            const SizedBox(height: 8),
-                            FilledButton(
-                              onPressed: () => _refresh(period),
-                              child: const Text('Muat Ulang'),
-                            ),
-                          ],
-                        ),
+      colorScheme: theme.colorScheme.copyWith(primary: style.accent),
+    );
+
+    return ColoredBox(
+      color: style.background,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: RefreshIndicator(
+          color: style.accent,
+          onRefresh: () => _refresh(period),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              // Popup routes capture local themes; use the live app theme here.
+              _periodPicker(period, range),
+              const SizedBox(height: 12),
+              for (final child in report.when(
+                data: _reportContent,
+                loading: () => <Widget>[
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ],
+                error: (_, _) => <Widget>[
+                  _ReportSurface(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          const Text('Gagal memuat laporan'),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: () => _refresh(period),
+                            child: const Text('Muat Ulang'),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ))
+                Theme(data: reportTheme, child: child),
+            ],
           ),
         ),
       ),
@@ -153,6 +162,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
   }
 
   Widget _periodPicker(ReportPeriod period, ReportRange range) {
+    final style = _style;
     return _ReportSurface(
       child: PopupMenuButton<ReportPeriod>(
         tooltip: 'Pilih periode laporan',
@@ -160,15 +170,21 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
         onSelected: _selectPeriod,
         itemBuilder: (context) => [
           for (final option in ReportPeriod.values)
-            PopupMenuItem(value: option, child: Text(option.label)),
+            PopupMenuItem(
+              value: option,
+              child: Text(
+                option.label,
+                style: const TextStyle(fontFamily: 'Geist'),
+              ),
+            ),
         ],
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.calendar_today_outlined,
-                color: LaporanStyle.accent,
+                color: style.accent,
                 size: 18,
               ),
               const SizedBox(width: 8),
@@ -179,14 +195,18 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                     children: [
                       TextSpan(
                         text: '  ·  ${_formatRange(range, period)}',
-                        style: const TextStyle(color: LaporanStyle.secondary),
+                        style: TextStyle(color: style.secondary),
                       ),
                     ],
                   ),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontWeight: FontWeight.w600,
+                    color: style.ink,
+                  ),
                 ),
               ),
-              const Icon(Icons.expand_more, color: LaporanStyle.secondary),
+              Icon(Icons.expand_more, color: style.secondary),
             ],
           ),
         ),
@@ -195,6 +215,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
   }
 
   List<Widget> _reportContent(SalesReportSnapshot snapshot) {
+    final style = _style;
     final items = [...snapshot.itemSummaries]
       ..sort((first, second) {
         final byQuantity = second.quantitySold.compareTo(first.quantitySold);
@@ -235,8 +256,8 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                   ? CurrencyFormatter.format(snapshot.netProfit)
                   : 'Belum lengkap',
               color: !snapshot.marginIsComplete || snapshot.netProfit < 0
-                  ? LaporanStyle.negative
-                  : LaporanStyle.accent,
+                  ? style.negative
+                  : style.accent,
             ),
           ),
         ],
@@ -304,8 +325,8 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                       value: payment.value,
                       minHeight: 6,
                       borderRadius: BorderRadius.circular(3),
-                      color: LaporanStyle.accent,
-                      backgroundColor: LaporanStyle.selection,
+                      color: style.accent,
+                      backgroundColor: style.selection,
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -361,28 +382,26 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
   }
 
   Widget _transactionCard(SalesReportSnapshot snapshot) {
+    final style = _style;
     return _ReportSurface(
-      color: LaporanStyle.transaction,
+      color: style.transaction,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Transaksi',
-                  style: TextStyle(color: LaporanStyle.onTransaction),
-                ),
+                Text('Transaksi', style: TextStyle(color: style.onTransaction)),
                 Icon(
                   Icons.receipt_long_outlined,
-                  color: LaporanStyle.selection,
+                  color: style.isDark ? style.accent : style.selection,
                   size: 18,
                 ),
               ],
             ),
-            const Divider(height: 20, color: Colors.white24),
+            Divider(height: 20, color: style.transactionDivider),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -393,12 +412,12 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                       _MetricValue(
                         '${snapshot.transactionCount}',
                         size: 32,
-                        color: Colors.white,
+                        color: style.transactionValue,
                       ),
-                      const Text(
+                      Text(
                         'Transaksi selesai',
                         style: TextStyle(
-                          color: LaporanStyle.onTransaction,
+                          color: style.onTransaction,
                           fontSize: 12,
                         ),
                       ),
@@ -408,18 +427,20 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Container(
-                    decoration: const BoxDecoration(
-                      border: Border(left: BorderSide(color: Colors.white24)),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        left: BorderSide(color: style.transactionDivider),
+                      ),
                     ),
                     padding: const EdgeInsets.only(left: 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text(
+                        Text(
                           'Rata-rata Transaksi',
                           textAlign: TextAlign.end,
                           style: TextStyle(
-                            color: LaporanStyle.onTransaction,
+                            color: style.onTransaction,
                             fontSize: 12,
                           ),
                         ),
@@ -429,7 +450,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                           ),
                           alignment: Alignment.centerRight,
                           size: 17,
-                          color: Colors.white,
+                          color: style.transactionValue,
                         ),
                       ],
                     ),
@@ -437,11 +458,11 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                 ),
               ],
             ),
-            const Divider(height: 20, color: Colors.white24),
+            Divider(height: 20, color: style.transactionDivider),
             TextButton(
               style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                backgroundColor: Colors.white.withValues(alpha: .10),
+                foregroundColor: style.transactionValue,
+                backgroundColor: style.historyBackground,
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
@@ -452,10 +473,14 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                 ),
               ),
               onPressed: () => context.push(AppRoutes.history),
-              child: const Row(
+              child: Row(
                 children: [
-                  Expanded(child: Text('Lihat Riwayat Transaksi')),
-                  Icon(Icons.chevron_right, size: 20),
+                  const Expanded(child: Text('Lihat Riwayat Transaksi')),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 20,
+                    color: style.isDark ? style.onTransaction : null,
+                  ),
                 ],
               ),
             ),
@@ -465,11 +490,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
     );
   }
 
-  Widget _metricCard(
-    String label,
-    String value, {
-    Color color = LaporanStyle.ink,
-  }) {
+  Widget _metricCard(String label, String value, {Color? color}) {
     return _ReportSurface(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -478,10 +499,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
           children: [
             Text(
               label,
-              style: const TextStyle(
-                color: LaporanStyle.secondary,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: _style.secondary, fontSize: 12),
             ),
             const SizedBox(height: 4),
             _MetricValue(value, color: color),
@@ -513,7 +531,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
           _ValueRow(
             label: 'Pengeluaran (termasuk komisi)',
             value: CurrencyFormatter.format(snapshot.totalExpenses),
-            color: LaporanStyle.negative,
+            color: _style.negative,
           ),
           if (!snapshot.marginIsComplete)
             const Text(
@@ -614,12 +632,13 @@ class _ReportSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = LaporanStyle.of(context);
     return Material(
-      color: color ?? Colors.white,
+      color: color ?? style.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: color == null
-            ? const BorderSide(color: LaporanStyle.outline)
+        side: color == null || style.isDark
+            ? BorderSide(color: style.outline)
             : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
@@ -644,6 +663,7 @@ class _Disclosure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final caption = summary;
+    final style = LaporanStyle.of(context);
     return Semantics(
       button: true,
       expanded: expanded,
@@ -668,10 +688,7 @@ class _Disclosure extends StatelessWidget {
                     child: Text(
                       caption,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: LaporanStyle.secondary,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: style.secondary, fontSize: 12),
                     ),
                   ),
                 ],
@@ -679,7 +696,7 @@ class _Disclosure extends StatelessWidget {
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
                   size: 20,
-                  color: LaporanStyle.secondary,
+                  color: style.secondary,
                 ),
               ],
             ),
@@ -694,20 +711,26 @@ class _TopicDivider extends StatelessWidget {
   const _TopicDivider();
 
   @override
-  Widget build(BuildContext context) =>
-      const Divider(height: 1, thickness: 1, color: LaporanStyle.outline);
+  Widget build(BuildContext context) {
+    final style = LaporanStyle.of(context);
+    return Divider(
+      height: 1,
+      thickness: 1,
+      color: style.isDark ? style.divider : style.outline,
+    );
+  }
 }
 
 class _MetricValue extends StatelessWidget {
   const _MetricValue(
     this.value, {
-    this.color = LaporanStyle.ink,
+    this.color,
     this.size = 20,
     this.alignment = Alignment.centerLeft,
   });
 
   final String value;
-  final Color color;
+  final Color? color;
   final double size;
   final Alignment alignment;
 
@@ -721,7 +744,7 @@ class _MetricValue extends StatelessWidget {
         maxLines: 1,
         style: TextStyle(
           fontSize: size,
-          color: color,
+          color: color ?? LaporanStyle.of(context).ink,
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
