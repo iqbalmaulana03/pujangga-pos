@@ -47,6 +47,8 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
   _SalesChartMode _mode = _SalesChartMode.trend;
   int? _selectedBucketIndex;
 
+  LaporanStyle get style => LaporanStyle.of(context);
+
   String get _periodText {
     switch (widget.period) {
       case ReportPeriod.harian:
@@ -83,9 +85,13 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: style.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: LaporanStyle.outline.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: style.isDark
+              ? style.divider
+              : style.outline.withValues(alpha: 0.3),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,21 +102,21 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
               Flexible(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: LaporanStyle.ink,
+                    color: style.ink,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 _periodText,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Geist',
                   fontSize: 11,
-                  color: LaporanStyle.secondary,
+                  color: style.secondary,
                 ),
               ),
             ],
@@ -126,17 +132,17 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
           const SizedBox(height: 8),
           Text(
             description,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 11,
-              color: LaporanStyle.secondary,
+              color: style.secondary,
             ),
           ),
           const SizedBox(height: 12),
           if (_mode == _SalesChartMode.trend)
             _buildLineChart()
           else if (widget.candles.isEmpty)
-            const SizedBox(
+            SizedBox(
               height: 180,
               child: Center(
                 child: Text(
@@ -145,7 +151,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                   style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 12,
-                    color: LaporanStyle.secondary,
+                    color: style.secondary,
                   ),
                 ),
               ),
@@ -184,6 +190,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                         },
                         child: CustomPaint(
                           painter: _SalesCandlestickPainter(
+                            style: style,
                             trend: widget.trend,
                             candles: widget.candles,
                             selectedBucketIndex: selectedCandle?.bucketIndex,
@@ -202,11 +209,11 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       '${selectedCandle.label} · ${selectedCandle.transactionCount} transaksi',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: LaporanStyle.ink,
+                        color: style.ink,
                       ),
                     ),
                   ),
@@ -236,23 +243,22 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
         setState(() => _mode = mode);
       },
       showCheckmark: false,
-      selectedColor: LaporanStyle.selection,
-      backgroundColor: const Color(0xFFF3F6F5),
-      side: BorderSide(
-        color: selected ? LaporanStyle.accent : LaporanStyle.outline,
-      ),
+      selectedColor: style.selection,
+      backgroundColor: style.surfaceRaised,
+      side: BorderSide(color: selected ? style.accent : style.outline),
       labelStyle: TextStyle(
         fontFamily: 'Geist',
         fontSize: 11,
         fontWeight: FontWeight.w600,
-        color: selected ? LaporanStyle.accent : LaporanStyle.secondary,
+        color: selected ? style.accent : style.secondary,
       ),
     );
   }
 
   Widget _buildLineChart() {
+    final style = this.style;
     if (widget.trend.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 180,
         child: Center(
           child: Text(
@@ -260,7 +266,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
             style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 12,
-              color: LaporanStyle.secondary,
+              color: style.secondary,
             ),
           ),
         ),
@@ -293,13 +299,13 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
           lineTouchData: LineTouchData(
             enabled: true,
             touchTooltipData: LineTouchTooltipData(
-              getTooltipColor: (_) => LaporanStyle.ink,
+              getTooltipColor: (_) => style.tooltipBackground,
               getTooltipItems: (spots) => spots
                   .map(
                     (spot) => LineTooltipItem(
                       CurrencyFormatter.format(spot.y),
-                      const TextStyle(
-                        color: Colors.white,
+                      TextStyle(
+                        color: style.tooltipText,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                         fontFamily: 'Geist',
@@ -331,8 +337,8 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       label,
-                      style: const TextStyle(
-                        color: LaporanStyle.secondary,
+                      style: TextStyle(
+                        color: style.secondary,
                         fontSize: 8,
                         fontFamily: 'Geist',
                       ),
@@ -353,8 +359,8 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                     child: Text(
                       _formatValueShort(value),
                       textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        color: LaporanStyle.secondary,
+                      style: TextStyle(
+                        color: style.secondary,
                         fontSize: 10,
                         fontFamily: 'Geist',
                       ),
@@ -385,12 +391,12 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                   FlSpot(i.toDouble(), widget.trend[i].value),
               ],
               isCurved: false,
-              color: LaporanStyle.accent,
+              color: style.accent,
               barWidth: 2.5,
               dotData: FlDotData(show: widget.trend.length <= 14),
               belowBarData: BarAreaData(
                 show: true,
-                color: LaporanStyle.accent.withValues(alpha: 0.08),
+                color: style.accent.withValues(alpha: 0.08),
               ),
             ),
           ],
@@ -403,16 +409,16 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
   Widget _buildCandleLegend() {
     return Row(
       children: [
-        _legendSwatch(LaporanStyle.accent, 'Naik'),
+        _legendSwatch(style.accent, 'Naik'),
         const SizedBox(width: 16),
-        _legendSwatch(const Color(0xFFB3261E), 'Turun'),
+        _legendSwatch(style.chartDecrease, 'Turun'),
         const Spacer(),
-        const Text(
+        Text(
           'Ketuk lilin untuk rincian',
           style: TextStyle(
             fontFamily: 'Geist',
             fontSize: 10,
-            color: LaporanStyle.secondary,
+            color: style.secondary,
           ),
         ),
       ],
@@ -431,10 +437,10 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Geist',
             fontSize: 10,
-            color: LaporanStyle.secondary,
+            color: style.secondary,
           ),
         ),
       ],
@@ -450,10 +456,10 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 9,
-              color: LaporanStyle.secondary,
+              color: style.secondary,
             ),
           ),
           const SizedBox(height: 2),
@@ -461,11 +467,11 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
             CurrencyFormatter.format(value),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: LaporanStyle.ink,
+              color: style.ink,
             ),
           ),
         ],
@@ -476,11 +482,13 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
 
 class _SalesCandlestickPainter extends CustomPainter {
   const _SalesCandlestickPainter({
+    required this.style,
     required this.trend,
     required this.candles,
     required this.selectedBucketIndex,
   });
 
+  final LaporanStyle style;
   final List<SalesTrendPoint> trend;
   final List<SalesCandlePoint> candles;
   final int? selectedBucketIndex;
@@ -527,7 +535,7 @@ class _SalesCandlestickPainter extends CustomPainter {
         : plot.left + (index / (trend.length - 1)) * plot.width;
 
     final gridPaint = Paint()
-      ..color = const Color(0xFFECEEED)
+      ..color = style.divider
       ..strokeWidth = 1;
     for (var step = 0; step <= 4; step++) {
       final fraction = step / 4;
@@ -538,11 +546,7 @@ class _SalesCandlestickPainter extends CustomPainter {
         canvas,
         _formatValueShort(value),
         Offset(0, y - 6),
-        const TextStyle(
-          color: LaporanStyle.secondary,
-          fontSize: 9,
-          fontFamily: 'Geist',
-        ),
+        TextStyle(color: style.secondary, fontSize: 9, fontFamily: 'Geist'),
         maxWidth: left - 5,
         textAlign: TextAlign.right,
       );
@@ -563,11 +567,7 @@ class _SalesCandlestickPainter extends CustomPainter {
         canvas,
         label,
         Offset(xFor(index) - 18, plot.bottom + 7),
-        const TextStyle(
-          color: LaporanStyle.secondary,
-          fontSize: 8,
-          fontFamily: 'Geist',
-        ),
+        TextStyle(color: style.secondary, fontSize: 8, fontFamily: 'Geist'),
         maxWidth: 36,
         textAlign: TextAlign.center,
       );
@@ -579,7 +579,7 @@ class _SalesCandlestickPainter extends CustomPainter {
       final x = xFor(candle.bucketIndex);
       if (candle.bucketIndex == selectedBucketIndex) {
         final selectedPaint = Paint()
-          ..color = LaporanStyle.selection.withValues(alpha: 0.55);
+          ..color = style.selection.withValues(alpha: 0.55);
         canvas.drawRect(
           Rect.fromLTRB(
             x - slotWidth / 2,
@@ -592,8 +592,8 @@ class _SalesCandlestickPainter extends CustomPainter {
       }
 
       final color = candle.close >= candle.open
-          ? LaporanStyle.accent
-          : const Color(0xFFB3261E);
+          ? style.accent
+          : style.chartDecrease;
       final paint = Paint()
         ..color = color
         ..strokeWidth = 1.5;
@@ -640,6 +640,7 @@ class _SalesCandlestickPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SalesCandlestickPainter oldDelegate) =>
+      oldDelegate.style != style ||
       oldDelegate.trend != trend ||
       oldDelegate.candles != candles ||
       oldDelegate.selectedBucketIndex != selectedBucketIndex;
