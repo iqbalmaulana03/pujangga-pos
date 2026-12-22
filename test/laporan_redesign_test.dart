@@ -18,6 +18,8 @@ import 'package:pujangga_pos/features/laporan/domain/entities/report_period.dart
 import 'package:pujangga_pos/features/laporan/domain/entities/sales_report_snapshot.dart';
 import 'package:pujangga_pos/features/laporan/presentation/controllers/laporan_controller.dart';
 import 'package:pujangga_pos/features/laporan/presentation/pages/laporan_page.dart';
+import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
+import 'package:pujangga_pos/features/pengeluaran/presentation/pages/pengeluaran_page.dart';
 import 'package:pujangga_pos/shared/widgets/main_navigation_shell.dart';
 
 final _today = DateTime(2026, 12, 6);
@@ -120,17 +122,37 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, 'Kustom');
       expect(find.byType(DateRangePickerDialog), findsOneWidget);
-      router.pop();
+      await tester.tap(find.byType(CloseButton));
       await tester.pumpAndSettle();
       expect(find.text('Mingguan  ·  30 Nov–6 Des 2026'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Pilih periode laporan'));
       await tester.pumpAndSettle();
       await _tap(tester, 'Kustom');
-      router.pop(
-        DateTimeRange(start: DateTime(2026, 12, 1), end: DateTime(2026, 12, 5)),
-      );
+      final platform = tester.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      final picker = find.byType(DateRangePickerDialog);
+      final pickerState = tester.state(picker);
+      expect(Theme.of(tester.element(picker)).brightness, Brightness.light);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      final localizations = MaterialLocalizations.of(tester.element(picker));
+      final startText = localizations.formatCompactDate(DateTime(2026, 12, 1));
+      final endText = localizations.formatCompactDate(DateTime(2026, 12, 5));
+      await tester.enterText(fields.first, startText);
+      await tester.enterText(fields.last, endText);
+
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(tester.state(picker), same(pickerState));
+      expect(Theme.of(tester.element(picker)).brightness, Brightness.dark);
+      expect(
+        tester.widget<TextField>(fields.first).controller!.text,
+        startText,
+      );
+      expect(tester.widget<TextField>(fields.last).controller!.text, endText);
+      await _tap(tester, 'Simpan');
       expect(find.text('Kustom  ·  1 Des–5 Des 2026'), findsOneWidget);
 
       await _tap(tester, 'Lihat Riwayat Transaksi');
@@ -158,6 +180,97 @@ void main() {
       expect(router.state.uri.path, AppRoutes.transaction);
     },
   );
+
+  testWidgets('kalender Pengeluaran mengikuti tema dan menyimpan satu hari', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final ranges = <(DateTime, DateTime)>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWith(
+            (_) => throw StateError('Widget test tidak menggunakan SQLite'),
+          ),
+          expenseEntriesProvider.overrideWith((_, range) async {
+            ranges.add(range);
+            return [];
+          }),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          home: const PengeluaranPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final originalRange = ranges.single;
+
+    await _tap(tester, 'Pilih tanggal');
+    final picker = find.byType(DateRangePickerDialog);
+    final activePicker = tester.widget<DateRangePickerDialog>(picker);
+    final today = activePicker.currentDate;
+    final localizations = MaterialLocalizations.of(tester.element(picker));
+    Finder day(DateTime date) => find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          (widget.properties.label?.contains(
+                localizations.formatFullDate(date),
+              ) ??
+              false),
+    );
+    final save = find.widgetWithText(TextButton, 'Simpan');
+    final darkTheme = Theme.of(tester.element(picker));
+    expect(darkTheme.brightness, Brightness.dark);
+    expect(find.text(localizations.formatMonthYear(today)), findsOneWidget);
+    expect(
+      darkTheme.datePickerTheme.rangeSelectionBackgroundColor,
+      const Color(0xFF263C63),
+    );
+    expect(tester.widget<TextButton>(save).onPressed, isNull);
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    if (tomorrow.month == today.month) {
+      expect(
+        find.ancestor(of: day(tomorrow), matching: find.byType(InkResponse)),
+        findsNothing,
+      );
+    }
+    final todayCell = day(today);
+    final todayLabel = find.descendant(
+      of: todayCell,
+      matching: find.byType(Text),
+    );
+    expect(
+      tester.widget<Text>(todayLabel).style!.color,
+      darkTheme.colorScheme.primary,
+    );
+    await tester.ensureVisible(todayCell);
+    await tester.pumpAndSettle();
+    await tester.tap(todayCell);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Text>(todayLabel).style!.color,
+      darkTheme.colorScheme.onPrimary,
+    );
+    expect(tester.widget<TextButton>(save).onPressed, isNull);
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(picker)).brightness, Brightness.light);
+    await tester.tap(todayCell);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Simpan');
+    expect(ranges.last, (today, tomorrow));
+
+    await _tap(tester, 'Pilih tanggal');
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(ranges, [originalRange, (today, tomorrow)]);
+  });
 
   testWidgets('status margin belum lengkap dan keadaan tanpa transaksi', (
     tester,
@@ -288,7 +401,11 @@ Future<GoRouter> _openReport(
           ],
         ),
       ],
-      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        routerConfig: router,
+      ),
     ),
   );
   if (settle) await tester.pumpAndSettle();

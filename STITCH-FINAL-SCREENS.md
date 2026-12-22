@@ -181,6 +181,8 @@ Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok
 
 Gunakan Geist, latar `#F7F6F2`, kartu transaksi `#1D3243`, dan aksen `#003FB0`. Judul dan navigasi utama tetap terlihat saat isi laporan bergulir.
 
+Pemilih rentang tanggal untuk Laporan dan Pengeluaran mengikuti [Pilih Rentang Tanggal — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=2f2b974093014371ab10222cfd6f426b) (#166).
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`

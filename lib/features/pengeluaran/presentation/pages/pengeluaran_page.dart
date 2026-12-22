@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../core/utils/currency_formatter.dart';
+import '../../../../shared/widgets/pujangga_date_range_picker.dart';
 import '../../data/repositories/expense_repository.dart';
 
 class PengeluaranPage extends ConsumerStatefulWidget {
@@ -46,11 +47,10 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
   Future<void> _selectPeriod(int period) async {
     final now = DateTime.now();
     if (period == 2) {
-      final picked = await showDateRangePicker(
+      final picked = await showPujanggaDateRangePicker(
         context: context,
         firstDate: DateTime(2000),
         lastDate: DateTime(now.year, now.month, now.day),
-        helpText: 'Periode pengeluaran',
       );
       if (picked == null || !mounted) return;
       setState(() {
