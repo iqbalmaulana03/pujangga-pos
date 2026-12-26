@@ -238,6 +238,16 @@ void main() {
         find.ancestor(of: day(tomorrow), matching: find.byType(InkResponse)),
         findsNothing,
       );
+      final tomorrowLabel = find.descendant(
+        of: day(tomorrow),
+        matching: find.byType(Text),
+      );
+      final disabledColor = tester.widget<Text>(tomorrowLabel).style!.color!;
+      expect(disabledColor.a, closeTo(0.38, 0.01));
+      expect(
+        disabledColor.withValues(alpha: 1),
+        darkTheme.colorScheme.onSurface,
+      );
     }
     final todayCell = day(today);
     final todayLabel = find.descendant(

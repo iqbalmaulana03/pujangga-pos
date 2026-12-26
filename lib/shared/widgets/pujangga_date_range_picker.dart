@@ -7,10 +7,11 @@ Future<DateTimeRange?> showPujanggaDateRangePicker({
   DateTimeRange? initialDateRange,
   Color? lightAccent,
 }) {
-  // Open from the root navigator so a page's captured theme cannot mask a
-  // system theme change while the dialog is open.
+  // Use the page context with the root navigator so a page's captured theme
+  // cannot mask a system theme change while the dialog is open.
   return showDateRangePicker(
-    context: Navigator.of(context, rootNavigator: true).context,
+    context: context,
+    useRootNavigator: true,
     firstDate: firstDate,
     lastDate: lastDate,
     initialDateRange: initialDateRange,
@@ -40,11 +41,15 @@ Future<DateTimeRange?> showPujanggaDateRangePicker({
             rangePickerHeaderBackgroundColor: colors.surface,
             rangePickerHeaderForegroundColor: colors.onSurface,
             rangeSelectionBackgroundColor: rangeBackground,
-            dayForegroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? colors.onPrimary
-                  : colors.onSurface,
-            ),
+            dayForegroundColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.selected)) {
+                return colors.onPrimary;
+              }
+              if (states.contains(WidgetState.disabled)) {
+                return colors.onSurface.withValues(alpha: 0.38);
+              }
+              return colors.onSurface;
+            }),
             dayBackgroundColor: WidgetStateProperty.resolveWith(
               (states) =>
                   states.contains(WidgetState.selected) ? colors.primary : null,
