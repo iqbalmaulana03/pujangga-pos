@@ -212,8 +212,7 @@ void main() {
 
     await _tap(tester, 'Pilih tanggal');
     final picker = find.byType(DateRangePickerDialog);
-    final activePicker = tester.widget<DateRangePickerDialog>(picker);
-    final today = activePicker.currentDate;
+    final today = DateUtils.dateOnly(DateTime.now());
     final localizations = MaterialLocalizations.of(tester.element(picker));
     Finder day(DateTime date) => find.byWidgetPredicate(
       (widget) =>
