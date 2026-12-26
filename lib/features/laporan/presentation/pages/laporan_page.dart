@@ -270,6 +270,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             _Disclosure(
               title: 'Rincian laba',
               expanded: _profitOpen,
+              compact: true,
               onTap: () => setState(() => _profitOpen = !_profitOpen),
             ),
             if (_profitOpen) _profitDetails(snapshot),
@@ -510,6 +511,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
   }
 
   Widget _profitDetails(SalesReportSnapshot snapshot) {
+    final style = _style;
     final expensesUri = Uri(
       path: AppRoutes.expenses,
       queryParameters: {
@@ -517,33 +519,97 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
         'end': snapshot.endExclusive.toIso8601String(),
       },
     );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _ValueRow(
-            label: 'Margin kotor',
-            value: snapshot.marginIsComplete
-                ? CurrencyFormatter.format(snapshot.margin)
-                : 'Belum lengkap',
+    final topDivider = style.isDark ? style.divider : style.outline;
+    final innerDivider = style.isDark
+        ? style.divider
+        : style.outline.withValues(alpha: 0.6);
+    final expenses = snapshot.totalExpenses;
+    final expenseValue = expenses > 0
+        ? CurrencyFormatter.format(-expenses)
+        : CurrencyFormatter.format(0);
+    final labelStyle = TextStyle(
+      fontSize: 12,
+      height: 16 / 12,
+      letterSpacing: 0.12,
+      color: style.secondary,
+    );
+    final valueStyle = TextStyle(
+      fontSize: 12,
+      height: 16 / 12,
+      letterSpacing: 0.24,
+      fontWeight: FontWeight.w500,
+      color: style.ink,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, thickness: 1, color: topDivider),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _ProfitDetailRow(
+                label: 'Margin Kotor',
+                value: snapshot.marginIsComplete
+                    ? CurrencyFormatter.format(snapshot.margin)
+                    : 'Belum lengkap',
+                labelStyle: labelStyle,
+                valueStyle: valueStyle,
+              ),
+              const SizedBox(height: 8),
+              _ProfitDetailRow(
+                label: 'Pengeluaran (termasuk komisi)',
+                value: expenseValue,
+                labelStyle: labelStyle,
+                valueStyle: valueStyle.copyWith(color: style.negative),
+              ),
+              if (!snapshot.marginIsComplete) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Margin belum lengkap. Lengkapi harga modal atau biaya dasar.',
+                  style: labelStyle,
+                ),
+              ],
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.only(top: 6),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: innerDivider)),
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: () => context.push(expensesUri.toString()),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Rincian Pengeluaran',
+                              style: valueStyle.copyWith(color: style.accent),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 15,
+                              color: style.accent,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          _ValueRow(
-            label: 'Pengeluaran (termasuk komisi)',
-            value: CurrencyFormatter.format(snapshot.totalExpenses),
-            color: _style.negative,
-          ),
-          if (!snapshot.marginIsComplete)
-            Text(
-              'Margin belum lengkap. Lengkapi harga modal atau biaya dasar.',
-              style: TextStyle(color: _style.secondary),
-            ),
-          TextButton(
-            onPressed: () => context.push(expensesUri.toString()),
-            child: const Text('Lihat Rincian Pengeluaran'),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -638,7 +704,9 @@ class _ReportSurface extends StatelessWidget {
       color: color ?? style.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: color == null || style.isDark
+        side: color == null
+            ? BorderSide(color: style.outline)
+            : style.isDark
             ? BorderSide(color: style.outline)
             : BorderSide.none,
       ),
@@ -654,11 +722,13 @@ class _Disclosure extends StatelessWidget {
     required this.expanded,
     required this.onTap,
     this.summary,
+    this.compact = false,
   });
 
   final String title;
   final String? summary;
   final bool expanded;
+  final bool compact;
   final VoidCallback onTap;
 
   @override
@@ -671,15 +741,26 @@ class _Disclosure extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 46),
+          constraints: BoxConstraints(minHeight: compact ? 44 : 46),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: compact ? 10 : 8,
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: compact
+                        ? TextStyle(
+                            fontSize: 12,
+                            height: 16 / 12,
+                            letterSpacing: 0.24,
+                            fontWeight: FontWeight.w500,
+                            color: style.secondary,
+                          )
+                        : const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (caption != null) ...[
@@ -696,7 +777,7 @@ class _Disclosure extends StatelessWidget {
                 const SizedBox(width: 8),
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 20,
+                  size: compact ? 18 : 20,
                   color: style.secondary,
                 ),
               ],
@@ -764,12 +845,45 @@ class _SectionTitle extends StatelessWidget {
       Text(label, style: const TextStyle(fontWeight: FontWeight.w600));
 }
 
-class _ValueRow extends StatelessWidget {
-  const _ValueRow({required this.label, required this.value, this.color});
+class _ProfitDetailRow extends StatelessWidget {
+  const _ProfitDetailRow({
+    required this.label,
+    required this.value,
+    required this.labelStyle,
+    required this.valueStyle,
+  });
 
   final String label;
   final String value;
-  final Color? color;
+  final TextStyle labelStyle;
+  final TextStyle valueStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: labelStyle)),
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 160),
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            style: valueStyle,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
@@ -784,10 +898,9 @@ class _ValueRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: TextStyle(
-                color: color,
+              style: const TextStyle(
                 fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
