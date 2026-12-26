@@ -186,6 +186,13 @@ Mode gelap mengikuti tema sistem Android dengan latar `#10161E`, kartu `#19232E`
 - [Laporan — Fokus Transaksi (Ringkas) — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=905a48f9dd9848b29035780359e6fe91)
 - [Laporan — Ringkasan Terbuka — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=f723d54d99c54997a8bba5706370703b)
 
+Panel **Rincian laba** (issue `#167`) memakai kartu `#19232E` dengan garis tepi `#6B8095`, judul ringkas 44px warna sekunder `#B4C2D1`, dua baris nominal (pengeluaran berformat negatif warna error `#FFB4C0`), dan tautan teks `Rincian Pengeluaran` warna primer `#9BB9FF`.
+
+- `Laporan — Rincian Laba — Mode Gelap`
+  - Screen ID: `acdad6a4af844bdea1cc8fd9ef383550`
+  - [Proyek Stitch](https://stitch.withgoogle.com/projects/11724726635590005418?screen=acdad6a4af844bdea1cc8fd9ef383550)
+  - Terkait issue: `#167`
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`
