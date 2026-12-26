@@ -270,7 +270,7 @@ void main() {
         find.text(CurrencyFormatter.format(16500)).hitTestable(),
         findsOneWidget,
       );
-      expect(find.text('Margin kotor'), findsNothing);
+      expect(find.text('Margin Kotor'), findsNothing);
       expect(find.byType(LineChart), findsNothing);
       expect(find.text('Item Terlaris'), findsNothing);
       expect(find.text('Kumulatif'), findsNothing);
@@ -348,10 +348,12 @@ void main() {
 
       await scrollToReportTop();
       await tap(find.text('Rincian laba'));
-      expect(find.text('Margin kotor'), findsOneWidget);
+      expect(find.text('Margin Kotor'), findsOneWidget);
+      expect(find.text(CurrencyFormatter.format(24000)), findsOneWidget);
       expect(find.text('Pengeluaran (termasuk komisi)'), findsOneWidget);
+      expect(find.text(CurrencyFormatter.format(-7500)), findsOneWidget);
       expect(find.text('Nama Historis'), findsOneWidget);
-      await tap(find.text('Lihat Rincian Pengeluaran'));
+      await tap(find.text('Rincian Pengeluaran'));
       expect(find.byType(PengeluaranPage), findsOneWidget);
       final expensePage = tester.widget<PengeluaranPage>(
         find.byType(PengeluaranPage),
