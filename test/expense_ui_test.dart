@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/features/pengeluaran/presentation/pages/pengeluaran_page.dart';
 import 'package:pujangga_pos/shared/widgets/profit_breakdown.dart';
@@ -33,6 +34,62 @@ void main() {
     expect(find.text('Rp100.000'), findsNothing);
     await tester.tap(find.text('- Pengeluaran hari ini'));
     expect(opened, isTrue);
+  });
+
+  testWidgets('profit breakdown memakai warna tema terang dan gelap', (
+    tester,
+  ) async {
+    for (final dark in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: dark ? AppTheme.dark() : AppTheme.light(),
+          home: Scaffold(
+            body: ProfitBreakdown(
+              grossMargin: 100000,
+              expenses: 40000,
+              commissionExpenses: 10000,
+              isComplete: false,
+              onExpensesTap: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final neutral = dark ? const Color(0xFFB4C2D1) : const Color(0xFF3F4947);
+      final danger = dark ? const Color(0xFFFFB4C0) : const Color(0xFFBA1A1A);
+      expect(
+        tester.widget<Text>(find.text('Margin kotor')).style!.color,
+        neutral,
+      );
+      for (final label in [
+        '- Komisi karyawan',
+        'Rp10.000',
+        '- Pengeluaran lainnya',
+        'Rp30.000',
+      ]) {
+        expect(
+          tester.widget<Text>(find.text(label)).style!.color,
+          danger,
+          reason: label,
+        );
+      }
+      expect(
+        tester
+            .widget<Text>(
+              find.text(
+                'Lengkapi harga modal / biaya dasar untuk menghitung laba.',
+              ),
+            )
+            .style!
+            .color,
+        neutral,
+      );
+      for (final icon in tester.widgetList<Icon>(
+        find.byIcon(Icons.chevron_right),
+      )) {
+        expect(icon.color, neutral);
+      }
+    }
   });
 
   testWidgets(

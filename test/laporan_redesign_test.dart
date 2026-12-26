@@ -349,19 +349,170 @@ void main() {
     final loss = CurrencyFormatter.format(-380000);
     expect(_expectCardTextContrast(tester, loss, surface), negative);
   });
+
+  testWidgets('rincian laba terbaca saat panel tertutup dan terbuka', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    var loads = 0;
+    final router = await _openReport(
+      tester,
+      load: (period, range) async {
+        loads++;
+        return _snapshot(period, range);
+      },
+    );
+    final initialLoads = loads;
+    const darkSurface = Color(0xFF19232E);
+    const darkInk = Color(0xFFEDF3F9);
+    const darkSecondary = Color(0xFFB4C2D1);
+    const darkNegative = Color(0xFFFFB4C0);
+    const darkAccent = Color(0xFF9BB9FF);
+
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final surface = dark ? darkSurface : Colors.white;
+      final title = _expectCardTextContrast(tester, 'Rincian laba', surface);
+      expect(title, dark ? darkInk : const Color(0xFF061D2D));
+      final header = find.widgetWithText(InkWell, 'Rincian laba');
+      final icon = tester.widget<Icon>(
+        find.descendant(of: header, matching: find.byIcon(Icons.expand_more)),
+      );
+      expect(icon.color, dark ? darkSecondary : const Color(0xFF434654));
+      _expectContrast(icon.color!, surface);
+    }
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Rincian laba');
+    expect(find.text('Margin kotor'), findsOneWidget);
+    expect(loads, initialLoads);
+
+    for (final brightness in [
+      Brightness.dark,
+      Brightness.light,
+      Brightness.dark,
+    ]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final surface = dark ? darkSurface : Colors.white;
+      expect(
+        _expectCardTextContrast(tester, 'Margin kotor', surface),
+        dark ? darkInk : const Color(0xFF061D2D),
+      );
+      expect(
+        _expectCardTextContrast(
+          tester,
+          'Pengeluaran (termasuk komisi)',
+          surface,
+        ),
+        dark ? darkInk : const Color(0xFF061D2D),
+      );
+      expect(
+        _expectCardTextContrast(
+          tester,
+          CurrencyFormatter.format(1500000),
+          surface,
+        ),
+        dark ? darkNegative : const Color(0xFFBA1A1A),
+      );
+      expect(
+        _expectCardTextContrast(tester, 'Lihat Rincian Pengeluaran', surface),
+        dark ? darkAccent : const Color(0xFF003FB0),
+      );
+      expect(find.text('Margin kotor'), findsOneWidget);
+      expect(loads, initialLoads);
+    }
+
+    await _tap(tester, 'Lihat Rincian Pengeluaran');
+    expect(router.state.uri.path, AppRoutes.expenses);
+    expect(router.state.uri.queryParameters, {
+      'start': DateTime(2026, 12, 6).toIso8601String(),
+      'end': DateTime(2026, 12, 7).toIso8601String(),
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('status rincian laba belum lengkap terbaca di kedua tema', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await _openReport(
+      tester,
+      load: (period, range) async =>
+          _snapshot(period, range, count: 0, complete: false),
+    );
+    await _tap(tester, 'Rincian laba');
+    const darkSurface = Color(0xFF19232E);
+    const message =
+        'Margin belum lengkap. Lengkapi harga modal atau biaya dasar.';
+    expect(
+      _expectTextContrast(tester, find.text(message), darkSurface),
+      const Color(0xFFB4C2D1),
+    );
+    expect(
+      _expectTextContrast(tester, find.text('Belum lengkap').last, darkSurface),
+      const Color(0xFFEDF3F9),
+    );
+    expect(
+      _expectCardTextContrast(
+        tester,
+        CurrencyFormatter.format(1500000),
+        darkSurface,
+      ),
+      const Color(0xFFFFB4C0),
+    );
+    final link = _expectCardTextContrast(
+      tester,
+      'Lihat Rincian Pengeluaran',
+      darkSurface,
+    );
+    expect(link, const Color(0xFF9BB9FF));
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(
+      _expectTextContrast(tester, find.text(message), Colors.white),
+      const Color(0xFF434654),
+    );
+    expect(find.text(message), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Color _expectCardTextContrast(
   WidgetTester tester,
   String label,
   Color background,
+) => _expectTextContrast(tester, find.text(label), background);
+
+Color _expectTextContrast(
+  WidgetTester tester,
+  Finder target,
+  Color background,
 ) {
-  final target = find.text(label);
+  expect(target, findsOneWidget);
   final element = tester.element(target);
   final foreground =
       tester.widget<Text>(target).style?.color ??
       DefaultTextStyle.of(element).style.color!;
-  expect(element.findAncestorWidgetOfExactType<Material>()!.color, background);
+  Color? materialColor;
+  element.visitAncestorElements((ancestor) {
+    final widget = ancestor.widget;
+    if (widget is Material && widget.color != null && widget.color!.a > 0) {
+      materialColor = widget.color;
+      return false;
+    }
+    return true;
+  });
+  expect(materialColor, background);
   _expectContrast(foreground, background);
   return foreground;
 }

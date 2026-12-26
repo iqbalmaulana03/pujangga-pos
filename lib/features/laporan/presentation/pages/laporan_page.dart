@@ -534,8 +534,9 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             color: _style.negative,
           ),
           if (!snapshot.marginIsComplete)
-            const Text(
+            Text(
               'Margin belum lengkap. Lengkapi harga modal atau biaya dasar.',
+              style: TextStyle(color: _style.secondary),
             ),
           TextButton(
             onPressed: () => context.push(expensesUri.toString()),

@@ -22,12 +22,20 @@ class ProfitBreakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final neutral = dark
+        ? theme.colorScheme.onSurfaceVariant
+        : const Color(0xFF3F4947);
+    final danger = dark ? theme.colorScheme.error : const Color(0xFFBA1A1A);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _row(
           'Margin kotor',
           isComplete ? CurrencyFormatter.format(grossMargin) : 'Belum lengkap',
+          neutral: neutral,
         ),
         const SizedBox(height: 4),
         if (commissionExpenses > 0)
@@ -39,6 +47,8 @@ class ProfitBreakdown extends StatelessWidget {
                 '- Komisi karyawan',
                 CurrencyFormatter.format(commissionExpenses),
                 expense: true,
+                neutral: neutral,
+                danger: danger,
               ),
             ),
           ),
@@ -52,20 +62,28 @@ class ProfitBreakdown extends StatelessWidget {
                   : '- $expenseLabel',
               CurrencyFormatter.format(expenses - commissionExpenses),
               expense: true,
+              neutral: neutral,
+              danger: danger,
             ),
           ),
         ),
         if (!isComplete)
-          const Text(
+          Text(
             'Lengkapi harga modal / biaya dasar untuk menghitung laba.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF3F4947)),
+            style: TextStyle(fontSize: 11, color: neutral),
           ),
       ],
     );
   }
 
-  Widget _row(String label, String amount, {bool expense = false}) {
-    final color = expense ? const Color(0xFFBA1A1A) : const Color(0xFF3F4947);
+  Widget _row(
+    String label,
+    String amount, {
+    required Color neutral,
+    Color? danger,
+    bool expense = false,
+  }) {
+    final color = expense ? danger! : neutral;
     return Row(
       children: [
         Expanded(
@@ -83,8 +101,7 @@ class ProfitBreakdown extends StatelessWidget {
             ),
           ),
         ),
-        if (expense)
-          const Icon(Icons.chevron_right, size: 16, color: Color(0xFF3F4947)),
+        if (expense) Icon(Icons.chevron_right, size: 16, color: neutral),
       ],
     );
   }
