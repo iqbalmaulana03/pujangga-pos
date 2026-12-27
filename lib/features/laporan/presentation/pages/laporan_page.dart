@@ -572,7 +572,6 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                   style: labelStyle,
                 ),
               ],
-              const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.only(top: 6),
                 decoration: BoxDecoration(
@@ -584,22 +583,25 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                     button: true,
                     child: InkWell(
                       onTap: () => context.push(expensesUri.toString()),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Rincian Pengeluaran',
-                              style: valueStyle.copyWith(color: style.accent),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(
-                              Icons.chevron_right,
-                              size: 15,
-                              color: style.accent,
-                            ),
-                          ],
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Rincian Pengeluaran',
+                                style: valueStyle.copyWith(color: style.accent),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 15,
+                                color: style.accent,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -864,14 +866,19 @@ class _ProfitDetailRow extends StatelessWidget {
       children: [
         Expanded(child: Text(label, style: labelStyle)),
         const SizedBox(width: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 160),
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: valueStyle,
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: FittedBox(
+              alignment: Alignment.centerRight,
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                textAlign: TextAlign.end,
+                style: valueStyle,
+              ),
+            ),
           ),
         ),
       ],

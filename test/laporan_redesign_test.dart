@@ -476,6 +476,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'tautan rincian pengeluaran punya area sentuh 48dp dan nominal tidak melimpah',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearTextScaleFactorTestValue);
+      platform.textScaleFactorTestValue = 2;
+      await _openReport(
+        tester,
+        load: (period, range) async =>
+            _snapshot(period, range, expenses: 9876543210),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Rincian laba'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Rincian laba');
+      final link = find.widgetWithText(InkWell, 'Rincian Pengeluaran');
+      expect(link, findsOneWidget);
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+      final value = find.text(CurrencyFormatter.format(-9876543210));
+      expect(value, findsOneWidget);
+      final card = tester.getRect(find.byType(LaporanPage));
+      final valueRect = tester.getRect(value);
+      expect(valueRect.left, greaterThanOrEqualTo(card.left));
+      expect(valueRect.right, lessThanOrEqualTo(card.right));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('status rincian laba belum lengkap terbaca di kedua tema', (
     tester,
   ) async {

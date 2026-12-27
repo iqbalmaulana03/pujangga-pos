@@ -287,6 +287,7 @@ void main() {
       expect(surfaceColor(find.text('Margin Kotor')), darkSurface);
       final link = find.widgetWithText(InkWell, 'Rincian Pengeluaran');
       expect(link, findsOneWidget);
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
       final chevron = find.descendant(
         of: link,
         matching: find.byIcon(Icons.chevron_right),
