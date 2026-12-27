@@ -300,6 +300,11 @@ void main() {
       await tester.pumpAndSettle();
       final style = LaporanStyle.of(tester.element(card));
       final data = tester.widget<LineChart>(chart).data;
+      final comparison = find.widgetWithText(ChoiceChip, 'Perbandingan');
+      expect(
+        tester.getRect(comparison).right,
+        closeTo(tester.getRect(chart).right - 2, .1),
+      );
       final line = data.lineBarsData.single;
       expect(line.color, style.accent);
       expect(data.gridData.getDrawingHorizontalLine(0).color, style.divider);
@@ -321,6 +326,14 @@ void main() {
       expect(find.text('55%'), findsOneWidget);
       expect(find.text(CurrencyFormatter.format(5616000)), findsOneWidget);
       expect(find.text('45%'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('55%')).right,
+        closeTo(tester.getRect(paymentBars.at(0)).right, .1),
+      );
+      expect(
+        tester.getRect(find.text('45%')).right,
+        closeTo(tester.getRect(paymentBars.at(1)).right, .1),
+      );
       expect(
         tester.widget<LinearProgressIndicator>(paymentBars.at(0)).color,
         style.accent,

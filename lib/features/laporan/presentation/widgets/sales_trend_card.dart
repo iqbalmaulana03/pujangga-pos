@@ -94,39 +94,42 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: style.ink,
-                ),
-              ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: style.background,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: style.divider),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(2),
-                  child: Wrap(
-                    spacing: 2,
-                    children: [
-                      _modeChip('Tren', _SalesChartMode.trend),
-                      _modeChip('Perbandingan', _SalesChartMode.comparison),
-                    ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: style.ink,
                   ),
                 ),
-              ),
-            ],
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: style.background,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: style.divider),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Wrap(
+                      spacing: 2,
+                      children: [
+                        _modeChip('Tren', _SalesChartMode.trend),
+                        _modeChip('Perbandingan', _SalesChartMode.comparison),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 8),
           Text(

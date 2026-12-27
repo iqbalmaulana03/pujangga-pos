@@ -804,7 +804,7 @@ class _PaymentMethodRow extends StatelessWidget {
                 child: Text(method, style: TextStyle(color: style.ink)),
               ),
               const SizedBox(width: 8),
-              Flexible(
+              Expanded(
                 child: Text(
                   amount,
                   textAlign: TextAlign.end,
