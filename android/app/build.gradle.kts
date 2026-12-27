@@ -62,6 +62,8 @@ android {
             ) ".issue97e2e" else if (
                 providers.environmentVariable("PUJANGGA_REPORT_E2E").orNull == "1"
             ) ".pr94e2e" else if (
+                providers.environmentVariable("PUJANGGA_PROFIT_BREAKDOWN_E2E").orNull == "1"
+            ) ".issue167e2e" else if (
                 providers.environmentVariable("PUJANGGA_WHOLESALE_E2E").orNull == "1"
             ) ".pr87e2e" else if (
                 providers.environmentVariable("PUJANGGA_NEGATIVE_STOCK_E2E").orNull == "1"

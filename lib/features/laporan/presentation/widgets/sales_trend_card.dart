@@ -82,155 +82,148 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
         ? 'Omzet pada setiap interval waktu.'
         : 'Lilin merangkum transaksi pertama, tertinggi, terendah, dan terakhir.';
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: style.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: style.isDark
-              ? style.divider
-              : style.outline.withValues(alpha: 0.3),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Flexible(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: style.ink,
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: style.ink,
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: style.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: style.divider),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Wrap(
+                    spacing: 2,
+                    children: [
+                      _modeChip('Tren', _SalesChartMode.trend),
+                      _modeChip('Perbandingan', _SalesChartMode.comparison),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                _periodText,
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '$_periodText · $description',
+          style: TextStyle(
+            fontFamily: 'Geist',
+            fontSize: 11,
+            color: style.secondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_mode == _SalesChartMode.trend)
+          _buildLineChart()
+        else if (widget.candles.isEmpty)
+          SizedBox(
+            height: 180,
+            child: Center(
+              child: Text(
+                'Belum ada transaksi pada rentang ini.',
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: 'Geist',
-                  fontSize: 11,
+                  fontSize: 12,
                   color: style.secondary,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              _modeChip('Tren', _SalesChartMode.trend),
-              _modeChip('Perbandingan', _SalesChartMode.comparison),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            description,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 11,
-              color: style.secondary,
             ),
-          ),
-          const SizedBox(height: 12),
-          if (_mode == _SalesChartMode.trend)
-            _buildLineChart()
-          else if (widget.candles.isEmpty)
-            SizedBox(
-              height: 180,
-              child: Center(
-                child: Text(
-                  'Belum ada transaksi pada rentang ini.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 12,
-                    color: style.secondary,
-                  ),
+          )
+        else
+          Column(
+            children: [
+              SizedBox(
+                height: 190,
+                width: double.infinity,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (details) {
+                        if (widget.trend.isEmpty) return;
+                        const left = 52.0;
+                        const rightInset = 8.0;
+                        final plotWidth =
+                            constraints.maxWidth - left - rightInset;
+                        if (plotWidth <= 0) return;
+                        final relative =
+                            ((details.localPosition.dx - left) / plotWidth)
+                                .clamp(0.0, 1.0);
+                        final target = (relative * (widget.trend.length - 1))
+                            .round();
+                        final nearest = widget.candles.reduce((a, b) {
+                          return (a.bucketIndex - target).abs() <=
+                                  (b.bucketIndex - target).abs()
+                              ? a
+                              : b;
+                        });
+                        setState(() {
+                          _selectedBucketIndex = nearest.bucketIndex;
+                        });
+                      },
+                      child: CustomPaint(
+                        painter: _SalesCandlestickPainter(
+                          style: style,
+                          trend: widget.trend,
+                          candles: widget.candles,
+                          selectedBucketIndex: selectedCandle?.bucketIndex,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    );
+                  },
                 ),
               ),
-            )
-          else
-            Column(
-              children: [
-                SizedBox(
-                  height: 190,
-                  width: double.infinity,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (details) {
-                          if (widget.trend.isEmpty) return;
-                          const left = 54.0;
-                          const rightInset = 8.0;
-                          final plotWidth =
-                              constraints.maxWidth - left - rightInset;
-                          if (plotWidth <= 0) return;
-                          final relative =
-                              ((details.localPosition.dx - left) / plotWidth)
-                                  .clamp(0.0, 1.0);
-                          final target = (relative * (widget.trend.length - 1))
-                              .round();
-                          final nearest = widget.candles.reduce((a, b) {
-                            return (a.bucketIndex - target).abs() <=
-                                    (b.bucketIndex - target).abs()
-                                ? a
-                                : b;
-                          });
-                          setState(() {
-                            _selectedBucketIndex = nearest.bucketIndex;
-                          });
-                        },
-                        child: CustomPaint(
-                          painter: _SalesCandlestickPainter(
-                            style: style,
-                            trend: widget.trend,
-                            candles: widget.candles,
-                            selectedBucketIndex: selectedCandle?.bucketIndex,
-                          ),
-                          child: const SizedBox.expand(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _buildCandleLegend(),
-                if (selectedCandle != null) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${selectedCandle.label} · ${selectedCandle.transactionCount} transaksi',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: style.ink,
-                      ),
+              const SizedBox(height: 8),
+              _buildCandleLegend(),
+              if (selectedCandle != null) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${selectedCandle.label} · ${selectedCandle.transactionCount} transaksi',
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: style.ink,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      _ohlcValue('Buka', selectedCandle.open),
-                      _ohlcValue('Tertinggi', selectedCandle.high),
-                      _ohlcValue('Terendah', selectedCandle.low),
-                      _ohlcValue('Tutup', selectedCandle.close),
-                    ],
-                  ),
-                ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ohlcValue('Buka', selectedCandle.open),
+                    _ohlcValue('Tertinggi', selectedCandle.high),
+                    _ohlcValue('Terendah', selectedCandle.low),
+                    _ohlcValue('Tutup', selectedCandle.close),
+                  ],
+                ),
               ],
-            ),
-        ],
-      ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -244,8 +237,10 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
       },
       showCheckmark: false,
       selectedColor: style.selection,
-      backgroundColor: style.surfaceRaised,
-      side: BorderSide(color: selected ? style.accent : style.outline),
+      backgroundColor: style.background,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      visualDensity: VisualDensity.compact,
       labelStyle: TextStyle(
         fontFamily: 'Geist',
         fontSize: 11,
@@ -299,6 +294,8 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
           lineTouchData: LineTouchData(
             enabled: true,
             touchTooltipData: LineTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipColor: (_) => style.tooltipBackground,
               getTooltipItems: (spots) => spots
                   .map(
@@ -353,7 +350,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                 reservedSize: 40,
                 interval: interval,
                 getTitlesWidget: (value, meta) {
-                  if (value == 0) return const SizedBox();
+                  if (maxValue == 0 && value != 0) return const SizedBox();
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Text(
@@ -380,8 +377,12 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
             show: true,
             drawVerticalLine: false,
             horizontalInterval: interval,
-            getDrawingHorizontalLine: (_) =>
-                const FlLine(color: Color(0xFFECEEED), strokeWidth: 1),
+            checkToShowHorizontalLine: (value) => maxValue > 0 || value == 0,
+            getDrawingHorizontalLine: (value) => FlLine(
+              color: style.divider,
+              strokeWidth: 1,
+              dashArray: style.isDark && value != 0 ? const [2, 2] : null,
+            ),
           ),
           borderData: FlBorderData(show: false),
           lineBarsData: [
@@ -393,10 +394,21 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
               isCurved: false,
               color: style.accent,
               barWidth: 2.5,
-              dotData: FlDotData(show: widget.trend.length <= 14),
+              dotData: FlDotData(
+                show: widget.trend.length <= 14,
+                getDotPainter: (spot, percent, bar, index) =>
+                    FlDotCirclePainter(
+                      radius: 3,
+                      color: style.surface,
+                      strokeWidth: 2,
+                      strokeColor: style.accent,
+                    ),
+              ),
               belowBarData: BarAreaData(
                 show: true,
-                color: style.accent.withValues(alpha: 0.08),
+                color: style.isDark
+                    ? style.selection.withValues(alpha: 0.6)
+                    : style.accent.withValues(alpha: 0.08),
               ),
             ),
           ],
@@ -407,12 +419,12 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
   }
 
   Widget _buildCandleLegend() {
-    return Row(
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
       children: [
         _legendSwatch(style.accent, 'Naik'),
-        const SizedBox(width: 16),
         _legendSwatch(style.chartDecrease, 'Turun'),
-        const Spacer(),
         Text(
           'Ketuk lilin untuk rincian',
           style: TextStyle(
@@ -449,32 +461,31 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
 
   Widget _ohlcValue(String label, double value) {
     return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 9,
-              color: style.secondary,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 9,
+                color: style.secondary,
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            CurrencyFormatter.format(value),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: style.ink,
+            const SizedBox(height: 2),
+            Text(
+              CurrencyFormatter.format(value),
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: style.ink,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -566,7 +577,7 @@ class _SalesCandlestickPainter extends CustomPainter {
       _drawText(
         canvas,
         label,
-        Offset(xFor(index) - 18, plot.bottom + 7),
+        Offset((xFor(index) - 18).clamp(0.0, size.width - 36), plot.bottom + 7),
         TextStyle(color: style.secondary, fontSize: 8, fontFamily: 'Geist'),
         maxWidth: 36,
         textAlign: TextAlign.center,
@@ -634,7 +645,7 @@ class _SalesCandlestickPainter extends CustomPainter {
       textAlign: textAlign,
       maxLines: 1,
       ellipsis: '...',
-    )..layout(maxWidth: maxWidth);
+    )..layout(minWidth: maxWidth, maxWidth: maxWidth);
     painter.paint(canvas, offset);
   }
 

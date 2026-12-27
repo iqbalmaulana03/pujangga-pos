@@ -9,20 +9,37 @@ from datetime import datetime
 from pathlib import Path
 
 if len(sys.argv) not in (3, 4) or (
-    len(sys.argv) == 4 and sys.argv[3] not in ("detail", "set-balance", "barcode")
+    len(sys.argv) == 4
+    and sys.argv[3] not in ("detail", "set-balance", "barcode", "profit-breakdown")
 ):
     raise SystemExit(
-        "Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER [detail|set-balance|barcode]"
+        "Usage: python tools/verify_stock_theme_adb.py DEVICE FLUTTER "
+        "[detail|set-balance|barcode|profit-breakdown]"
     )
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 serial, flutter = sys.argv[1:3]
 scenario = sys.argv[3] if len(sys.argv) == 4 else "list"
-issue, package_issue, test, env_flag, expected_frames = {
-    "list": (159, 159, "stock_theme_test.dart", "PUJANGGA_STOCK_THEME_E2E", 11),
-    "detail": (160, 160, "stock_detail_theme_test.dart", "PUJANGGA_STOCK_DETAIL_E2E", 4),
-    "set-balance": (163, 101, "set_stock_balance_test.dart", "PUJANGGA_SET_BALANCE_E2E", 6),
-    "barcode": (164, 164, "stock_barcode_test.dart", "PUJANGGA_STOCK_BARCODE_E2E", 4),
+(
+    issue,
+    package_issue,
+    test,
+    env_flag,
+    expected_frames,
+    screen_height,
+) = {
+    "list": (159, 159, "stock_theme_test.dart", "PUJANGGA_STOCK_THEME_E2E", 11, 1800),
+    "detail": (160, 160, "stock_detail_theme_test.dart", "PUJANGGA_STOCK_DETAIL_E2E", 4, 1800),
+    "set-balance": (163, 101, "set_stock_balance_test.dart", "PUJANGGA_SET_BALANCE_E2E", 6, 1800),
+    "barcode": (164, 164, "stock_barcode_test.dart", "PUJANGGA_STOCK_BARCODE_E2E", 4, 1800),
+    "profit-breakdown": (
+        167,
+        167,
+        "report_profit_breakdown_theme_test.dart",
+        "PUJANGGA_PROFIT_BREAKDOWN_E2E",
+        8,
+        1280,
+    ),
 }[scenario]
 package = f"com.pujanggapos.pujangga_pos.issue{package_issue}e2e"
 regular_package = "com.pujanggapos.pujangga_pos"
@@ -95,11 +112,11 @@ with (output / "device.txt").open("w", encoding="utf-8") as info:
         "Android", shell("getprop", "ro.build.version.release"),
         "API", shell("getprop", "ro.build.version.sdk"), file=info,
     )
-    print("720x1800 at 320 dpi, initial mode", night, file=info)
+    print(f"720x{screen_height} at 320 dpi, initial mode", night, file=info)
 
 captured = []
 try:
-    shell("wm", "size", "720x1800")
+    shell("wm", "size", f"720x{screen_height}")
     shell("wm", "density", "320")
     shell("settings", "put", "global", "stay_on_while_plugged_in", "7")
     shell("input", "keyevent", "KEYCODE_WAKEUP")
