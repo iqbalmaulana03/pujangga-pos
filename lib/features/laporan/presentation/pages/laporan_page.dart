@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
+import '../../../../shared/widgets/pujangga_date_range_picker.dart';
 import '../../../pengeluaran/data/repositories/expense_repository.dart';
 import '../../domain/entities/item_sales_summary.dart';
 import '../../domain/entities/report_period.dart';
@@ -52,7 +53,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
 
     final today = DateUtils.dateOnly(DateTime.now());
     final current = ref.read(customReportRangeProvider);
-    final picked = await showDateRangePicker(
+    final picked = await showPujanggaDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
       lastDate: today,
@@ -61,17 +62,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             current?.start ?? DateTime(today.year, today.month, today.day - 7),
         end: current == null ? today : _lastDay(current.endExclusive),
       ),
-      builder: (context, child) {
-        final theme = Theme.of(context);
-        return Theme(
-          data: theme.copyWith(
-            colorScheme: theme.colorScheme.copyWith(
-              primary: LaporanStyle.of(context).accent,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      lightAccent: LaporanStyle.lightAccent,
     );
     if (!mounted || picked == null) return;
     final end = picked.end;

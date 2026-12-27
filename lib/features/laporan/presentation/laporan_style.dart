@@ -30,13 +30,15 @@ class LaporanStyle {
   static LaporanStyle of(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? _dark : _light;
 
+  static const lightAccent = Color(0xFF003FB0);
+
   static const _light = LaporanStyle._(
     background: Color(0xFFF7F6F2),
     surface: Colors.white,
     surfaceRaised: Color(0xFFF3F6F5),
     ink: Color(0xFF061D2D),
     secondary: Color(0xFF434654),
-    accent: Color(0xFF003FB0),
+    accent: lightAccent,
     selection: Color(0xFFDBE1FF),
     outline: Color(0xFFC3C6D6),
     divider: Color(0xFFECEEED),
