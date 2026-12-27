@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
@@ -83,10 +84,14 @@ void main() {
       await _tap(tester, 'Item & Margin');
       expect(find.text('Tren Omzet'), findsNothing);
       expect(find.text('Perbandingan Transaksi'), findsNothing);
-      expect(find.text('Margin kotor'), findsOneWidget);
-      expect(find.text('1. Item yang paling banyak terjual'), findsOneWidget);
-      expect(find.text('1. Item dengan margin terbesar'), findsOneWidget);
+      expect(find.text('Item yang paling banyak terjual'), findsOneWidget);
+      expect(find.text('Item dengan margin terbesar'), findsOneWidget);
+      final grossMargin = find.text('Margin kotor');
+      await tester.scrollUntilVisible(grossMargin, -120);
+      await tester.pumpAndSettle();
+      expect(grossMargin, findsOneWidget);
 
+      await tester.scrollUntilVisible(find.text('Modal Usaha'), 120);
       await _tap(tester, 'Modal Usaha');
       expect(find.text('Item Terlaris'), findsNothing);
       expect(find.text('Kumulatif'), findsOneWidget);
@@ -277,6 +282,156 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Item & Margin mempertahankan panel dan kontras saat tema berubah',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.light;
+      var loads = 0;
+      await _openReport(
+        tester,
+        load: (period, range) async {
+          loads++;
+          return _snapshot(period, range, catalogComplete: false);
+        },
+      );
+      await tester.tap(find.byTooltip('Pilih periode laporan'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Mingguan');
+      await _tap(tester, 'Item & Margin');
+      final topSeller = find.text('Item yang paling banyak terjual');
+      final secondSeller = find.text('Item dengan omzet terbesar');
+      final saleHeading = find.text('Item Terlaris');
+      final marginHeading = find.text('Produk Margin Tertinggi');
+      await tester.ensureVisible(topSeller);
+      await tester.pumpAndSettle();
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(LaporanPage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final offset = scroll.position.pixels;
+      final initialLoads = loads;
+
+      for (final brightness in [
+        Brightness.light,
+        Brightness.dark,
+        Brightness.light,
+      ]) {
+        platform.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+        final dark = brightness == Brightness.dark;
+        final surface = dark ? const Color(0xFF19232E) : Colors.white;
+        expect(scroll.position.pixels, closeTo(offset, .1));
+        expect(saleHeading, findsOneWidget);
+        expect(marginHeading, findsOneWidget);
+        expect(
+          tester.getTopLeft(topSeller).dy,
+          lessThan(tester.getTopLeft(secondSeller).dy),
+        );
+        expect(
+          tester.getSize(topSeller).height,
+          greaterThan(tester.getSize(find.text('8,5 terjual')).height),
+        );
+        expect(
+          tester.getTopLeft(find.text('Margin 70.0%')).dy,
+          lessThan(tester.getTopLeft(find.text('Margin 62.5%')).dy),
+        );
+        expect(
+          _expectCardTextContrast(tester, '8,5 terjual', surface),
+          dark ? const Color(0xFFB4C2D1) : const Color(0xFF434654),
+        );
+        expect(
+          _expectCardTextContrast(tester, 'Margin 70.0%', surface),
+          dark ? const Color(0xFF9BB9FF) : const Color(0xFF003FB0),
+        );
+        _expectCardTextContrast(
+          tester,
+          'Item yang paling banyak terjual',
+          surface,
+        );
+        for (final badge in find.text('1').evaluate()) {
+          _expectDecoratedTextContrast(
+            badge,
+            dark ? const Color(0xFF263C63) : const Color(0xFFDBE1FF),
+            dark ? const Color(0xFFBED1FF) : const Color(0xFF003FB0),
+          );
+        }
+        final secondRanks = find.text('2');
+        expect(find.text('1'), findsNWidgets(2));
+        expect(secondRanks, findsNWidgets(2));
+        for (final badge in secondRanks.evaluate()) {
+          _expectDecoratedTextContrast(
+            badge,
+            dark ? const Color(0xFF202D3A) : const Color(0xFFF3F6F5),
+            dark ? const Color(0xFFB4C2D1) : const Color(0xFF434654),
+          );
+        }
+        final warning = dark
+            ? AppSemanticColors.dark.warning
+            : AppSemanticColors.light.warning;
+        _expectDecoratedTextContrast(
+          tester.element(find.text(_missingCatalogCost)),
+          warning.background,
+          warning.foreground,
+        );
+        expect(find.text('Lihat Rincian Pengeluaran'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+      expect(loads, initialLoads);
+      scroll.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('Mingguan  ·  30 Nov–6 Des 2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Item & Margin menampilkan keadaan kosong dan status modal katalog',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await _openReport(
+        tester,
+        load: (period, range) async => _snapshot(
+          period,
+          range,
+          count: 0,
+          complete: false,
+          catalogComplete: period == ReportPeriod.mingguan,
+          hasItems: false,
+          hasMarginItems: false,
+        ),
+      );
+      const noSales = 'Belum ada item terjual pada periode ini.';
+      const noMargin = 'Belum ada item dengan data margin.';
+      await tester.scrollUntilVisible(find.text('Item & Margin'), 120);
+      await _tap(tester, 'Item & Margin');
+      for (final label in [noSales, noMargin]) {
+        _expectCardTextContrast(tester, label, const Color(0xFF19232E));
+      }
+      final warning = AppSemanticColors.dark.warning;
+      _expectDecoratedTextContrast(
+        tester.element(find.text(_missingCatalogCost)),
+        warning.background,
+        warning.foreground,
+      );
+      final periodPicker = find.byTooltip('Pilih periode laporan');
+      await tester.scrollUntilVisible(periodPicker, -120);
+      await tester.pumpAndSettle();
+      await tester.tap(periodPicker);
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Mingguan');
+      await tester.scrollUntilVisible(find.text(noMargin), 120);
+      expect(find.text(noSales), findsOneWidget);
+      expect(find.text(noMargin), findsOneWidget);
+      expect(find.text(_missingCatalogCost), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('menu periode dan dialog Kustom mengikuti pergantian tema', (
     tester,
   ) async {
@@ -349,6 +504,22 @@ void main() {
     final loss = CurrencyFormatter.format(-380000);
     expect(_expectCardTextContrast(tester, loss, surface), negative);
   });
+}
+
+const _missingCatalogCost =
+    'Sebagian item katalog belum memiliki harga modal atau biaya dasar.';
+
+void _expectDecoratedTextContrast(
+  Element element,
+  Color background,
+  Color foreground,
+) {
+  final decoration =
+      element.findAncestorWidgetOfExactType<DecoratedBox>()!.decoration
+          as BoxDecoration;
+  expect(decoration.color, background);
+  expect((element.widget as Text).style?.color, foreground);
+  _expectContrast(foreground, background);
 }
 
 Color _expectCardTextContrast(
@@ -477,6 +648,9 @@ SalesReportSnapshot _snapshot(
   ReportRange range, {
   int count = 128,
   bool complete = true,
+  bool? catalogComplete,
+  bool hasItems = true,
+  bool hasMarginItems = true,
   double expenses = 1500000,
 }) => SalesReportSnapshot(
   period: period,
@@ -485,21 +659,23 @@ SalesReportSnapshot _snapshot(
   revenue: count == 0 ? 0 : 12480000,
   transactionCount: count,
   topPaymentMethod: 'QRIS',
-  itemSummaries: const [
-    ItemSalesSummary(
-      itemId: '1',
-      itemName: 'Item dengan omzet terbesar',
-      itemType: 'barang',
-      quantitySold: 8,
-      totalSales: 2000000,
-    ),
-    ItemSalesSummary(
-      itemId: '2',
-      itemName: 'Item yang paling banyak terjual',
-      itemType: 'jasa',
-      quantitySold: 64,
-      totalSales: 1500000,
-    ),
+  itemSummaries: [
+    if (hasItems) ...const [
+      ItemSalesSummary(
+        itemId: '1',
+        itemName: 'Item dengan omzet terbesar',
+        itemType: 'barang',
+        quantitySold: 8.5,
+        totalSales: 2000000,
+      ),
+      ItemSalesSummary(
+        itemId: '2',
+        itemName: 'Item yang paling banyak terjual',
+        itemType: 'jasa',
+        quantitySold: 64,
+        totalSales: 1500000,
+      ),
+    ],
   ],
   paymentMethodBreakdown: const {'Tunai': .45, 'QRIS': .55},
   salesTrend: const [
@@ -521,13 +697,21 @@ SalesReportSnapshot _snapshot(
   totalExpenses: expenses,
   commissionExpenses: 200000,
   marginIsComplete: complete,
-  catalogMarginIsComplete: complete,
-  topMarginItems: const [
-    MarginItemSummary(
-      name: 'Item dengan margin terbesar',
-      itemType: 'barang',
-      marginPercent: 70,
-      sellingPrice: 250000,
-    ),
+  catalogMarginIsComplete: catalogComplete ?? complete,
+  topMarginItems: [
+    if (hasMarginItems) ...const [
+      MarginItemSummary(
+        name: 'Item dengan margin terbesar',
+        itemType: 'barang',
+        marginPercent: 70,
+        sellingPrice: 250000,
+      ),
+      MarginItemSummary(
+        name: 'Paket Cuci dan Blow',
+        itemType: 'jasa',
+        marginPercent: 62.5,
+        sellingPrice: 80000,
+      ),
+    ],
   ],
 );

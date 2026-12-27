@@ -12,6 +12,7 @@ class LaporanStyle {
     required this.secondary,
     required this.accent,
     required this.selection,
+    required this.onSelection,
     required this.outline,
     required this.divider,
     required this.transaction,
@@ -38,6 +39,7 @@ class LaporanStyle {
     secondary: Color(0xFF434654),
     accent: Color(0xFF003FB0),
     selection: Color(0xFFDBE1FF),
+    onSelection: Color(0xFF003FB0),
     outline: Color(0xFFC3C6D6),
     divider: Color(0xFFECEEED),
     transaction: Color(0xFF1D3243),
@@ -62,6 +64,7 @@ class LaporanStyle {
     secondary: _systemDark.onSurfaceVariant,
     accent: _systemDark.primary,
     selection: const Color(0xFF263C63),
+    onSelection: const Color(0xFFBED1FF),
     outline: _systemDark.outline,
     divider: _systemDark.outlineVariant,
     transaction: _systemDark.surface,
@@ -84,6 +87,7 @@ class LaporanStyle {
   final Color secondary;
   final Color accent;
   final Color selection;
+  final Color onSelection;
   final Color outline;
   final Color divider;
   final Color transaction;

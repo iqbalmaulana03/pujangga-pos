@@ -186,6 +186,8 @@ Mode gelap mengikuti tema sistem Android dengan latar `#10161E`, kartu `#19232E`
 - [Laporan — Fokus Transaksi (Ringkas) — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=905a48f9dd9848b29035780359e6fe91)
 - [Laporan — Ringkasan Terbuka — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=f723d54d99c54997a8bba5706370703b)
 
+Untuk issue `#169`, panel Item & Margin mengikuti [Laporan — Item & Margin — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=3240a6b447b14fda9571692b5bc3edf2).
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`
