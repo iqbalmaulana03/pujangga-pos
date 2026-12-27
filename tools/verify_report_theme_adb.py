@@ -1,4 +1,4 @@
-"""Run issue #165 report theme integration tests and capture ADB frames."""
+"""Run Android report theme integration tests and capture ADB frames."""
 
 import json
 import os
@@ -8,13 +8,16 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-if len(sys.argv) != 3:
-    raise SystemExit("Usage: python tools/verify_report_theme_adb.py DEVICE FLUTTER")
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "trends"):
+    raise SystemExit(
+        "Usage: python tools/verify_report_theme_adb.py DEVICE FLUTTER [trends]"
+    )
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 serial, flutter = sys.argv[1:3]
+trends = len(sys.argv) == 4
 root = Path(__file__).resolve().parents[1]
-output = root / ".dart_tool" / "issue165-adb"
+output = root / ".dart_tool" / ("issue168-adb" if trends else "issue165-adb")
 output.mkdir(parents=True, exist_ok=True)
 package = "com.pujanggapos.pujangga_pos.pr94e2e"
 target = "integration_test/report_query_e2e_test.dart"
@@ -50,7 +53,7 @@ exit_codes = []
 try:
     shell("wm", "size", "720x1280")
     shell("wm", "density", "320")
-    for mode, dark in [("no", False), ("yes", True)]:
+    for mode, dark in ([("no", False)] if trends else [("no", False), ("yes", True)]):
         shell("cmd", "uimode", "night", mode)
         env = dict(os.environ, PUJANGGA_REPORT_E2E="1")
         define = "true" if dark else "false"
@@ -67,6 +70,8 @@ try:
             "--dart-define=PUJANGGA_REPORT_ADB_E2E=true",
             "--dart-define=PUJANGGA_REPORT_DARK_E2E=" + define,
         ]
+        if trends:
+            command.append("--dart-define=PUJANGGA_REPORT_TRENDS_E2E=true")
         log_path = output / ("test-dark.log" if dark else "test-light.log")
         with subprocess.Popen(
             command,
@@ -77,11 +82,15 @@ try:
             encoding="utf-8",
             errors="replace",
         ) as process, log_path.open("w", encoding="utf-8") as log:
+            expected_theme = "dark" if dark else "light"
             for line in process.stdout:
                 print(line, end="", flush=True)
                 log.write(line)
                 log.flush()
-                expected_theme = "dark" if dark else "light"
+                switch = re.search(r"E2E168_SET_NIGHT:(dark|light)", line)
+                if trends and switch:
+                    expected_theme = switch[1]
+                    shell("cmd", "uimode", "night", "yes" if expected_theme == "dark" else "no")
                 theme = re.search(r"E2E165_THEME:(dark|light)", line)
                 brightness = re.search(r"E2E165_FRAME_BRIGHTNESS:(dark|light)", line)
                 if brightness and brightness[1] != expected_theme:
@@ -119,7 +128,6 @@ finally:
         json.dumps(
             {
                 "timestamp": datetime.now().astimezone().isoformat(),
-                "serial": serial,
                 "model": shell("getprop", "ro.product.model"),
                 "android": shell("getprop", "ro.build.version.release"),
                 "sdk": shell("getprop", "ro.build.version.sdk"),
@@ -144,6 +152,20 @@ expected = [
     "01-report-closed-dark",
     "02-report-open-dark",
 ]
-if exit_codes != [0, 0] or captured != expected:
-    raise SystemExit("Issue #165 Android E2E failed")
-print("ISSUE165_E2E_PASS: light/dark runs, four ADB frames, package preservation")
+issue = 168 if trends else 165
+if trends:
+    expected = [
+        "trend-light", "trend-dark", "comparison-dark", "comparison-light",
+        "no-payments-light", "no-payments-dark",
+    ]
+if (
+    exit_codes != ([0] if trends else [0, 0])
+    or captured != expected
+    or not before_packages.issubset(after_packages)
+    or installed(package)
+    or override("size") != size
+    or override("density") != density
+    or shell("cmd", "uimode", "night").split()[-1] != night
+):
+    raise SystemExit(f"Issue #{issue} Android E2E failed")
+print(f"ISSUE{issue}_E2E_PASS: {len(captured)} ADB frames and device state restored")
