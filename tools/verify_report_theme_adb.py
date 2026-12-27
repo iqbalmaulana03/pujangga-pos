@@ -64,6 +64,7 @@ try:
             "--no-uninstall",
             "--reporter",
             "expanded",
+            "--dart-define=PUJANGGA_REPORT_ADB_E2E=true",
             "--dart-define=PUJANGGA_REPORT_DARK_E2E=" + define,
         ]
         log_path = output / ("test-dark.log" if dark else "test-light.log")

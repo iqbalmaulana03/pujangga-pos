@@ -31,6 +31,7 @@ class _ReportTestDatabase extends AppDatabase {
 }
 
 const _darkE2e = bool.fromEnvironment('PUJANGGA_REPORT_DARK_E2E');
+const _adbE2e = bool.fromEnvironment('PUJANGGA_REPORT_ADB_E2E');
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +44,10 @@ void main() {
       final cache = await getTemporaryDirectory();
       expect(cache.path, contains('/com.pujanggapos.pujangga_pos.pr94e2e/'));
       final temporary = await cache.createTemp('report-query-');
+      final screenshots = Directory(
+        path.join(cache.path, 'issue165-screenshots'),
+      );
+      await screenshots.create();
       final database = _ReportTestDatabase(
         path.join(temporary.path, 'report.db'),
       );
@@ -198,6 +203,11 @@ void main() {
         debugPrint(
           'E2E165_FRAME_BRIGHTNESS:${Theme.of(tester.element(reportPage)).brightness.name}',
         );
+        if (!_adbE2e) {
+          final png = await binding.takeScreenshot(name);
+          await File(path.join(screenshots.path, '$name.png')).writeAsBytes(png);
+          return;
+        }
         debugPrint('E2E165_THEME:${brightness.name}');
         final pending = File(path.join(cache.path, 'issue165_pending_$name'));
         await pending.create();
