@@ -162,13 +162,12 @@ void main() {
       tooltip.getTooltipColor(LineBarSpot(line, 0, line.spots.last)),
       dark.surfaceContainerHighest,
     );
-    expect(
-      tooltip
-          .getTooltipItems([LineBarSpot(line, 0, line.spots.last)])
-          .single
-          ?.text,
-      CurrencyFormatter.format(1240000),
-    );
+    final tooltipItem = tooltip.getTooltipItems([
+      LineBarSpot(line, 0, line.spots.last),
+    ]).single!;
+    expect(tooltipItem.text, CurrencyFormatter.format(1240000));
+    expect(tooltipItem.textStyle.fontFamily, 'Geist');
+    expect(tooltipItem.textStyle.fontSize, 12);
 
     tester.binding.platformDispatcher.platformBrightnessTestValue =
         Brightness.light;
@@ -247,6 +246,27 @@ void main() {
       expect(chart.lineBarsData.single.spots, [const FlSpot(0, 500000)]);
       expect(chart.minY, lessThan(500000));
       expect(chart.maxY, greaterThan(500000));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Modal Usaha tetap tampil saat saldo kas dan stok saling meniadakan',
+    (tester) async {
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: -500000,
+          currentStockValue: 500000,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsNothing);
+      expect(find.text('Nilai Modal Saat Ini (Kas + Stok)'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
+      final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+      expect(chart.lineBarsData.single.spots, [const FlSpot(0, 0)]);
       expect(tester.takeException(), isNull);
     },
   );

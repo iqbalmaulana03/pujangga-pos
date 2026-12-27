@@ -39,7 +39,8 @@ class CapitalGrowthSection extends ConsumerWidget {
         final empty =
             metrics.historicalCapitals.isEmpty &&
             metrics.initialCapital == 0 &&
-            current == 0;
+            metrics.currentCash == 0 &&
+            metrics.currentStockValue == 0;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -355,6 +356,8 @@ class _CapitalGrowthChart extends StatelessWidget {
                     CurrencyFormatter.format(spot.y),
                     TextStyle(
                       color: tooltipForeground,
+                      fontFamily: 'Geist',
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
