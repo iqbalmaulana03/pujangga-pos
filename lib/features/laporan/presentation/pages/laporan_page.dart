@@ -866,18 +866,16 @@ class _ProfitDetailRow extends StatelessWidget {
       children: [
         Expanded(child: Text(label, style: labelStyle)),
         const SizedBox(width: 8),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
-            child: FittedBox(
-              alignment: Alignment.centerRight,
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                maxLines: 1,
-                textAlign: TextAlign.end,
-                style: valueStyle,
-              ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 160),
+          child: FittedBox(
+            alignment: Alignment.centerRight,
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              textAlign: TextAlign.end,
+              style: valueStyle,
             ),
           ),
         ),

@@ -462,6 +462,11 @@ void main() {
     expect(find.text(CurrencyFormatter.format(4620000)), findsOneWidget);
     expect(find.text('Pengeluaran (termasuk komisi)'), findsOneWidget);
     expect(find.text(CurrencyFormatter.format(-1500000)), findsOneWidget);
+    for (final amount in [4620000, -1500000]) {
+      final value = find.text(CurrencyFormatter.format(amount));
+      final row = find.ancestor(of: value, matching: find.byType(Row)).first;
+      expect(tester.getRect(value).right, tester.getRect(row).right);
+    }
     final link = find.widgetWithText(InkWell, 'Rincian Pengeluaran');
     expect(link, findsOneWidget);
     final chevron = find.descendant(
@@ -501,8 +506,12 @@ void main() {
       expect(value, findsOneWidget);
       final card = tester.getRect(find.byType(LaporanPage));
       final valueRect = tester.getRect(value);
+      final valueRow = tester.getRect(
+        find.ancestor(of: value, matching: find.byType(Row)).first,
+      );
       expect(valueRect.left, greaterThanOrEqualTo(card.left));
       expect(valueRect.right, lessThanOrEqualTo(card.right));
+      expect(valueRect.right, valueRow.right);
       expect(tester.takeException(), isNull);
     },
   );
