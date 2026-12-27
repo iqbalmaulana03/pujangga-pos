@@ -83,55 +83,54 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
         : 'Lilin merangkum transaksi pertama, tertinggi, terendah, dan terakhir.';
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: style.isDark ? EdgeInsets.zero : const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: style.surface,
+        color: style.isDark ? null : style.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: style.isDark
-              ? style.divider
-              : style.outline.withValues(alpha: 0.3),
-        ),
+        border: style.isDark
+            ? null
+            : Border.all(color: style.outline.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Flexible(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: style.ink,
+              Text(
+                title,
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: style.ink,
+                ),
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: style.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: style.divider),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Wrap(
+                    spacing: 2,
+                    children: [
+                      _modeChip('Tren', _SalesChartMode.trend),
+                      _modeChip('Perbandingan', _SalesChartMode.comparison),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                _periodText,
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 11,
-                  color: style.secondary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              _modeChip('Tren', _SalesChartMode.trend),
-              _modeChip('Perbandingan', _SalesChartMode.comparison),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            description,
+            '$_periodText · $description',
             style: TextStyle(
               fontFamily: 'Geist',
               fontSize: 11,
@@ -168,7 +167,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                         behavior: HitTestBehavior.opaque,
                         onTapDown: (details) {
                           if (widget.trend.isEmpty) return;
-                          const left = 54.0;
+                          const left = 52.0;
                           const rightInset = 8.0;
                           final plotWidth =
                               constraints.maxWidth - left - rightInset;
@@ -219,6 +218,7 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                   ),
                   const SizedBox(height: 6),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _ohlcValue('Buka', selectedCandle.open),
                       _ohlcValue('Tertinggi', selectedCandle.high),
@@ -244,8 +244,10 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
       },
       showCheckmark: false,
       selectedColor: style.selection,
-      backgroundColor: style.surfaceRaised,
-      side: BorderSide(color: selected ? style.accent : style.outline),
+      backgroundColor: style.background,
+      side: BorderSide.none,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      visualDensity: VisualDensity.compact,
       labelStyle: TextStyle(
         fontFamily: 'Geist',
         fontSize: 11,
@@ -299,6 +301,8 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
           lineTouchData: LineTouchData(
             enabled: true,
             touchTooltipData: LineTouchTooltipData(
+              fitInsideHorizontally: true,
+              fitInsideVertically: true,
               getTooltipColor: (_) => style.tooltipBackground,
               getTooltipItems: (spots) => spots
                   .map(
@@ -353,7 +357,6 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
                 reservedSize: 40,
                 interval: interval,
                 getTitlesWidget: (value, meta) {
-                  if (value == 0) return const SizedBox();
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: Text(
@@ -380,8 +383,11 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
             show: true,
             drawVerticalLine: false,
             horizontalInterval: interval,
-            getDrawingHorizontalLine: (_) =>
-                const FlLine(color: Color(0xFFECEEED), strokeWidth: 1),
+            getDrawingHorizontalLine: (value) => FlLine(
+              color: style.divider,
+              strokeWidth: 1,
+              dashArray: style.isDark && value != 0 ? const [2, 2] : null,
+            ),
           ),
           borderData: FlBorderData(show: false),
           lineBarsData: [
@@ -393,10 +399,21 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
               isCurved: false,
               color: style.accent,
               barWidth: 2.5,
-              dotData: FlDotData(show: widget.trend.length <= 14),
+              dotData: FlDotData(
+                show: widget.trend.length <= 14,
+                getDotPainter: (spot, percent, bar, index) =>
+                    FlDotCirclePainter(
+                      radius: 3,
+                      color: style.surface,
+                      strokeWidth: 2,
+                      strokeColor: style.accent,
+                    ),
+              ),
               belowBarData: BarAreaData(
                 show: true,
-                color: style.accent.withValues(alpha: 0.08),
+                color: style.isDark
+                    ? style.selection.withValues(alpha: 0.6)
+                    : style.accent.withValues(alpha: 0.08),
               ),
             ),
           ],
@@ -407,12 +424,12 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
   }
 
   Widget _buildCandleLegend() {
-    return Row(
+    return Wrap(
+      spacing: 12,
+      runSpacing: 4,
       children: [
         _legendSwatch(style.accent, 'Naik'),
-        const SizedBox(width: 16),
         _legendSwatch(style.chartDecrease, 'Turun'),
-        const Spacer(),
         Text(
           'Ketuk lilin untuk rincian',
           style: TextStyle(
@@ -449,32 +466,31 @@ class _SalesTrendCardState extends State<SalesTrendCard> {
 
   Widget _ohlcValue(String label, double value) {
     return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 9,
-              color: style.secondary,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 9,
+                color: style.secondary,
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            CurrencyFormatter.format(value),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'Geist',
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: style.ink,
+            const SizedBox(height: 2),
+            Text(
+              CurrencyFormatter.format(value),
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: style.ink,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
