@@ -27,12 +27,12 @@ class MainNavigationShell extends ConsumerWidget {
     final usesOutlineIcons = isHome || isReport;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final colors = theme.colorScheme;
+    final reportStyle = LaporanStyle.of(context);
     final bar = _navigationColors(context, currentIndex);
-    final header = dark
+    final header = isReport
+        ? reportStyle.background
+        : dark
         ? theme.scaffoldBackgroundColor
-        : isReport
-        ? LaporanStyle.background
         : BerandaStyle.background;
     final destinations = [
       NavigationDestination(
@@ -114,7 +114,7 @@ class MainNavigationShell extends ConsumerWidget {
                   fontFamily: 'Geist',
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: dark ? colors.onSurface : LaporanStyle.ink,
+                  color: reportStyle.ink,
                 ),
               ),
             ),
@@ -160,6 +160,16 @@ class MainNavigationShell extends ConsumerWidget {
 
 ({Color surface, Color active, Color inactive, Color selection, Color divider})
 _navigationColors(BuildContext context, int index) {
+  if (index == 4) {
+    final reportStyle = LaporanStyle.of(context);
+    return (
+      surface: reportStyle.surface,
+      active: reportStyle.accent,
+      inactive: reportStyle.secondary,
+      selection: reportStyle.selection,
+      divider: reportStyle.isDark ? reportStyle.divider : reportStyle.outline,
+    );
+  }
   if (Theme.of(context).brightness == Brightness.dark) {
     // History embeds this bar in a CatalogTheme with light surface overrides.
     final colors = AppTheme.darkScheme;
@@ -178,13 +188,6 @@ _navigationColors(BuildContext context, int index) {
       inactive: BerandaStyle.muted,
       selection: BerandaStyle.tint,
       divider: BerandaStyle.line,
-    ),
-    4 => (
-      surface: Colors.white,
-      active: LaporanStyle.accent,
-      inactive: LaporanStyle.secondary,
-      selection: LaporanStyle.selection,
-      divider: LaporanStyle.outline,
     ),
     _ => (
       surface: Colors.white,

@@ -181,6 +181,11 @@ Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok
 
 Gunakan Geist, latar `#F7F6F2`, kartu transaksi `#1D3243`, dan aksen `#003FB0`. Judul dan navigasi utama tetap terlihat saat isi laporan bergulir.
 
+Mode gelap mengikuti tema sistem Android dengan latar `#10161E`, kartu `#19232E`, dan aksen `#9BB9FF`. Acuan issue `#165` mencakup dua keadaan ringkasan.
+
+- [Laporan — Fokus Transaksi (Ringkas) — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=905a48f9dd9848b29035780359e6fe91)
+- [Laporan — Ringkasan Terbuka — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=f723d54d99c54997a8bba5706370703b)
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`

@@ -199,6 +199,178 @@ void main() {
       expect(find.text('Transaksi selesai'), findsOneWidget);
     },
   );
+
+  testWidgets('tema sistem menjaga keterbacaan dan posisi ringkasan', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    var loads = 0;
+    final router = await _openReport(
+      tester,
+      load: (period, range) async {
+        loads++;
+        return _snapshot(period, range);
+      },
+    );
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Mingguan');
+    final period = find.text('Mingguan  ·  30 Nov–6 Des 2026');
+    final initialLoads = loads;
+
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      final transaction = dark
+          ? const Color(0xFF19232E)
+          : const Color(0xFF1D3243);
+      final surface = dark ? const Color(0xFF19232E) : Colors.white;
+      expect(period, findsOneWidget);
+      for (final label in [
+        '128',
+        'Transaksi selesai',
+        'Rata-rata Transaksi',
+        CurrencyFormatter.format(97500),
+      ]) {
+        _expectCardTextContrast(tester, label, transaction);
+      }
+      for (final label in [
+        'Total Pendapatan',
+        CurrencyFormatter.format(12480000),
+        'Keuntungan Bersih',
+        CurrencyFormatter.format(3120000),
+      ]) {
+        _expectCardTextContrast(tester, label, surface);
+      }
+      final date = tester.widget<Text>(period).textSpan! as TextSpan;
+      _expectContrast(date.children!.single.style!.color!, surface);
+      final history = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Lihat Riwayat Transaksi'),
+      );
+      final historyFill = history.style!.backgroundColor!.resolve({})!;
+      if (dark) expect(historyFill, const Color(0xFF202D3A));
+      _expectContrast(
+        history.style!.foregroundColor!.resolve({})!,
+        Color.alphaBlend(historyFill, transaction),
+      );
+    }
+
+    await _tap(tester, 'Rincian laba');
+    await _tap(tester, 'Tren & Pembayaran');
+    await _tap(tester, 'Perbandingan');
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final offset = scroll.position.pixels;
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(scroll.position.pixels, closeTo(offset, .1));
+    expect(find.text('Perbandingan Transaksi'), findsOneWidget);
+    scroll.position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('Margin kotor'), findsOneWidget);
+    expect(period, findsOneWidget);
+    expect(loads, initialLoads);
+    await _tap(tester, 'Lihat Riwayat Transaksi');
+    expect(router.state.uri.path, AppRoutes.history);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('menu periode dan dialog Kustom mengikuti pergantian tema', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    final router = await _openReport(tester);
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    final customOption = find.text('Kustom');
+    expect(Theme.of(tester.element(customOption)).brightness, Brightness.dark);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(customOption)).brightness, Brightness.light);
+    await _tap(tester, 'Kustom');
+    final picker = find.byType(DateRangePickerDialog);
+    final openDialog = tester.state(picker);
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      expect(tester.state(picker), same(openDialog));
+      final colors = Theme.of(tester.element(picker)).colorScheme;
+      expect(colors.brightness, brightness);
+      _expectContrast(colors.onSurface, colors.surface);
+      _expectContrast(colors.onPrimary, colors.primary);
+    }
+    router.pop(DateTimeRange(start: DateTime(2026, 12, 1), end: _today));
+    await tester.pumpAndSettle();
+    expect(find.text('Kustom  ·  1 Des–6 Des 2026'), findsOneWidget);
+  });
+
+  testWidgets('mode gelap membedakan gagal, kosong, dan laba negatif', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.dark;
+    final failed = Completer<SalesReportSnapshot>();
+    var calls = 0;
+    await _openReport(
+      tester,
+      settle: false,
+      load: (period, range) async {
+        if (calls++ == 0) return failed.future;
+        return period == ReportPeriod.harian
+            ? _snapshot(period, range, count: 0, complete: false)
+            : _snapshot(period, range, expenses: 5000000);
+      },
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byTooltip('Pilih periode laporan'), findsOneWidget);
+    failed.completeError(StateError('Data sintetis gagal dimuat'));
+    await tester.pumpAndSettle();
+
+    const surface = Color(0xFF19232E);
+    const negative = Color(0xFFFFB4C0);
+    _expectCardTextContrast(tester, 'Gagal memuat laporan', surface);
+    await _tap(tester, 'Muat Ulang');
+    _expectCardTextContrast(tester, 'Belum ada data laporan', surface);
+    expect(find.text('Buat Transaksi'), findsOneWidget);
+    expect(_expectCardTextContrast(tester, 'Belum lengkap', surface), negative);
+
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Mingguan');
+    final loss = CurrencyFormatter.format(-380000);
+    expect(_expectCardTextContrast(tester, loss, surface), negative);
+  });
+}
+
+Color _expectCardTextContrast(
+  WidgetTester tester,
+  String label,
+  Color background,
+) {
+  final target = find.text(label);
+  final element = tester.element(target);
+  final foreground =
+      tester.widget<Text>(target).style?.color ??
+      DefaultTextStyle.of(element).style.color!;
+  expect(element.findAncestorWidgetOfExactType<Material>()!.color, background);
+  _expectContrast(foreground, background);
+  return foreground;
+}
+
+void _expectContrast(Color foreground, Color background) {
+  final a = foreground.computeLuminance();
+  final b = background.computeLuminance();
+  final ratio = a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+  expect(ratio, greaterThanOrEqualTo(4.5));
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
@@ -288,7 +460,12 @@ Future<GoRouter> _openReport(
           ],
         ),
       ],
-      child: MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: ThemeMode.system,
+        routerConfig: router,
+      ),
     ),
   );
   if (settle) await tester.pumpAndSettle();
@@ -300,6 +477,7 @@ SalesReportSnapshot _snapshot(
   ReportRange range, {
   int count = 128,
   bool complete = true,
+  double expenses = 1500000,
 }) => SalesReportSnapshot(
   period: period,
   start: range.start,
@@ -340,7 +518,7 @@ SalesReportSnapshot _snapshot(
     ),
   ],
   margin: 4620000,
-  totalExpenses: 1500000,
+  totalExpenses: expenses,
   commissionExpenses: 200000,
   marginIsComplete: complete,
   catalogMarginIsComplete: complete,
