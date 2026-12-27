@@ -305,25 +305,24 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                     candles: snapshot.salesCandles,
                     period: snapshot.period,
                   ),
-                  const SizedBox(height: 12),
+                  Divider(height: 24, color: style.divider),
                   const _SectionTitle('Metode Pembayaran'),
-                  for (final payment in paymentOrder) ...[
-                    _ValueRow(
-                      label: payment.key,
-                      value:
-                          '${CurrencyFormatter.format(snapshot.revenue * payment.value)}  ·  ${_percent(payment.value)}',
+                  const SizedBox(height: 8),
+                  for (final payment in paymentOrder)
+                    _PaymentMethodRow(
+                      method: payment.key,
+                      amount: CurrencyFormatter.format(
+                        snapshot.revenue * payment.value,
+                      ),
+                      percentage: _percent(payment.value),
+                      share: payment.value,
+                      leading: payment.key == leadingPayment?.key,
                     ),
-                    LinearProgressIndicator(
-                      value: payment.value,
-                      minHeight: 6,
-                      borderRadius: BorderRadius.circular(3),
-                      color: style.accent,
-                      backgroundColor: style.selection,
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   if (paymentOrder.isEmpty)
-                    const Text('Belum ada pembayaran pada periode ini.'),
+                    Text(
+                      'Belum ada pembayaran pada periode ini.',
+                      style: TextStyle(color: style.secondary),
+                    ),
                 ],
               ),
             ),
@@ -836,6 +835,85 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text(label, style: const TextStyle(fontWeight: FontWeight.w600));
+}
+
+class _PaymentMethodRow extends StatelessWidget {
+  const _PaymentMethodRow({
+    required this.method,
+    required this.amount,
+    required this.percentage,
+    required this.share,
+    required this.leading,
+  });
+
+  final String method;
+  final String amount;
+  final String percentage;
+  final double share;
+  final bool leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = LaporanStyle.of(context);
+    final icon = switch (method) {
+      'QRIS' => Icons.qr_code_2,
+      'Tunai' => Icons.payments_outlined,
+      'Transfer' => Icons.account_balance_outlined,
+      _ => Icons.account_balance_wallet_outlined,
+    };
+    const figures = [FontFeature.tabularFigures()];
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: leading ? style.accent : style.secondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(method, style: TextStyle(color: style.ink)),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  amount,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: style.secondary,
+                    fontFeatures: figures,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                percentage,
+                style: TextStyle(
+                  color: style.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: figures,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          ExcludeSemantics(
+            child: LinearProgressIndicator(
+              value: share,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+              color: leading ? style.accent : style.outline,
+              backgroundColor: style.surfaceRaised,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ProfitDetailRow extends StatelessWidget {

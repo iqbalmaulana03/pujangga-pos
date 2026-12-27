@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +20,7 @@ import 'package:pujangga_pos/features/laporan/domain/entities/sales_report_snaps
 import 'package:pujangga_pos/features/laporan/presentation/controllers/laporan_controller.dart';
 import 'package:pujangga_pos/features/laporan/presentation/laporan_style.dart';
 import 'package:pujangga_pos/features/laporan/presentation/pages/laporan_page.dart';
+import 'package:pujangga_pos/features/laporan/presentation/widgets/sales_trend_card.dart';
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/features/pengeluaran/presentation/pages/pengeluaran_page.dart';
 import 'package:pujangga_pos/shared/widgets/main_navigation_shell.dart';
@@ -398,6 +400,144 @@ void main() {
     await _tap(tester, 'Lihat Riwayat Transaksi');
     expect(router.state.uri.path, AppRoutes.history);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('grafik penjualan dan pembayaran mengikuti tema sistem', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await _openReport(tester);
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Mingguan');
+    await _tap(tester, 'Tren & Pembayaran');
+
+    final chart = find.byType(LineChart);
+    final card = find.byType(SalesTrendCard);
+    final paymentBars = find.byType(LinearProgressIndicator);
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final style = LaporanStyle.of(tester.element(card));
+      final data = tester.widget<LineChart>(chart).data;
+      final comparison = find.widgetWithText(ChoiceChip, 'Perbandingan');
+      expect(
+        tester.getRect(comparison).right,
+        closeTo(tester.getRect(chart).right - 2, .1),
+      );
+      final line = data.lineBarsData.single;
+      expect(line.color, style.accent);
+      expect(data.gridData.getDrawingHorizontalLine(0).color, style.divider);
+      final tooltip = data.lineTouchData.touchTooltipData;
+      final spot = LineBarSpot(line, 0, line.spots.first);
+      final item = tooltip.getTooltipItems([spot]).single!;
+      expect(item.text, CurrencyFormatter.format(42000));
+      _expectContrast(item.textStyle.color!, tooltip.getTooltipColor(spot));
+      _expectContrast(
+        tester.widget<Text>(find.text('12.00')).style!.color!,
+        style.surface,
+      );
+
+      await tester.ensureVisible(find.text('Tunai'));
+      await tester.pumpAndSettle();
+      expect(find.text('QRIS'), findsOneWidget);
+      expect(find.text('Tunai'), findsOneWidget);
+      expect(find.text(CurrencyFormatter.format(6864000)), findsOneWidget);
+      expect(find.text('55%'), findsOneWidget);
+      expect(find.text(CurrencyFormatter.format(5616000)), findsOneWidget);
+      expect(find.text('45%'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('55%')).right,
+        closeTo(tester.getRect(paymentBars.at(0)).right, .1),
+      );
+      expect(
+        tester.getRect(find.text('45%')).right,
+        closeTo(tester.getRect(paymentBars.at(1)).right, .1),
+      );
+      expect(
+        tester.widget<LinearProgressIndicator>(paymentBars.at(0)).color,
+        style.accent,
+      );
+      expect(
+        tester.widget<LinearProgressIndicator>(paymentBars.at(1)).color,
+        style.outline,
+      );
+    }
+
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Perbandingan');
+    final plot = find
+        .descendant(
+          of: card,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is CustomPaint && widget.painter != null,
+          ),
+        )
+        .first;
+    await tester.ensureVisible(plot);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(plot) + const Offset(55, 70));
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final offset = scroll.position.pixels;
+    final lightPainter = tester.widget<CustomPaint>(plot).painter!;
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final style = LaporanStyle.of(tester.element(card));
+      final painter = tester.widget<CustomPaint>(plot).painter!;
+      expect(
+        painter.shouldRepaint(lightPainter),
+        brightness == Brightness.dark,
+      );
+      expect(scroll.position.pixels, closeTo(offset, .1));
+      expect(tester.widget<SalesTrendCard>(card).period, ReportPeriod.mingguan);
+      expect(find.text('Perbandingan Transaksi'), findsOneWidget);
+      expect(find.text('12.00 · 2 transaksi'), findsOneWidget);
+      for (final label in [
+        'Naik',
+        'Turun',
+        'Buka',
+        'Tertinggi',
+        'Terendah',
+        'Tutup',
+      ]) {
+        _expectContrast(
+          tester.widget<Text>(find.text(label)).style!.color!,
+          style.surface,
+        );
+      }
+      expect(find.text(CurrencyFormatter.format(46000)), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('periode dengan transaksi bisa tidak memiliki pembayaran', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await _openReport(
+      tester,
+      load: (period, range) async =>
+          _snapshot(period, range, payments: const {'Tunai': 0, 'QRIS': 0}),
+    );
+    await _tap(tester, 'Tren & Pembayaran');
+    final empty = find.text('Belum ada pembayaran pada periode ini.');
+    await tester.ensureVisible(empty);
+    await tester.pumpAndSettle();
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final style = LaporanStyle.of(tester.element(empty));
+      _expectContrast(tester.widget<Text>(empty).style!.color!, style.surface);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(find.byType(LineChart), findsOneWidget);
+    }
   });
 
   testWidgets('menu periode dan dialog Kustom mengikuti pergantian tema', (
@@ -842,6 +982,11 @@ SalesReportSnapshot _snapshot(
   int count = 128,
   bool complete = true,
   double expenses = 1500000,
+  Map<String, double> payments = const {
+    'Tunai': .45,
+    'QRIS': .55,
+    'Transfer': 0,
+  },
 }) => SalesReportSnapshot(
   period: period,
   start: range.start,
@@ -865,7 +1010,7 @@ SalesReportSnapshot _snapshot(
       totalSales: 1500000,
     ),
   ],
-  paymentMethodBreakdown: const {'Tunai': .45, 'QRIS': .55},
+  paymentMethodBreakdown: payments,
   salesTrend: const [
     SalesTrendPoint(label: '12.00', value: 42000),
     SalesTrendPoint(label: '13.00', value: 45000),
@@ -879,6 +1024,15 @@ SalesReportSnapshot _snapshot(
       low: 41000,
       close: 45000,
       transactionCount: 2,
+    ),
+    SalesCandlePoint(
+      bucketIndex: 1,
+      label: '13.00',
+      open: 47000,
+      high: 48000,
+      low: 44000,
+      close: 45000,
+      transactionCount: 1,
     ),
   ],
   margin: 4620000,

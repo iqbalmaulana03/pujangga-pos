@@ -16,6 +16,7 @@ import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/laporan/domain/entities/report_period.dart';
 import 'package:pujangga_pos/features/laporan/presentation/controllers/laporan_controller.dart';
 import 'package:pujangga_pos/features/laporan/presentation/pages/laporan_page.dart';
+import 'package:pujangga_pos/features/laporan/presentation/widgets/sales_trend_card.dart';
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/features/pengeluaran/presentation/pages/pengeluaran_page.dart';
 import 'package:pujangga_pos/features/riwayat/presentation/pages/riwayat_page.dart';
@@ -32,6 +33,7 @@ class _ReportTestDatabase extends AppDatabase {
 
 const _darkE2e = bool.fromEnvironment('PUJANGGA_REPORT_DARK_E2E');
 const _adbE2e = bool.fromEnvironment('PUJANGGA_REPORT_ADB_E2E');
+const _trendsE2e = bool.fromEnvironment('PUJANGGA_REPORT_TRENDS_E2E');
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -63,6 +65,7 @@ void main() {
       );
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
+      final yesterday = DateTime(now.year, now.month, now.day - 1);
       final stamp = today.toIso8601String();
 
       final batch = db.batch();
@@ -99,9 +102,20 @@ void main() {
         });
       }
       for (final (id, date, amount, status) in [
-        (1, today, 10000, 'completed'),
-        (2, today, 25000, 'completed'),
+        (
+          1,
+          _trendsE2e ? today.add(const Duration(hours: 9)) : today,
+          10000,
+          'completed',
+        ),
+        (
+          2,
+          _trendsE2e ? today.add(const Duration(hours: 12)) : today,
+          25000,
+          'completed',
+        ),
         (3, today, 50000, 'voided'),
+        if (_trendsE2e) (4, yesterday, 0, 'completed'),
       ]) {
         final timestamp = date.toIso8601String();
         batch.insert('sales_transactions', {
@@ -179,7 +193,7 @@ void main() {
       final size = MediaQuery.sizeOf(tester.element(find.byType(LaporanPage)));
       expect(size.width, 360);
       expect(size.height, lessThanOrEqualTo(640));
-      await binding.convertFlutterSurfaceToImage();
+      if (!_adbE2e) await binding.convertFlutterSurfaceToImage();
       final initialReport = await container.read(
         salesReportSnapshotProvider.future,
       );
@@ -200,12 +214,16 @@ void main() {
       Future<void> frame(String name, Brightness brightness) async {
         final reportPage = find.byType(LaporanPage);
         await tester.pumpAndSettle();
+        if (_trendsE2e) {
+          expect(Theme.of(tester.element(reportPage)).brightness, brightness);
+        }
         debugPrint(
           'E2E165_FRAME_BRIGHTNESS:${Theme.of(tester.element(reportPage)).brightness.name}',
         );
         if (!_adbE2e) {
           final png = await binding.takeScreenshot(name);
-          await File(path.join(screenshots.path, '$name.png')).writeAsBytes(png);
+          await File(path.join(screenshots.path, '$name.png'))
+              .writeAsBytes(png);
           return;
         }
         debugPrint('E2E165_THEME:${brightness.name}');
@@ -240,6 +258,157 @@ void main() {
       Future<void> selectPeriod(ReportPeriod period) async {
         await tap(find.byTooltip('Pilih periode laporan'));
         await tap(find.text(period.label));
+      }
+
+      if (_trendsE2e) {
+        expect(_adbE2e, isTrue);
+        await tap(find.text('Tren & Pembayaran'));
+        final card = find.byType(SalesTrendCard);
+        final chart = find.byType(LineChart);
+        final payments = find.byType(LinearProgressIndicator);
+
+        Future<void> checkTrendAndPayments(Brightness brightness) async {
+          await Scrollable.ensureVisible(
+            tester.element(payments.last),
+            alignment: 1,
+          );
+          await tester.pumpAndSettle();
+          final chartData = tester.widget<LineChart>(chart).data;
+          final spots = chartData.lineBarsData.single.spots;
+          expect(spots[9].y, 10000);
+          expect(spots[12].y, 25000);
+          expect(tester.widget<Text>(find.text('10')).style!.color, isNotNull);
+          for (final label in [
+            'QRIS',
+            'Tunai',
+            'Rp25.000',
+            'Rp10.000',
+            '71%',
+            '29%',
+          ]) {
+            expect(find.text(label).hitTestable(), findsOneWidget);
+          }
+          for (final (index, percentage) in ['71%', '29%'].indexed) {
+            expect(
+              tester.getRect(find.text(percentage)).right,
+              closeTo(tester.getRect(payments.at(index)).right, .1),
+            );
+          }
+          await frame('trend-${brightness.name}', brightness);
+        }
+
+        Future<void> switchTheme(Brightness brightness) async {
+          debugPrint('E2E168_SET_NIGHT:${brightness.name}');
+          final page = find.byType(LaporanPage);
+          final deadline = DateTime.now().add(const Duration(seconds: 30));
+          while (DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+            await tester.pumpAndSettle();
+            if (Theme.of(tester.element(page)).brightness == brightness) return;
+          }
+          fail('ADB did not set Android to ${brightness.name}');
+        }
+
+        await checkTrendAndPayments(Brightness.light);
+        await switchTheme(Brightness.dark);
+        await checkTrendAndPayments(Brightness.dark);
+        await tap(find.text('Perbandingan'));
+        final plot = find
+            .descendant(
+              of: card,
+              matching: find.byWidgetPredicate(
+                (widget) => widget is CustomPaint && widget.painter != null,
+              ),
+            )
+            .first;
+        await tester.ensureVisible(plot);
+        await tester.pumpAndSettle();
+        final area = tester.getRect(plot);
+        final firstCandleX = 52 + (area.width - 60) * 9 / 23;
+        await tester.tapAt(area.topLeft + Offset(firstCandleX, 70));
+        await tester.pumpAndSettle();
+        final firstCandleValues = find.descendant(
+          of: card,
+          matching: find.text('Rp10.000'),
+        );
+        await Scrollable.ensureVisible(
+          tester.element(firstCandleValues.last),
+          alignment: 1,
+        );
+        await tester.pumpAndSettle();
+        final scroll = tester.state<ScrollableState>(reportScroll);
+        final offset = scroll.position.pixels;
+        for (final brightness in [Brightness.dark, Brightness.light]) {
+          if (brightness == Brightness.light) await switchTheme(brightness);
+          expect(tester.state<ScrollableState>(reportScroll), same(scroll));
+          expect(scroll.position.pixels, closeTo(offset, .1));
+          expect(
+            container.read(selectedReportPeriodProvider),
+            ReportPeriod.harian,
+          );
+          expect(
+            find.text('Perbandingan Transaksi').hitTestable(),
+            findsOneWidget,
+          );
+          expect(find.text('09:00 · 1 transaksi'), findsOneWidget);
+          for (final label in [
+            'Naik',
+            'Turun',
+            'Buka',
+            'Tertinggi',
+            'Terendah',
+            'Tutup',
+          ]) {
+            expect(find.text(label).hitTestable(), findsOneWidget);
+          }
+          expect(firstCandleValues.hitTestable(), findsNWidgets(4));
+          await frame('comparison-${brightness.name}', brightness);
+        }
+
+        await scrollToReportTop();
+        await selectPeriod(ReportPeriod.kustom);
+        final picker = find.byType(DateRangePickerDialog);
+        final labels = MaterialLocalizations.of(tester.element(picker));
+        await tap(find.byTooltip(labels.inputDateModeButtonLabel));
+        final inputs = find.descendant(
+          of: picker,
+          matching: find.byType(TextField),
+        );
+        expect(inputs, findsNWidgets(2));
+        for (var index = 0; index < 2; index++) {
+          await tester.enterText(
+            inputs.at(index),
+            labels.formatCompactDate(yesterday),
+          );
+        }
+        await tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+        final report = await container.read(salesReportSnapshotProvider.future);
+        expect(report.start, yesterday);
+        expect(report.transactionCount, 1);
+        expect(report.paymentMethodBreakdown.values, everyElement(0));
+        final empty = find.text('Belum ada pembayaran pada periode ini.');
+        if (empty.evaluate().isEmpty) await tap(find.text('Tren & Pembayaran'));
+        await Scrollable.ensureVisible(tester.element(empty), alignment: 1);
+        await tester.pumpAndSettle();
+        expect(empty.hitTestable(), findsOneWidget);
+        expect(payments, findsNothing);
+        final zeroChart = find.byType(LineChart);
+        expect(
+          find.descendant(of: zeroChart, matching: find.text('0')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: zeroChart, matching: find.text('1')),
+          findsNothing,
+        );
+        await frame('no-payments-light', Brightness.light);
+        await switchTheme(Brightness.dark);
+        expect(empty.hitTestable(), findsOneWidget);
+        await frame('no-payments-dark', Brightness.dark);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
       }
 
       Future<void> checkReport(ReportPeriod period, int buckets) async {

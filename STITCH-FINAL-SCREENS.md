@@ -195,6 +195,8 @@ Panel **Rincian laba** (issue `#167`) memakai kartu `#19232E` dengan garis tepi 
   - [Proyek Stitch](https://stitch.withgoogle.com/projects/11724726635590005418?screen=acdad6a4af844bdea1cc8fd9ef383550)
   - Terkait issue: `#167`
 
+Panel grafik dan metode pembayaran pada issue `#168` mengikuti [Laporan — Tren & Pembayaran — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=0578d1ab871a4f2eb38127bf46f365de).
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`
