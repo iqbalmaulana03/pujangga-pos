@@ -80,9 +80,15 @@ try:
                 print(line, end="", flush=True)
                 log.write(line)
                 log.flush()
+                expected_theme = "dark" if dark else "light"
                 theme = re.search(r"E2E165_THEME:(dark|light)", line)
+                brightness = re.search(r"E2E165_FRAME_BRIGHTNESS:(dark|light)", line)
+                if brightness and brightness[1] != expected_theme:
+                    raise RuntimeError(
+                        f"Expected actual {expected_theme} brightness, got {brightness[1]}"
+                    )
                 frame_match = re.search(r"E2E165_FRAME:([\w-]+)", line)
-                if theme and theme[1] != ("dark" if dark else "light"):
+                if theme and theme[1] != expected_theme:
                     raise RuntimeError(f"Expected {mode} theme, got {theme[1]}")
                 if frame_match:
                     frame_name = frame_match[1]
