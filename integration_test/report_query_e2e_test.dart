@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:pujangga_pos/app/router/app_router.dart';
-import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/app/app.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
@@ -30,6 +30,8 @@ class _ReportTestDatabase extends AppDatabase {
   Future<String> databasePath() async => file;
 }
 
+const _darkE2e = bool.fromEnvironment('PUJANGGA_REPORT_DARK_E2E');
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -41,10 +43,6 @@ void main() {
       final cache = await getTemporaryDirectory();
       expect(cache.path, contains('/com.pujanggapos.pujangga_pos.pr94e2e/'));
       final temporary = await cache.createTemp('report-query-');
-      final screenshots = Directory(
-        path.join(cache.path, 'issue102-screenshots'),
-      );
-      await screenshots.create();
       final database = _ReportTestDatabase(
         path.join(temporary.path, 'report.db'),
       );
@@ -157,22 +155,19 @@ void main() {
       final container = ProviderContainer(
         overrides: [appDatabaseProvider.overrideWithValue(database)],
       );
-      final router = buildAppRouter(hasBusinessProfile: true)
-        ..go(AppRoutes.reports);
       addTearDown(() {
-        router.dispose();
         container.dispose();
       });
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp.router(
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light(),
-            routerConfig: router,
-          ),
+          child: const PujanggaPosApp(),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Laporan'));
+      await tester.pumpAndSettle();
+      final router = GoRouter.of(tester.element(find.byType(LaporanPage)));
 
       expect(tester.view.display.size, const Size(720, 1280));
       expect(tester.view.devicePixelRatio, 2);
@@ -197,10 +192,26 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      Future<void> saveFrame(String name) async {
+      Future<void> frame(String name, Brightness brightness) async {
+        final reportPage = find.byType(LaporanPage);
         await tester.pumpAndSettle();
-        final png = await binding.takeScreenshot(name);
-        await File(path.join(screenshots.path, '$name.png')).writeAsBytes(png);
+        debugPrint(
+          'E2E165_FRAME_BRIGHTNESS:${Theme.of(tester.element(reportPage)).brightness.name}',
+        );
+        debugPrint('E2E165_THEME:${brightness.name}');
+        final pending = File(path.join(cache.path, 'issue165_pending_$name'));
+        await pending.create();
+        addTearDown(() async {
+          if (await pending.exists()) await pending.delete();
+        });
+        debugPrint('E2E165_FRAME:$name');
+        final captureDeadline = DateTime.now().add(const Duration(seconds: 45));
+        while (await pending.exists() &&
+            DateTime.now().isBefore(captureDeadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          await tester.pump();
+        }
+        expect(await pending.exists(), isFalse, reason: 'ADB capture $name');
       }
 
       Future<void> tap(Finder target) async {
@@ -275,7 +286,9 @@ void main() {
       expect(find.text('Item Terlaris'), findsNothing);
       expect(find.text('Kumulatif'), findsNothing);
       expect(find.text('Nama Historis'), findsNothing);
-      await saveFrame('laporan-tertutup');
+      final expectedBrightness = _darkE2e ? Brightness.dark : Brightness.light;
+      final themeLabel = _darkE2e ? 'dark' : 'light';
+      await frame('01-report-closed-$themeLabel', expectedBrightness);
 
       await tap(find.text('Tren & Pembayaran'));
       await checkReport(ReportPeriod.harian, 24);
@@ -284,7 +297,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Tren Omzet').hitTestable(), findsOneWidget);
-      await saveFrame('laporan-terbuka');
+      await frame('02-report-open-$themeLabel', expectedBrightness);
       for (final (period, buckets) in [
         (ReportPeriod.mingguan, 7),
         (ReportPeriod.bulanan, DateTime(today.year, today.month + 1, 0).day),
