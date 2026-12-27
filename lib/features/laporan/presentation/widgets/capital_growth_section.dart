@@ -11,6 +11,7 @@ class CapitalGrowthSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final style = LaporanStyle.of(context);
     final capitalAsync = ref.watch(capitalMetricsProvider);
 
     return capitalAsync.when(
@@ -30,10 +31,12 @@ class CapitalGrowthSection extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: style.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: LaporanStyle.outline.withValues(alpha: 0.3),
+                  color: style.isDark
+                      ? style.divider
+                      : style.outline.withValues(alpha: 0.3),
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -51,13 +54,13 @@ class CapitalGrowthSection extends ConsumerWidget {
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         'Pengembalian Modal (ROI)',
                         style: TextStyle(
                           fontFamily: 'Geist',
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: LaporanStyle.secondary,
+                          color: style.secondary,
                         ),
                       ),
                       Container(
@@ -67,8 +70,8 @@ class CapitalGrowthSection extends ConsumerWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isPositive
-                              ? LaporanStyle.selection
-                              : const Color(0xFFFFDAD6),
+                              ? style.selection
+                              : style.negativeBackground,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -79,9 +82,7 @@ class CapitalGrowthSection extends ConsumerWidget {
                                   ? Icons.trending_up
                                   : Icons.trending_down,
                               size: 14,
-                              color: isPositive
-                                  ? LaporanStyle.accent
-                                  : LaporanStyle.negative,
+                              color: isPositive ? style.accent : style.negative,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -91,8 +92,8 @@ class CapitalGrowthSection extends ConsumerWidget {
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: isPositive
-                                    ? LaporanStyle.accent
-                                    : LaporanStyle.negative,
+                                    ? style.accent
+                                    : style.negative,
                               ),
                             ),
                           ],
@@ -105,20 +106,20 @@ class CapitalGrowthSection extends ConsumerWidget {
                     CurrencyFormatter.format(
                       metrics.netCapitalValue - metrics.initialCapital,
                     ),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Geist',
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
-                      color: LaporanStyle.ink,
+                      color: style.ink,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  Text(
                     'Pertumbuhan Kapital',
                     style: TextStyle(
                       fontFamily: 'Geist',
                       fontSize: 11,
-                      color: LaporanStyle.secondary,
+                      color: style.secondary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -128,17 +129,19 @@ class CapitalGrowthSection extends ConsumerWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7F6),
+                      color: style.isDark
+                          ? style.surfaceRaised
+                          : const Color(0xFFF4F7F6),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       'Modal Tercatat: ${CurrencyFormatter.format(metrics.initialCapital)}\n'
                       'Nilai Modal Saat Ini (Kas + Stok): ${CurrencyFormatter.format(metrics.netCapitalValue)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: LaporanStyle.secondary,
+                        color: style.secondary,
                       ),
                     ),
                   ),
@@ -151,22 +154,24 @@ class CapitalGrowthSection extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: style.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: LaporanStyle.outline.withValues(alpha: 0.3),
+                  color: style.isDark
+                      ? style.divider
+                      : style.outline.withValues(alpha: 0.3),
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Riwayat Pertumbuhan Kapital',
                     style: TextStyle(
                       fontFamily: 'Geist',
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: LaporanStyle.ink,
+                      color: style.ink,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -192,7 +197,7 @@ class CapitalGrowthSection extends ConsumerWidget {
                               barRods: [
                                 BarChartRodData(
                                   toY: cap,
-                                  color: LaporanStyle.outline,
+                                  color: style.outline,
                                   width: 20,
                                   borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(4),
@@ -210,8 +215,8 @@ class CapitalGrowthSection extends ConsumerWidget {
                               BarChartRodData(
                                 toY: metrics.netCapitalValue,
                                 color: isPositive
-                                    ? LaporanStyle.accent
-                                    : LaporanStyle.negative,
+                                    ? style.accent
+                                    : style.negative,
                                 width: 20,
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(4),
@@ -228,13 +233,13 @@ class CapitalGrowthSection extends ConsumerWidget {
                             barTouchData: BarTouchData(
                               enabled: true,
                               touchTooltipData: BarTouchTooltipData(
-                                getTooltipColor: (_) => LaporanStyle.ink,
+                                getTooltipColor: (_) => style.tooltipBackground,
                                 getTooltipItem:
                                     (group, groupIndex, rod, rodIndex) {
                                       return BarTooltipItem(
                                         CurrencyFormatter.format(rod.toY),
-                                        const TextStyle(
-                                          color: Colors.white,
+                                        TextStyle(
+                                          color: style.tooltipText,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 12,
                                           fontFamily: 'Geist',
@@ -267,8 +272,8 @@ class CapitalGrowthSection extends ConsumerWidget {
                                       padding: const EdgeInsets.only(top: 8.0),
                                       child: Text(
                                         text,
-                                        style: const TextStyle(
-                                          color: LaporanStyle.secondary,
+                                        style: TextStyle(
+                                          color: style.secondary,
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
                                           fontFamily: 'Geist',
@@ -294,7 +299,7 @@ class CapitalGrowthSection extends ConsumerWidget {
                               drawVerticalLine: false,
                               getDrawingHorizontalLine: (value) {
                                 return FlLine(
-                                  color: const Color(0xFFECEEED),
+                                  color: style.divider,
                                   strokeWidth: 1,
                                 );
                               },
@@ -321,12 +326,12 @@ class CapitalGrowthSection extends ConsumerWidget {
       error: (_, _) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFDAD6),
+          color: style.negativeBackground,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           'Gagal memuat metrik kapital.',
-          style: const TextStyle(color: LaporanStyle.negative),
+          style: TextStyle(color: style.negative),
         ),
       ),
     );
