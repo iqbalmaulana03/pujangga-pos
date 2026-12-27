@@ -102,7 +102,9 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
           bodyColor: LaporanStyle.ink,
           displayColor: LaporanStyle.ink,
         ),
-        colorScheme: theme.colorScheme.copyWith(primary: LaporanStyle.accent),
+        colorScheme: theme.brightness == Brightness.dark
+            ? theme.colorScheme
+            : theme.colorScheme.copyWith(primary: LaporanStyle.accent),
       ),
       child: ColoredBox(
         color: LaporanStyle.background,
@@ -213,7 +215,9 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             .toList()
           ..sort((first, second) => second.value.compareTo(first.value));
     final leadingPayment = paymentOrder.firstOrNull;
-    final roi = capital?.roiPercentage.toStringAsFixed(1).replaceAll('.', ',');
+    final roi = capital != null && capital.initialCapital > 0
+        ? capital.roiPercentage
+        : null;
 
     return [
       _transactionCard(snapshot),
@@ -327,7 +331,10 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             _topic(
               _ReportTopic.capital,
               'Modal Usaha',
-              summary: roi == null ? null : 'ROI $roi%',
+              summary: roi == null
+                  ? null
+                  : 'ROI ${roi.toStringAsFixed(1).replaceAll('.', ',')}%',
+              negativeSummary: roi != null && roi < 0,
               body: () => const CapitalGrowthSection(),
             ),
             if (staff.isNotEmpty) ...[
@@ -533,9 +540,14 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
     String title, {
     required String? summary,
     required Widget Function() body,
+    bool negativeSummary = false,
   }) {
     final expanded = _openTopic == topic;
-    return Column(
+    final isCapital = topic == _ReportTopic.capital;
+    final theme = Theme.of(context);
+    final darkCapital = isCapital && theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Disclosure(
@@ -543,14 +555,32 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
           summary: summary,
           expanded: expanded,
           onTap: () => setState(() => _openTopic = expanded ? null : topic),
+          titleColor: darkCapital ? colors.onSurface : null,
+          iconColor: darkCapital ? colors.onSurfaceVariant : null,
+          summaryColor: isCapital
+              ? (negativeSummary
+                    ? (darkCapital ? colors.error : LaporanStyle.negative)
+                    : (darkCapital ? colors.primary : LaporanStyle.accent))
+              : null,
         ),
+        if (isCapital && expanded)
+          Divider(
+            height: 1,
+            color: darkCapital ? colors.outlineVariant : LaporanStyle.outline,
+          ),
         if (expanded)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: EdgeInsets.fromLTRB(12, isCapital ? 8 : 0, 12, 12),
             child: body(),
           ),
       ],
     );
+    return isCapital
+        ? Material(
+            color: darkCapital ? colors.surface : Colors.transparent,
+            child: content,
+          )
+        : content;
   }
 
   Widget _itemDetails(
@@ -634,12 +664,18 @@ class _Disclosure extends StatelessWidget {
     required this.expanded,
     required this.onTap,
     this.summary,
+    this.titleColor,
+    this.summaryColor,
+    this.iconColor,
   });
 
   final String title;
   final String? summary;
   final bool expanded;
   final VoidCallback onTap;
+  final Color? titleColor;
+  final Color? summaryColor;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -658,7 +694,10 @@ class _Disclosure extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: titleColor,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 if (caption != null) ...[
@@ -668,8 +707,8 @@ class _Disclosure extends StatelessWidget {
                     child: Text(
                       caption,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(
-                        color: LaporanStyle.secondary,
+                      style: TextStyle(
+                        color: summaryColor ?? LaporanStyle.secondary,
                         fontSize: 12,
                       ),
                     ),
@@ -679,7 +718,7 @@ class _Disclosure extends StatelessWidget {
                 Icon(
                   expanded ? Icons.expand_less : Icons.expand_more,
                   size: 20,
-                  color: LaporanStyle.secondary,
+                  color: iconColor ?? LaporanStyle.secondary,
                 ),
               ],
             ),

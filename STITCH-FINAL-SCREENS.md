@@ -181,6 +181,8 @@ Gunakan panel bersama `Sesuaikan Stok` untuk pengurangan manual dari Detail Stok
 
 Gunakan Geist, latar `#F7F6F2`, kartu transaksi `#1D3243`, dan aksen `#003FB0`. Judul dan navigasi utama tetap terlihat saat isi laporan bergulir.
 
+- `Laporan — Modal Usaha — Mode Gelap` (`#170`) — `ba9ac583b80744fb8b316c3e7a50f98b`. Acuan untuk ringkasan modal kumulatif, ROI, dan grafik pertumbuhan kapital.
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`
