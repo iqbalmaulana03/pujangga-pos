@@ -188,6 +188,8 @@ Mode gelap mengikuti tema sistem Android dengan latar `#10161E`, kartu `#19232E`
 
 Pemilih rentang tanggal untuk Laporan dan Pengeluaran mengikuti [Pilih Rentang Tanggal — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=2f2b974093014371ab10222cfd6f426b) (#166).
 
+Panel **Kinerja Karyawan** pada issue `#171` mengikuti [Laporan — Kinerja Karyawan — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=bcacc0b50a2d4e72a2ea3076e1de664e). Di kedua tema, tampilkan biaya di bawah jumlah transaksi dan omzet tiap karyawan. Baris **Total** menjumlahkan transaksi dan omzet karyawan yang tampil.
+
 Panel **Rincian laba** (issue `#167`) memakai kartu `#19232E` dengan garis tepi `#6B8095`, judul ringkas 44px warna sekunder `#B4C2D1`, dua baris nominal (pengeluaran berformat negatif warna error `#FFB4C0`), dan tautan teks `Rincian Pengeluaran` warna primer `#9BB9FF`.
 
 - `Laporan — Rincian Laba — Mode Gelap`

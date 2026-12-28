@@ -302,6 +302,169 @@ void main() {
     expect(router.state.uri.path, AppRoutes.transaction);
   });
 
+  testWidgets('panel karyawan tetap terbuka saat tema sistem berubah', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    const longName = 'Ari Nugraha Pratama dengan nama panjang';
+    final router = await _openReport(
+      tester,
+      loadEmployees: (_) async => const [
+        EmployeeReportSummary(
+          employeeId: 1,
+          employeeName: longName,
+          revenue: 1200000,
+          transactionCount: 12,
+          compensation: 120000,
+          expense: 120000,
+        ),
+        EmployeeReportSummary(
+          employeeId: 2,
+          employeeName: 'Rina',
+          revenue: 300000,
+          transactionCount: 5,
+          compensation: 30000,
+          expense: 30000,
+        ),
+        EmployeeReportSummary(
+          employeeId: 3,
+          employeeName: 'Budi',
+          revenue: 0,
+          transactionCount: 0,
+          compensation: 50000,
+          expense: 50000,
+        ),
+      ],
+    );
+
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Mingguan');
+    final period = find.textContaining('Mingguan  ·');
+    expect(period, findsOneWidget);
+    expect(find.text(longName), findsNothing);
+    await _tap(tester, 'Kinerja Karyawan');
+    await tester.ensureVisible(find.text('Total'));
+    await tester.pumpAndSettle();
+    final providers = ProviderScope.containerOf(
+      tester.element(find.byType(LaporanPage)),
+    );
+
+    final staff = find.text('3 staf');
+    final header = find.widgetWithText(InkWell, 'Kinerja Karyawan');
+    final ari = find.text(
+      '12 transaksi · ${CurrencyFormatter.format(1200000)}\n'
+      '${CurrencyFormatter.format(120000)} biaya',
+    );
+    final rina = find.text(
+      '5 transaksi · ${CurrencyFormatter.format(300000)}\n'
+      '${CurrencyFormatter.format(30000)} biaya',
+    );
+    final budi = find.text(
+      '0 transaksi · ${CurrencyFormatter.format(0)}\n'
+      '${CurrencyFormatter.format(50000)} biaya',
+    );
+    final total = find.text(
+      '17 transaksi · ${CurrencyFormatter.format(1500000)}',
+    );
+    final labels = [
+      find.text('Kinerja Karyawan'),
+      staff,
+      find.text(longName),
+      ari,
+      rina,
+      budi,
+      find.text('Total'),
+      total,
+    ];
+
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final style = LaporanStyle.of(tester.element(staff));
+      expect(style.isDark, brightness == Brightness.dark);
+      expect(
+        providers.read(selectedReportPeriodProvider),
+        ReportPeriod.mingguan,
+      );
+      expect(router.state.uri.path, AppRoutes.reports);
+      expect(
+        find.descendant(of: header, matching: find.byIcon(Icons.expand_less)),
+        findsOneWidget,
+      );
+      for (final label in labels) {
+        _expectTextContrast(tester, label, style.surface);
+      }
+      expect(tester.getRect(total).right, tester.getRect(ari).right);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+    'panel dan pembatas karyawan tersembunyi tanpa data atau saat gagal',
+    (tester) async {
+      final platform = tester.platformDispatcher;
+      platform.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      final ranges = <(DateTime, DateTime)>[];
+      final completers = List.generate(
+        3,
+        (_) => Completer<List<EmployeeReportSummary>>(),
+      );
+      await _openReport(
+        tester,
+        loadEmployees: (range) {
+          ranges.add(range);
+          return completers[ranges.length - 1].future;
+        },
+      );
+      final dividerCount = tester
+          .widgetList<Divider>(find.byType(Divider))
+          .length;
+      final panel = find.text('Kinerja Karyawan');
+      expect(panel, findsNothing);
+      completers[0].complete(const [
+        EmployeeReportSummary(
+          employeeId: 1,
+          employeeName: 'Ari',
+          revenue: 0,
+          transactionCount: 0,
+          compensation: 0,
+          expense: 0,
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget);
+      expect(find.byType(Divider), findsNWidgets(dividerCount + 1));
+
+      await tester.tap(find.byTooltip('Pilih periode laporan'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Mingguan');
+      completers[1].complete([]);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(find.byType(Divider), findsNWidgets(dividerCount));
+
+      await tester.tap(find.byTooltip('Pilih periode laporan'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Bulanan');
+      completers[2].completeError(StateError('Laporan karyawan gagal'));
+      await tester.pumpAndSettle();
+      expect(ranges.toSet(), hasLength(3));
+      expect(panel, findsNothing);
+      expect(find.byType(Divider), findsNWidgets(dividerCount));
+      final error = find.text('Laporan karyawan gagal dimuat.');
+      await tester.scrollUntilVisible(error, 100);
+      expect(error.hitTestable(), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'tetap menampilkan pemilih periode saat memuat dan dapat mencoba lagi',
     (tester) async {
@@ -888,6 +1051,8 @@ Future<void> _tap(WidgetTester tester, String label) async {
 Future<GoRouter> _openReport(
   WidgetTester tester, {
   Future<SalesReportSnapshot> Function(ReportPeriod, ReportRange)? load,
+  Future<List<EmployeeReportSummary>> Function((DateTime, DateTime))?
+  loadEmployees,
   bool settle = true,
   bool hasEmployees = true,
 }) async {
@@ -951,17 +1116,19 @@ Future<GoRouter> _openReport(
           ),
         ),
         employeeReportProvider.overrideWith(
-          (_, _) async => [
-            if (hasEmployees)
-              const EmployeeReportSummary(
-                employeeId: 1,
-                employeeName: 'Ari',
-                revenue: 1200000,
-                transactionCount: 12,
-                compensation: 120000,
-                expense: 120000,
-              ),
-          ],
+          (_, range) async =>
+              loadEmployees?.call(range) ??
+              [
+                if (hasEmployees)
+                  const EmployeeReportSummary(
+                    employeeId: 1,
+                    employeeName: 'Ari',
+                    revenue: 1200000,
+                    transactionCount: 12,
+                    compensation: 120000,
+                    expense: 120000,
+                  ),
+              ],
         ),
       ],
       child: MaterialApp.router(

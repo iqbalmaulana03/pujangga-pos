@@ -8,6 +8,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../../../shared/widgets/pujangga_date_range_picker.dart';
 import '../../../pengeluaran/data/repositories/expense_repository.dart';
+import '../../domain/entities/employee_report_summary.dart';
 import '../../domain/entities/item_sales_summary.dart';
 import '../../domain/entities/report_period.dart';
 import '../../domain/entities/sales_report_snapshot.dart';
@@ -348,18 +349,7 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
                 _ReportTopic.employees,
                 'Kinerja Karyawan',
                 summary: '${staff.length} staf',
-                body: () => Column(
-                  children: [
-                    for (final employee in staff)
-                      _ValueRow(
-                        label: employee.employeeName,
-                        value:
-                            '${employee.transactionCount} transaksi · '
-                            '${CurrencyFormatter.format(employee.revenue)}\n'
-                            '${CurrencyFormatter.format(employee.expense)} biaya',
-                      ),
-                  ],
-                ),
+                body: () => _employeeDetails(staff),
               ),
             ],
           ],
@@ -370,6 +360,78 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
         const Text('Laporan karyawan gagal dimuat.'),
       ],
     ];
+  }
+
+  Widget _employeeDetails(List<EmployeeReportSummary> staff) {
+    final style = _style;
+    final divider = Divider(height: 1, thickness: 1, color: style.divider);
+    final totalTransactions = staff.fold<int>(
+      0,
+      (total, employee) => total + employee.transactionCount,
+    );
+    final totalRevenue = staff.fold<double>(
+      0,
+      (total, employee) => total + employee.revenue,
+    );
+
+    Widget row(
+      String label,
+      int transactions,
+      double revenue, {
+      double? expense,
+    }) {
+      final isTotal = expense == null;
+      final weight = isTotal ? FontWeight.w600 : FontWeight.w400;
+      final activity =
+          '${QuantityFormatter.format(transactions)} transaksi · '
+          '${CurrencyFormatter.format(revenue)}';
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(color: style.ink, fontWeight: weight),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: Text(
+                expense == null
+                    ? activity
+                    : '$activity\n${CurrencyFormatter.format(expense)} biaya',
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  color: isTotal ? style.ink : style.secondary,
+                  fontSize: 12,
+                  fontWeight: weight,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        divider,
+        for (final employee in staff) ...[
+          row(
+            employee.employeeName,
+            employee.transactionCount,
+            employee.revenue,
+            expense: employee.expense,
+          ),
+          divider,
+        ],
+        row('Total', totalTransactions, totalRevenue),
+      ],
+    );
   }
 
   Widget _transactionCard(SalesReportSnapshot snapshot) {
