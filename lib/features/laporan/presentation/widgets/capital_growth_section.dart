@@ -15,18 +15,14 @@ class CapitalGrowthSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final ink = dark ? colors.onSurface : LaporanStyle.ink;
-    final secondary = dark ? colors.onSurfaceVariant : LaporanStyle.secondary;
-    final accent = dark ? colors.primary : LaporanStyle.accent;
-    final outline = dark ? colors.outlineVariant : LaporanStyle.outline;
-    final inset = dark ? theme.scaffoldBackgroundColor : Colors.white;
-    final raised = dark
-        ? colors.surfaceContainerHighest
-        : const Color(0xFFF4F7F6);
-    final danger = dark ? colors.error : LaporanStyle.negative;
+    final style = LaporanStyle.of(context);
+    final ink = style.ink;
+    final secondary = style.secondary;
+    final accent = style.accent;
+    final outline = style.isDark ? style.divider : style.outline;
+    final inset = style.isDark ? style.background : style.surface;
+    final raised = style.surfaceRaised;
+    final danger = style.negative;
     final labelStyle = TextStyle(color: secondary, fontSize: 12);
     final capitalAsync = ref.watch(capitalMetricsProvider);
 
@@ -156,8 +152,8 @@ class CapitalGrowthSection extends ConsumerWidget {
                 accent: accent,
                 outline: outline,
                 axisColor: secondary,
-                tooltipBackground: dark ? raised : LaporanStyle.ink,
-                tooltipForeground: dark ? ink : Colors.white,
+                tooltipBackground: style.tooltipBackground,
+                tooltipForeground: style.tooltipText,
               ),
             ],
           ],
@@ -172,7 +168,7 @@ class CapitalGrowthSection extends ConsumerWidget {
       error: (_, _) => Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: dark ? colors.errorContainer : const Color(0xFFFFDAD6),
+          color: style.negativeBackground,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
