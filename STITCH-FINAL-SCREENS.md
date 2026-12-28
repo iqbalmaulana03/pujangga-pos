@@ -239,6 +239,10 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 - `Tambah Pengeluaran`
   - Screen ID: `ba07a54505bf424ba01b0adb920cead6`
   - Fungsi: form pencatatan biaya operasional harian
+- [Tambah Pengeluaran — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=ed9df09cdc17494db63483c653d7f2cd)
+  - Screen ID: `ed9df09cdc17494db63483c653d7f2cd`
+  - Fungsi: form mengikuti tema sistem Android dengan aksi simpan yang tetap terjangkau saat keyboard terbuka
+  - Terkait issue: `#173`
 
 ### Alur Pengaturan
 
