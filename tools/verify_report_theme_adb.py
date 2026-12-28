@@ -9,16 +9,17 @@ from datetime import datetime
 from pathlib import Path
 
 if len(sys.argv) not in (3, 4) or (
-    len(sys.argv) == 4 and sys.argv[3] not in ("trends", "items", "capital")
+    len(sys.argv) == 4 and sys.argv[3] not in ("trends", "items", "capital", "employees")
 ):
     raise SystemExit(
-        "Usage: python tools/verify_report_theme_adb.py DEVICE FLUTTER [trends|items|capital]"
+        "Usage: python tools/verify_report_theme_adb.py DEVICE FLUTTER "
+        "[trends|items|capital|employees]"
     )
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 serial, flutter = sys.argv[1:3]
 scenario = sys.argv[3] if len(sys.argv) == 4 else "summary"
-issue = {"summary": 165, "trends": 168, "items": 169, "capital": 170}[scenario]
+issue = {"summary": 165, "trends": 168, "items": 169, "capital": 170, "employees": 171}[scenario]
 root = Path(__file__).resolve().parents[1]
 output = root / ".dart_tool" / f"issue{issue}-adb"
 output.mkdir(parents=True, exist_ok=True)
@@ -171,6 +172,11 @@ if scenario == "capital":
         "capital-positive-light", "capital-positive-dark",
         "capital-positive-light-restored", "capital-negative-light",
         "capital-negative-dark", "capital-empty-dark", "capital-empty-light",
+    ]
+if scenario == "employees":
+    expected = [
+        "employees-light", "employees-dark", "employees-light-restored",
+        "employees-empty-light", "employees-empty-dark",
     ]
 if (
     exit_codes != [0] * len(modes)
