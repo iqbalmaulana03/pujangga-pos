@@ -145,6 +145,9 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
         label: const Text('Tambah Pengeluaran'),
       ),
       body: Column(
+        crossAxisAlignment: dark
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.center,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),

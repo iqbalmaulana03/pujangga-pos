@@ -127,6 +127,7 @@ class ExpenseRepository {
   }
 }
 
+// Tampilkan kegagalan segera agar pengguna dapat memilih Coba lagi.
 final expenseEntriesProvider = FutureProvider.autoDispose
     .family<List<Map<String, Object?>>, (DateTime, DateTime)>((ref, range) {
       ref.watch(datasetGenerationProvider);
@@ -134,7 +135,7 @@ final expenseEntriesProvider = FutureProvider.autoDispose
       return ref
           .watch(expenseRepositoryProvider)
           .getExpenses(range.$1, range.$2);
-    });
+    }, retry: (_, _) => null);
 
 final employeeSalaryForMonthProvider = FutureProvider.autoDispose
     .family<double?, (int, DateTime)>((ref, selection) {

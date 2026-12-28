@@ -161,6 +161,10 @@ void main() {
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       expect(isSelected('Bulan ini'), isTrue);
+      expect(
+        tester.getTopLeft(find.widgetWithText(ChoiceChip, 'Hari ini')).dx,
+        16,
+      );
       expect(textColor('Rp3.010.000'), AppTheme.darkScheme.error);
       expect(textColor('Rp3.000.000'), AppTheme.darkScheme.onSurface);
       expect(
@@ -246,7 +250,6 @@ void main() {
     var attempts = 0;
     await tester.pumpWidget(
       ProviderScope(
-        retry: (_, _) => null,
         overrides: [
           expenseEntriesProvider.overrideWith((ref, range) async {
             if (++attempts == 1) throw StateError('Gagal memuat pengeluaran');
