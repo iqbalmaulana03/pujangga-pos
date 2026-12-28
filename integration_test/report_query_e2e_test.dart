@@ -36,6 +36,7 @@ const _adbE2e = bool.fromEnvironment('PUJANGGA_REPORT_ADB_E2E');
 const _trendsE2e = bool.fromEnvironment('PUJANGGA_REPORT_TRENDS_E2E');
 const _itemsE2e = bool.fromEnvironment('PUJANGGA_REPORT_ITEMS_E2E');
 const _capitalE2e = bool.fromEnvironment('PUJANGGA_REPORT_CAPITAL_E2E');
+const _employeesE2e = bool.fromEnvironment('PUJANGGA_REPORT_EMPLOYEES_E2E');
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -240,7 +241,7 @@ void main() {
       Future<void> frame(String name, Brightness brightness) async {
         final reportPage = find.byType(LaporanPage);
         await tester.pumpAndSettle();
-        if (_trendsE2e || _itemsE2e || _capitalE2e) {
+        if (_trendsE2e || _itemsE2e || _capitalE2e || _employeesE2e) {
           expect(Theme.of(tester.element(reportPage)).brightness, brightness);
         }
         debugPrint(
@@ -296,6 +297,90 @@ void main() {
           if (Theme.of(tester.element(page)).brightness == brightness) return;
         }
         fail('ADB did not set Android to ${brightness.name}');
+      }
+
+      if (_employeesE2e) {
+        expect(_adbE2e, isTrue);
+        await selectPeriod(ReportPeriod.mingguan);
+        final report = await container.read(salesReportSnapshotProvider.future);
+        final employees = employeeReportProvider((
+          report.start,
+          report.endExclusive,
+        ));
+        await container.read(employees.future);
+        await tester.pumpAndSettle();
+
+        final topic = find.text('Kinerja Karyawan');
+        await tester.scrollUntilVisible(topic, 120, scrollable: reportScroll);
+        await tester.pumpAndSettle();
+        expect(find.text('2 staf'), findsOneWidget);
+        expect(find.text('Nama Historis'), findsNothing);
+        await tap(topic);
+        await Scrollable.ensureVisible(tester.element(topic), alignment: 0);
+        await tester.pumpAndSettle();
+
+        final page = tester.state(find.byType(LaporanPage));
+        final scroll = tester.state<ScrollableState>(reportScroll).position;
+        final offset = scroll.pixels;
+        final reportRoute = router.state.uri;
+        final total = find.text('Total');
+        for (final (brightness, name) in [
+          (Brightness.light, 'employees-light'),
+          (Brightness.dark, 'employees-dark'),
+          (Brightness.light, 'employees-light-restored'),
+        ]) {
+          await switchTheme(brightness);
+          expect(tester.state(find.byType(LaporanPage)), same(page));
+          expect(router.state.uri, reportRoute);
+          expect(scroll.pixels, closeTo(offset, .1));
+          expect(
+            container.read(selectedReportPeriodProvider),
+            ReportPeriod.mingguan,
+          );
+          for (final label in [
+            'Kinerja Karyawan',
+            '2 staf',
+            'Nama Historis',
+            'Tanpa Penjualan',
+            '2 transaksi · Rp35.000\nRp3.500 biaya',
+            '0 transaksi · Rp0\nRp4.000 biaya',
+            'Total',
+            '2 transaksi · Rp35.000',
+          ]) {
+            expect(
+              find.text(label).hitTestable(),
+              findsOneWidget,
+              reason: label,
+            );
+          }
+          expect(find.text('Nama saat ini'), findsNothing);
+          expect(
+            tester.getBottomRight(total).dy,
+            lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy),
+          );
+          await frame(name, brightness);
+        }
+
+        await db.transaction((txn) async {
+          await txn.update('sales_transactions', {'employee_id': null});
+          await txn.update('expenses', {'employee_id': null});
+          await txn.delete('employees');
+        });
+        container.invalidate(employees);
+        expect(await container.read(employees.future), isEmpty);
+        expect(report.hasTransactions, isTrue);
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.light, Brightness.dark]) {
+          await switchTheme(brightness);
+          expect(find.text('Modal Usaha').hitTestable(), findsOneWidget);
+          expect(topic, findsNothing);
+          expect(find.text('2 staf'), findsNothing);
+          expect(total, findsNothing);
+          await frame('employees-empty-${brightness.name}', brightness);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
       }
 
       if (_capitalE2e) {
