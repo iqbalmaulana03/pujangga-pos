@@ -8,16 +8,19 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "trends"):
+if len(sys.argv) not in (3, 4) or (
+    len(sys.argv) == 4 and sys.argv[3] not in ("trends", "items", "capital")
+):
     raise SystemExit(
-        "Usage: python tools/verify_report_theme_adb.py DEVICE FLUTTER [trends]"
+        "Usage: python tools/verify_report_theme_adb.py DEVICE FLUTTER [trends|items|capital]"
     )
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 serial, flutter = sys.argv[1:3]
-trends = len(sys.argv) == 4
+scenario = sys.argv[3] if len(sys.argv) == 4 else "summary"
+issue = {"summary": 165, "trends": 168, "items": 169, "capital": 170}[scenario]
 root = Path(__file__).resolve().parents[1]
-output = root / ".dart_tool" / ("issue168-adb" if trends else "issue165-adb")
+output = root / ".dart_tool" / f"issue{issue}-adb"
 output.mkdir(parents=True, exist_ok=True)
 package = "com.pujanggapos.pujangga_pos.pr94e2e"
 target = "integration_test/report_query_e2e_test.dart"
@@ -53,7 +56,8 @@ exit_codes = []
 try:
     shell("wm", "size", "720x1280")
     shell("wm", "density", "320")
-    for mode, dark in ([("no", False)] if trends else [("no", False), ("yes", True)]):
+    modes = [("no", False), ("yes", True)] if scenario == "summary" else [("no", False)]
+    for mode, dark in modes:
         shell("cmd", "uimode", "night", mode)
         env = dict(os.environ, PUJANGGA_REPORT_E2E="1")
         define = "true" if dark else "false"
@@ -70,8 +74,8 @@ try:
             "--dart-define=PUJANGGA_REPORT_ADB_E2E=true",
             "--dart-define=PUJANGGA_REPORT_DARK_E2E=" + define,
         ]
-        if trends:
-            command.append("--dart-define=PUJANGGA_REPORT_TRENDS_E2E=true")
+        if scenario != "summary":
+            command.append(f"--dart-define=PUJANGGA_REPORT_{scenario.upper()}_E2E=true")
         log_path = output / ("test-dark.log" if dark else "test-light.log")
         with subprocess.Popen(
             command,
@@ -87,8 +91,8 @@ try:
                 print(line, end="", flush=True)
                 log.write(line)
                 log.flush()
-                switch = re.search(r"E2E168_SET_NIGHT:(dark|light)", line)
-                if trends and switch:
+                switch = re.search(r"E2E_REPORT_SET_NIGHT:(dark|light)", line)
+                if scenario != "summary" and switch:
                     expected_theme = switch[1]
                     shell("cmd", "uimode", "night", "yes" if expected_theme == "dark" else "no")
                 theme = re.search(r"E2E165_THEME:(dark|light)", line)
@@ -152,14 +156,24 @@ expected = [
     "01-report-closed-dark",
     "02-report-open-dark",
 ]
-issue = 168 if trends else 165
-if trends:
+if scenario == "trends":
     expected = [
         "trend-light", "trend-dark", "comparison-dark", "comparison-light",
         "no-payments-light", "no-payments-dark",
     ]
+if scenario == "items":
+    expected = [
+        "items-light", "items-dark", "items-light-restored",
+        "items-empty-light", "items-empty-dark",
+    ]
+if scenario == "capital":
+    expected = [
+        "capital-positive-light", "capital-positive-dark",
+        "capital-positive-light-restored", "capital-negative-light",
+        "capital-negative-dark", "capital-empty-dark", "capital-empty-light",
+    ]
 if (
-    exit_codes != ([0] if trends else [0, 0])
+    exit_codes != [0] * len(modes)
     or captured != expected
     or not before_packages.issubset(after_packages)
     or installed(package)

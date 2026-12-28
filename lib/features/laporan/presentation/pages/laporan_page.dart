@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/quantity_formatter.dart';
 import '../../../../shared/widgets/pujangga_date_range_picker.dart';
@@ -226,7 +227,9 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             .toList()
           ..sort((first, second) => second.value.compareTo(first.value));
     final leadingPayment = paymentOrder.firstOrNull;
-    final roi = capital?.roiPercentage.toStringAsFixed(1).replaceAll('.', ',');
+    final roi = capital != null && capital.initialCapital > 0
+        ? capital.roiPercentage
+        : null;
 
     return [
       _transactionCard(snapshot),
@@ -340,7 +343,12 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             _topic(
               _ReportTopic.capital,
               'Modal Usaha',
-              summary: roi == null ? null : 'ROI $roi%',
+              summary: roi == null
+                  ? null
+                  : 'ROI ${roi.toStringAsFixed(1).replaceAll('.', ',')}%',
+              summaryColor: roi != null && roi < 0
+                  ? style.negative
+                  : style.accent,
               body: () => const CapitalGrowthSection(),
             ),
             if (staff.isNotEmpty) ...[
@@ -672,20 +680,24 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
     String title, {
     required String? summary,
     required Widget Function() body,
+    Color? summaryColor,
   }) {
     final expanded = _openTopic == topic;
+    final isCapital = topic == _ReportTopic.capital;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Disclosure(
           title: title,
           summary: summary,
+          summaryColor: summaryColor,
           expanded: expanded,
           onTap: () => setState(() => _openTopic = expanded ? null : topic),
         ),
+        if (isCapital && expanded) const _TopicDivider(),
         if (expanded)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: EdgeInsets.fromLTRB(12, isCapital ? 8 : 0, 12, 12),
             child: body(),
           ),
       ],
@@ -696,30 +708,45 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
     SalesReportSnapshot snapshot,
     List<ItemSalesSummary> items,
   ) {
+    final style = _style;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const _TopicDivider(),
+        const SizedBox(height: 8),
         const _SectionTitle('Item Terlaris'),
         for (final (index, item) in items.indexed)
-          _ValueRow(
-            label: '${index + 1}. ${item.itemName}',
+          _RankedItemRow(
+            rank: index + 1,
+            name: item.itemName,
             value: '${QuantityFormatter.format(item.quantitySold)} terjual',
+            valueColor: style.secondary,
           ),
         if (items.isEmpty)
-          const Text('Belum ada item terjual pada periode ini.'),
+          Text(
+            'Belum ada item terjual pada periode ini.',
+            style: TextStyle(color: style.secondary),
+          ),
         const SizedBox(height: 12),
-        const _SectionTitle('Item Margin Tertinggi'),
+        const _TopicDivider(),
+        const SizedBox(height: 12),
+        const _SectionTitle('Produk Margin Tertinggi'),
         for (final (index, item) in snapshot.topMarginItems.indexed)
-          _ValueRow(
-            label: '${index + 1}. ${item.name}',
-            value: '${item.marginPercent.toStringAsFixed(1)}%',
+          _RankedItemRow(
+            rank: index + 1,
+            name: item.name,
+            value: 'Margin ${item.marginPercent.toStringAsFixed(1)}%',
+            valueColor: style.accent,
           ),
         if (snapshot.topMarginItems.isEmpty)
-          const Text('Belum ada item dengan data margin.'),
-        if (!snapshot.catalogMarginIsComplete)
-          const Text(
-            'Sebagian item katalog belum memiliki harga modal atau biaya dasar.',
+          Text(
+            'Belum ada item dengan data margin.',
+            style: TextStyle(color: style.secondary),
           ),
+        if (!snapshot.catalogMarginIsComplete) ...[
+          const SizedBox(height: 8),
+          const _MissingCatalogCostNotice(),
+        ],
       ],
     );
   }
@@ -776,11 +803,13 @@ class _Disclosure extends StatelessWidget {
     required this.expanded,
     required this.onTap,
     this.summary,
+    this.summaryColor,
     this.compact = false,
   });
 
   final String title;
   final String? summary;
+  final Color? summaryColor;
   final bool expanded;
   final bool compact;
   final VoidCallback onTap;
@@ -824,7 +853,10 @@ class _Disclosure extends StatelessWidget {
                     child: Text(
                       caption,
                       textAlign: TextAlign.end,
-                      style: TextStyle(color: style.secondary, fontSize: 12),
+                      style: TextStyle(
+                        color: summaryColor ?? style.secondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],
@@ -1011,6 +1043,109 @@ class _ProfitDetailRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RankedItemRow extends StatelessWidget {
+  const _RankedItemRow({
+    required this.rank,
+    required this.name,
+    required this.value,
+    required this.valueColor,
+  });
+
+  final int rank;
+  final String name;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = LaporanStyle.of(context);
+    final isFirst = rank == 1;
+    return Column(
+      children: [
+        if (!isFirst) const _TopicDivider(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: isFirst ? style.selection : style.surfaceRaised,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 20,
+                    minHeight: 20,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        '$rank',
+                        style: TextStyle(
+                          color: isFirst ? style.onSelection : style.secondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(flex: 5, child: Text(name)),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    color: valueColor,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MissingCatalogCostNotice extends StatelessWidget {
+  const _MissingCatalogCostNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors =
+        theme.extension<AppSemanticColors>() ??
+        (theme.brightness == Brightness.dark
+            ? AppSemanticColors.dark
+            : AppSemanticColors.light);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.warning.background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Text(
+          'Sebagian item katalog belum memiliki harga modal atau biaya dasar.',
+          style: TextStyle(color: colors.warning.foreground),
+        ),
+      ),
     );
   }
 }

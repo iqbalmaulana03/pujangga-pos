@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
@@ -88,10 +89,14 @@ void main() {
       await _tap(tester, 'Item & Margin');
       expect(find.text('Tren Omzet'), findsNothing);
       expect(find.text('Perbandingan Transaksi'), findsNothing);
-      expect(find.text('Margin Kotor'), findsOneWidget);
-      expect(find.text('1. Item yang paling banyak terjual'), findsOneWidget);
-      expect(find.text('1. Item dengan margin terbesar'), findsOneWidget);
+      expect(find.text('Item yang paling banyak terjual'), findsOneWidget);
+      expect(find.text('Item dengan margin terbesar'), findsOneWidget);
+      final grossMargin = find.text('Margin Kotor');
+      await tester.scrollUntilVisible(grossMargin, -120);
+      await tester.pumpAndSettle();
+      expect(grossMargin, findsOneWidget);
 
+      await tester.scrollUntilVisible(find.text('Modal Usaha'), 120);
       await _tap(tester, 'Modal Usaha');
       expect(find.text('Item Terlaris'), findsNothing);
       expect(find.text('Kumulatif'), findsOneWidget);
@@ -107,6 +112,171 @@ void main() {
 
       await _tap(tester, 'Kinerja Karyawan');
       expect(find.text('Ari'), findsNothing);
+    },
+  );
+
+  testWidgets('Modal Usaha mengikuti tema sistem saat topik tetap terbuka', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.light;
+    addTearDown(
+      tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+    );
+    await _openReport(tester);
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Mingguan');
+    await _tap(tester, 'Modal Usaha');
+    await tester.ensureVisible(find.byType(LineChart));
+    await tester.pumpAndSettle();
+
+    final section = find.text('Ringkasan Modal');
+    final chart = find.byType(LineChart);
+    final container = ProviderScope.containerOf(tester.element(chart));
+    expect(find.text('ROI 24,0%'), findsOneWidget);
+    expect(find.text('24,0%'), findsOneWidget);
+    expect(find.text('+${CurrencyFormatter.format(240000)}'), findsOneWidget);
+    expect(find.text('Awal'), findsOneWidget);
+    expect(find.text('Skrg'), findsOneWidget);
+    expect(tester.widget<LineChart>(chart).data.lineBarsData.single.spots, [
+      const FlSpot(0, 1000000),
+      const FlSpot(1, 1240000),
+      const FlSpot(2, 1240000),
+    ]);
+    final lightAccent = tester
+        .widget<LineChart>(chart)
+        .data
+        .lineBarsData
+        .single
+        .color;
+    final originalPosition = tester.getTopLeft(section);
+
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.dark;
+    await tester.pumpAndSettle();
+    final dark = AppTheme.darkScheme;
+    expect(container.read(selectedReportPeriodProvider), ReportPeriod.mingguan);
+    expect(tester.getTopLeft(section), originalPosition);
+    expect(tester.widget<Text>(section).style?.color, dark.onSurfaceVariant);
+    expect(
+      tester.widget<Text>(find.text('ROI 24,0%')).style?.color,
+      dark.primary,
+    );
+    final chartData = tester.widget<LineChart>(chart).data;
+    final line = chartData.lineBarsData.single;
+    expect(line.color, dark.primary);
+    final tooltip = chartData.lineTouchData.touchTooltipData;
+    expect(
+      tooltip.getTooltipColor(LineBarSpot(line, 0, line.spots.last)),
+      dark.surfaceContainerHighest,
+    );
+    final tooltipItem = tooltip.getTooltipItems([
+      LineBarSpot(line, 0, line.spots.last),
+    ]).single!;
+    expect(tooltipItem.text, CurrencyFormatter.format(1240000));
+    expect(tooltipItem.textStyle.fontFamily, 'Geist');
+    expect(tooltipItem.textStyle.fontSize, 12);
+
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.light;
+    await tester.pumpAndSettle();
+    expect(container.read(selectedReportPeriodProvider), ReportPeriod.mingguan);
+    expect(tester.getTopLeft(section), originalPosition);
+    expect(
+      tester.widget<LineChart>(chart).data.lineBarsData.single.color,
+      lightAccent,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Modal Usaha menampilkan kerugian dan grafik di bawah nol', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.dark;
+    addTearDown(
+      tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+    );
+    await _openReport(
+      tester,
+      loadCapital: () async => const CapitalMetrics(
+        initialCapital: 1000000,
+        currentCash: -500000,
+        currentStockValue: 0,
+        historicalCapitals: [-200000, -300000],
+      ),
+    );
+    await _tap(tester, 'Modal Usaha');
+    expect(find.text('ROI -150,0%'), findsOneWidget);
+    expect(find.text('-150,0%'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('-150,0%')).style?.color,
+      AppTheme.darkScheme.error,
+    );
+    expect(find.text(CurrencyFormatter.format(-1500000)), findsOneWidget);
+    expect(find.text(CurrencyFormatter.format(-500000)), findsOneWidget);
+    final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(chart.minY, lessThan(-500000));
+    expect(chart.maxY, greaterThan(-200000));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Modal Usaha membedakan data kosong dan ROI tanpa modal tercatat',
+    (tester) async {
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: 0,
+          currentStockValue: 0,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsOneWidget);
+      expect(find.text('ROI 0,0%'), findsNothing);
+      expect(find.byType(LineChart), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: 500000,
+          currentStockValue: 0,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsNothing);
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('Skrg'), findsOneWidget);
+      final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+      expect(chart.lineBarsData.single.spots, [const FlSpot(0, 500000)]);
+      expect(chart.minY, lessThan(500000));
+      expect(chart.maxY, greaterThan(500000));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Modal Usaha tetap tampil saat saldo kas dan stok saling meniadakan',
+    (tester) async {
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: -500000,
+          currentStockValue: 500000,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsNothing);
+      expect(find.text('Nilai Modal Saat Ini (Kas + Stok)'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
+      final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+      expect(chart.lineBarsData.single.spots, [const FlSpot(0, 0)]);
+      expect(tester.takeException(), isNull);
     },
   );
 
@@ -565,6 +735,156 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Item & Margin mempertahankan panel dan kontras saat tema berubah',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.light;
+      var loads = 0;
+      await _openReport(
+        tester,
+        load: (period, range) async {
+          loads++;
+          return _snapshot(period, range, catalogComplete: false);
+        },
+      );
+      await tester.tap(find.byTooltip('Pilih periode laporan'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Mingguan');
+      await _tap(tester, 'Item & Margin');
+      final topSeller = find.text('Item yang paling banyak terjual');
+      final secondSeller = find.text('Item dengan omzet terbesar');
+      final saleHeading = find.text('Item Terlaris');
+      final marginHeading = find.text('Produk Margin Tertinggi');
+      await tester.ensureVisible(topSeller);
+      await tester.pumpAndSettle();
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(LaporanPage),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final offset = scroll.position.pixels;
+      final initialLoads = loads;
+
+      for (final brightness in [
+        Brightness.light,
+        Brightness.dark,
+        Brightness.light,
+      ]) {
+        platform.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+        final dark = brightness == Brightness.dark;
+        final surface = dark ? const Color(0xFF19232E) : Colors.white;
+        expect(scroll.position.pixels, closeTo(offset, .1));
+        expect(saleHeading, findsOneWidget);
+        expect(marginHeading, findsOneWidget);
+        expect(
+          tester.getTopLeft(topSeller).dy,
+          lessThan(tester.getTopLeft(secondSeller).dy),
+        );
+        expect(
+          tester.getSize(topSeller).height,
+          greaterThan(tester.getSize(find.text('8,5 terjual')).height),
+        );
+        expect(
+          tester.getTopLeft(find.text('Margin 70.0%')).dy,
+          lessThan(tester.getTopLeft(find.text('Margin 62.5%')).dy),
+        );
+        expect(
+          _expectCardTextContrast(tester, '8,5 terjual', surface),
+          dark ? const Color(0xFFB4C2D1) : const Color(0xFF434654),
+        );
+        expect(
+          _expectCardTextContrast(tester, 'Margin 70.0%', surface),
+          dark ? const Color(0xFF9BB9FF) : const Color(0xFF003FB0),
+        );
+        _expectCardTextContrast(
+          tester,
+          'Item yang paling banyak terjual',
+          surface,
+        );
+        for (final badge in find.text('1').evaluate()) {
+          _expectDecoratedTextContrast(
+            badge,
+            dark ? const Color(0xFF263C63) : const Color(0xFFDBE1FF),
+            dark ? const Color(0xFFBED1FF) : const Color(0xFF003FB0),
+          );
+        }
+        final secondRanks = find.text('2');
+        expect(find.text('1'), findsNWidgets(2));
+        expect(secondRanks, findsNWidgets(2));
+        for (final badge in secondRanks.evaluate()) {
+          _expectDecoratedTextContrast(
+            badge,
+            dark ? const Color(0xFF202D3A) : const Color(0xFFF3F6F5),
+            dark ? const Color(0xFFB4C2D1) : const Color(0xFF434654),
+          );
+        }
+        final warning = dark
+            ? AppSemanticColors.dark.warning
+            : AppSemanticColors.light.warning;
+        _expectDecoratedTextContrast(
+          tester.element(find.text(_missingCatalogCost)),
+          warning.background,
+          warning.foreground,
+        );
+        expect(find.text('Rincian Pengeluaran'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+      expect(loads, initialLoads);
+      scroll.position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.text('Mingguan  ·  30 Nov–6 Des 2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Item & Margin menampilkan keadaan kosong dan status modal katalog',
+    (tester) async {
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await _openReport(
+        tester,
+        load: (period, range) async => _snapshot(
+          period,
+          range,
+          count: 0,
+          complete: false,
+          catalogComplete: period == ReportPeriod.mingguan,
+          hasItems: false,
+          hasMarginItems: false,
+        ),
+      );
+      const noSales = 'Belum ada item terjual pada periode ini.';
+      const noMargin = 'Belum ada item dengan data margin.';
+      await tester.scrollUntilVisible(find.text('Item & Margin'), 120);
+      await _tap(tester, 'Item & Margin');
+      for (final label in [noSales, noMargin]) {
+        _expectCardTextContrast(tester, label, const Color(0xFF19232E));
+      }
+      final warning = AppSemanticColors.dark.warning;
+      _expectDecoratedTextContrast(
+        tester.element(find.text(_missingCatalogCost)),
+        warning.background,
+        warning.foreground,
+      );
+      final periodPicker = find.byTooltip('Pilih periode laporan');
+      await tester.scrollUntilVisible(periodPicker, -120);
+      await tester.pumpAndSettle();
+      await tester.tap(periodPicker);
+      await tester.pumpAndSettle();
+      await _tap(tester, 'Mingguan');
+      await tester.scrollUntilVisible(find.text(noMargin), 120);
+      expect(find.text(noSales), findsOneWidget);
+      expect(find.text(noMargin), findsOneWidget);
+      expect(find.text(_missingCatalogCost), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('grafik penjualan dan pembayaran mengikuti tema sistem', (
     tester,
   ) async {
@@ -1003,6 +1323,22 @@ void main() {
   });
 }
 
+const _missingCatalogCost =
+    'Sebagian item katalog belum memiliki harga modal atau biaya dasar.';
+
+void _expectDecoratedTextContrast(
+  Element element,
+  Color background,
+  Color foreground,
+) {
+  final decoration =
+      element.findAncestorWidgetOfExactType<DecoratedBox>()!.decoration
+          as BoxDecoration;
+  expect(decoration.color, background);
+  expect((element.widget as Text).style?.color, foreground);
+  _expectContrast(foreground, background);
+}
+
 Color _expectCardTextContrast(
   WidgetTester tester,
   String label,
@@ -1055,6 +1391,7 @@ Future<GoRouter> _openReport(
   loadEmployees,
   bool settle = true,
   bool hasEmployees = true,
+  Future<CapitalMetrics> Function()? loadCapital,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 640);
@@ -1108,12 +1445,16 @@ Future<GoRouter> _openReport(
           return load?.call(period, range) ?? _snapshot(period, range);
         }),
         capitalMetricsProvider.overrideWith(
-          (_) async => const CapitalMetrics(
-            initialCapital: 1000000,
-            currentCash: 840000,
-            currentStockValue: 400000,
-            historicalCapitals: [1000000, 1240000],
-          ),
+          (_) =>
+              loadCapital?.call() ??
+              Future.value(
+                const CapitalMetrics(
+                  initialCapital: 1000000,
+                  currentCash: 840000,
+                  currentStockValue: 400000,
+                  historicalCapitals: [1000000, 1240000],
+                ),
+              ),
         ),
         employeeReportProvider.overrideWith(
           (_, range) async =>
@@ -1148,6 +1489,9 @@ SalesReportSnapshot _snapshot(
   ReportRange range, {
   int count = 128,
   bool complete = true,
+  bool? catalogComplete,
+  bool hasItems = true,
+  bool hasMarginItems = true,
   double expenses = 1500000,
   Map<String, double> payments = const {
     'Tunai': .45,
@@ -1161,21 +1505,23 @@ SalesReportSnapshot _snapshot(
   revenue: count == 0 ? 0 : 12480000,
   transactionCount: count,
   topPaymentMethod: 'QRIS',
-  itemSummaries: const [
-    ItemSalesSummary(
-      itemId: '1',
-      itemName: 'Item dengan omzet terbesar',
-      itemType: 'barang',
-      quantitySold: 8,
-      totalSales: 2000000,
-    ),
-    ItemSalesSummary(
-      itemId: '2',
-      itemName: 'Item yang paling banyak terjual',
-      itemType: 'jasa',
-      quantitySold: 64,
-      totalSales: 1500000,
-    ),
+  itemSummaries: [
+    if (hasItems) ...const [
+      ItemSalesSummary(
+        itemId: '1',
+        itemName: 'Item dengan omzet terbesar',
+        itemType: 'barang',
+        quantitySold: 8.5,
+        totalSales: 2000000,
+      ),
+      ItemSalesSummary(
+        itemId: '2',
+        itemName: 'Item yang paling banyak terjual',
+        itemType: 'jasa',
+        quantitySold: 64,
+        totalSales: 1500000,
+      ),
+    ],
   ],
   paymentMethodBreakdown: payments,
   salesTrend: const [
@@ -1206,13 +1552,21 @@ SalesReportSnapshot _snapshot(
   totalExpenses: expenses,
   commissionExpenses: 200000,
   marginIsComplete: complete,
-  catalogMarginIsComplete: complete,
-  topMarginItems: const [
-    MarginItemSummary(
-      name: 'Item dengan margin terbesar',
-      itemType: 'barang',
-      marginPercent: 70,
-      sellingPrice: 250000,
-    ),
+  catalogMarginIsComplete: catalogComplete ?? complete,
+  topMarginItems: [
+    if (hasMarginItems) ...const [
+      MarginItemSummary(
+        name: 'Item dengan margin terbesar',
+        itemType: 'barang',
+        marginPercent: 70,
+        sellingPrice: 250000,
+      ),
+      MarginItemSummary(
+        name: 'Paket Cuci dan Blow',
+        itemType: 'jasa',
+        marginPercent: 62.5,
+        sellingPrice: 80000,
+      ),
+    ],
   ],
 );
