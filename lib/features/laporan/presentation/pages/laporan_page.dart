@@ -226,7 +226,9 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             .toList()
           ..sort((first, second) => second.value.compareTo(first.value));
     final leadingPayment = paymentOrder.firstOrNull;
-    final roi = capital?.roiPercentage.toStringAsFixed(1).replaceAll('.', ',');
+    final roi = capital != null && capital.initialCapital > 0
+        ? capital.roiPercentage
+        : null;
 
     return [
       _transactionCard(snapshot),
@@ -340,7 +342,12 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
             _topic(
               _ReportTopic.capital,
               'Modal Usaha',
-              summary: roi == null ? null : 'ROI $roi%',
+              summary: roi == null
+                  ? null
+                  : 'ROI ${roi.toStringAsFixed(1).replaceAll('.', ',')}%',
+              summaryColor: roi != null && roi < 0
+                  ? style.negative
+                  : style.accent,
               body: () => const CapitalGrowthSection(),
             ),
             if (staff.isNotEmpty) ...[
@@ -611,20 +618,24 @@ class _LaporanPageState extends ConsumerState<LaporanPage> {
     String title, {
     required String? summary,
     required Widget Function() body,
+    Color? summaryColor,
   }) {
     final expanded = _openTopic == topic;
+    final isCapital = topic == _ReportTopic.capital;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Disclosure(
           title: title,
           summary: summary,
+          summaryColor: summaryColor,
           expanded: expanded,
           onTap: () => setState(() => _openTopic = expanded ? null : topic),
         ),
+        if (isCapital && expanded) const _TopicDivider(),
         if (expanded)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            padding: EdgeInsets.fromLTRB(12, isCapital ? 8 : 0, 12, 12),
             child: body(),
           ),
       ],
@@ -730,11 +741,13 @@ class _Disclosure extends StatelessWidget {
     required this.expanded,
     required this.onTap,
     this.summary,
+    this.summaryColor,
     this.compact = false,
   });
 
   final String title;
   final String? summary;
+  final Color? summaryColor;
   final bool expanded;
   final bool compact;
   final VoidCallback onTap;
@@ -778,7 +791,10 @@ class _Disclosure extends StatelessWidget {
                     child: Text(
                       caption,
                       textAlign: TextAlign.end,
-                      style: TextStyle(color: style.secondary, fontSize: 12),
+                      style: TextStyle(
+                        color: summaryColor ?? style.secondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
                 ],

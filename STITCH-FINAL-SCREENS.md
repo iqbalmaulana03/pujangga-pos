@@ -199,6 +199,8 @@ Panel grafik dan metode pembayaran pada issue `#168` mengikuti [Laporan — Tren
 
 Untuk issue `#169`, panel Item & Margin mengikuti [Laporan — Item & Margin — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=3240a6b447b14fda9571692b5bc3edf2).
 
+Ringkasan modal kumulatif, ROI, dan grafik pertumbuhan kapital pada issue `#170` mengikuti [Laporan — Modal Usaha — Mode Gelap](https://stitch.withgoogle.com/projects/11724726635590005418?screen=ba9ac583b80744fb8b316c3e7a50f98b).
+
 ### Alur Riwayat Transaksi
 
 - `Riwayat Transaksi — Daftar`

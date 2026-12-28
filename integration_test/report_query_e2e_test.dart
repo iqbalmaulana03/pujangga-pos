@@ -35,6 +35,7 @@ const _darkE2e = bool.fromEnvironment('PUJANGGA_REPORT_DARK_E2E');
 const _adbE2e = bool.fromEnvironment('PUJANGGA_REPORT_ADB_E2E');
 const _trendsE2e = bool.fromEnvironment('PUJANGGA_REPORT_TRENDS_E2E');
 const _itemsE2e = bool.fromEnvironment('PUJANGGA_REPORT_ITEMS_E2E');
+const _capitalE2e = bool.fromEnvironment('PUJANGGA_REPORT_CAPITAL_E2E');
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -77,6 +78,16 @@ void main() {
         'created_at': stamp,
         'updated_at': stamp,
       });
+      if (_capitalE2e) {
+        for (final (daysAgo, amount) in [(3, 80000), (2, 90000), (1, 100000)]) {
+          batch.insert('capital_history', {
+            'amount': amount,
+            'created_at': today
+                .subtract(Duration(days: daysAgo))
+                .toIso8601String(),
+          });
+        }
+      }
       for (final (id, name, price, cost) in [
         (1, 'Kopi Uji', 5000, 1500),
         (2, 'Paket Uji', 25000, 8000),
@@ -174,14 +185,16 @@ void main() {
           'updated_at': stamp,
         });
       }
-      batch.insert('expenses', {
-        'amount': 99999,
-        'category': 'Operasional',
-        'notes': 'Biaya di luar periode',
-        'expense_date': DateTime(today.year - 1, 1).toIso8601String(),
-        'created_at': stamp,
-        'updated_at': stamp,
-      });
+      if (!_capitalE2e) {
+        batch.insert('expenses', {
+          'amount': 99999,
+          'category': 'Operasional',
+          'notes': 'Biaya di luar periode',
+          'expense_date': DateTime(today.year - 1, 1).toIso8601String(),
+          'created_at': stamp,
+          'updated_at': stamp,
+        });
+      }
       await batch.commit(noResult: true);
 
       final container = ProviderContainer(
@@ -227,7 +240,7 @@ void main() {
       Future<void> frame(String name, Brightness brightness) async {
         final reportPage = find.byType(LaporanPage);
         await tester.pumpAndSettle();
-        if (_trendsE2e || _itemsE2e) {
+        if (_trendsE2e || _itemsE2e || _capitalE2e) {
           expect(Theme.of(tester.element(reportPage)).brightness, brightness);
         }
         debugPrint(
@@ -283,6 +296,156 @@ void main() {
           if (Theme.of(tester.element(page)).brightness == brightness) return;
         }
         fail('ADB did not set Android to ${brightness.name}');
+      }
+
+      if (_capitalE2e) {
+        expect(_adbE2e, isTrue);
+        await selectPeriod(ReportPeriod.mingguan);
+        await container.read(salesReportSnapshotProvider.future);
+        await tester.pumpAndSettle();
+        final topic = find.text('Modal Usaha');
+        await tester.scrollUntilVisible(topic, 120, scrollable: reportScroll);
+        await tap(topic);
+
+        final chart = find.byType(LineChart);
+        final scroll = tester.state<ScrollableState>(reportScroll).position;
+        final page = tester.state(find.byType(LaporanPage));
+        final navigation = find.byType(NavigationBar);
+
+        Future<void> checkValues({
+          required String roi,
+          required String growth,
+          required String current,
+          required double last,
+        }) async {
+          await Scrollable.ensureVisible(tester.element(topic), alignment: 0);
+          await tester.pumpAndSettle();
+          for (final label in [
+            'ROI $roi',
+            'Kumulatif',
+            'Pengembalian Modal (ROI)',
+            roi,
+            'Pertumbuhan Kapital',
+            growth,
+            'Modal Tercatat',
+            'Rp100.000',
+            'Nilai Modal Saat Ini (Kas + Stok)',
+            current,
+            'Riwayat Pertumbuhan Kapital',
+            'Awal',
+            'Skrg',
+          ]) {
+            expect(
+              find.text(label).hitTestable(),
+              findsOneWidget,
+              reason: label,
+            );
+          }
+          final bounds = tester.getRect(chart);
+          expect(bounds.bottom, lessThan(tester.getTopLeft(navigation).dy));
+          expect(bounds.left, greaterThanOrEqualTo(0));
+          expect(bounds.right, lessThanOrEqualTo(360));
+          final data = tester.widget<LineChart>(chart).data;
+          final line = data.lineBarsData.single;
+          expect(line.spots.map((spot) => spot.y), [
+            80000,
+            90000,
+            100000,
+            last,
+          ]);
+          expect(data.minY, lessThan(last));
+          expect(data.maxY, greaterThan(last));
+          final tooltip = data.lineTouchData.touchTooltipData.getTooltipItems([
+            LineBarSpot(line, 0, line.spots.last),
+          ]).single!;
+          expect(tooltip.text, current);
+          expect(tooltip.textStyle.fontFamily, 'Geist');
+          expect(tooltip.textStyle.fontSize, 12);
+        }
+
+        await checkValues(
+          roi: '16,5%',
+          growth: '+Rp16.500',
+          current: 'Rp116.500',
+          last: 116500,
+        );
+        final offset = scroll.pixels;
+        for (final (brightness, name) in [
+          (Brightness.light, 'capital-positive-light'),
+          (Brightness.dark, 'capital-positive-dark'),
+          (Brightness.light, 'capital-positive-light-restored'),
+        ]) {
+          await switchTheme(brightness);
+          expect(tester.state(find.byType(LaporanPage)), same(page));
+          expect(scroll.pixels, closeTo(offset, .1));
+          expect(
+            container.read(selectedReportPeriodProvider),
+            ReportPeriod.mingguan,
+          );
+          await checkValues(
+            roi: '16,5%',
+            growth: '+Rp16.500',
+            current: 'Rp116.500',
+            last: 116500,
+          );
+          await frame(name, brightness);
+        }
+
+        await db.insert('expenses', {
+          'amount': 130000,
+          'category': 'Operasional',
+          'notes': 'Biaya uji modal',
+          'expense_date': stamp,
+          'created_at': stamp,
+          'updated_at': stamp,
+        });
+        container.invalidate(capitalMetricsProvider);
+        await container.read(capitalMetricsProvider.future);
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.light, Brightness.dark]) {
+          await switchTheme(brightness);
+          await checkValues(
+            roi: '-113,5%',
+            growth: CurrencyFormatter.format(-113500),
+            current: CurrencyFormatter.format(-13500),
+            last: -13500,
+          );
+          await frame('capital-negative-${brightness.name}', brightness);
+        }
+
+        await db.transaction((txn) async {
+          for (final table in [
+            'sales_transaction_items',
+            'sales_transactions',
+            'expenses',
+            'capital_history',
+            'items',
+          ]) {
+            await txn.delete(table);
+          }
+          await txn.update('business_profile', {'modal_awal_usaha': 0});
+        });
+        container.invalidate(salesReportSnapshotByPeriodProvider);
+        container.invalidate(employeeReportProvider);
+        container.invalidate(capitalMetricsProvider);
+        final emptyReport = await container.read(
+          salesReportSnapshotProvider.future,
+        );
+        expect(emptyReport.hasTransactions, isFalse);
+        await container.read(capitalMetricsProvider.future);
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.dark, Brightness.light]) {
+          await switchTheme(brightness);
+          final empty = find.text('Belum ada data modal');
+          await tester.ensureVisible(empty);
+          await tester.pumpAndSettle();
+          expect(empty.hitTestable(), findsOneWidget);
+          expect(find.text('ROI 0,0%'), findsNothing);
+          expect(chart, findsNothing);
+          await frame('capital-empty-${brightness.name}', brightness);
+        }
+        expect(tester.takeException(), isNull);
+        return;
       }
 
       if (_itemsE2e) {

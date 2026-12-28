@@ -115,6 +115,171 @@ void main() {
     },
   );
 
+  testWidgets('Modal Usaha mengikuti tema sistem saat topik tetap terbuka', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.light;
+    addTearDown(
+      tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+    );
+    await _openReport(tester);
+    await tester.tap(find.byTooltip('Pilih periode laporan'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Mingguan');
+    await _tap(tester, 'Modal Usaha');
+    await tester.ensureVisible(find.byType(LineChart));
+    await tester.pumpAndSettle();
+
+    final section = find.text('Ringkasan Modal');
+    final chart = find.byType(LineChart);
+    final container = ProviderScope.containerOf(tester.element(chart));
+    expect(find.text('ROI 24,0%'), findsOneWidget);
+    expect(find.text('24,0%'), findsOneWidget);
+    expect(find.text('+${CurrencyFormatter.format(240000)}'), findsOneWidget);
+    expect(find.text('Awal'), findsOneWidget);
+    expect(find.text('Skrg'), findsOneWidget);
+    expect(tester.widget<LineChart>(chart).data.lineBarsData.single.spots, [
+      const FlSpot(0, 1000000),
+      const FlSpot(1, 1240000),
+      const FlSpot(2, 1240000),
+    ]);
+    final lightAccent = tester
+        .widget<LineChart>(chart)
+        .data
+        .lineBarsData
+        .single
+        .color;
+    final originalPosition = tester.getTopLeft(section);
+
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.dark;
+    await tester.pumpAndSettle();
+    final dark = AppTheme.darkScheme;
+    expect(container.read(selectedReportPeriodProvider), ReportPeriod.mingguan);
+    expect(tester.getTopLeft(section), originalPosition);
+    expect(tester.widget<Text>(section).style?.color, dark.onSurfaceVariant);
+    expect(
+      tester.widget<Text>(find.text('ROI 24,0%')).style?.color,
+      dark.primary,
+    );
+    final chartData = tester.widget<LineChart>(chart).data;
+    final line = chartData.lineBarsData.single;
+    expect(line.color, dark.primary);
+    final tooltip = chartData.lineTouchData.touchTooltipData;
+    expect(
+      tooltip.getTooltipColor(LineBarSpot(line, 0, line.spots.last)),
+      dark.surfaceContainerHighest,
+    );
+    final tooltipItem = tooltip.getTooltipItems([
+      LineBarSpot(line, 0, line.spots.last),
+    ]).single!;
+    expect(tooltipItem.text, CurrencyFormatter.format(1240000));
+    expect(tooltipItem.textStyle.fontFamily, 'Geist');
+    expect(tooltipItem.textStyle.fontSize, 12);
+
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.light;
+    await tester.pumpAndSettle();
+    expect(container.read(selectedReportPeriodProvider), ReportPeriod.mingguan);
+    expect(tester.getTopLeft(section), originalPosition);
+    expect(
+      tester.widget<LineChart>(chart).data.lineBarsData.single.color,
+      lightAccent,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Modal Usaha menampilkan kerugian dan grafik di bawah nol', (
+    tester,
+  ) async {
+    tester.binding.platformDispatcher.platformBrightnessTestValue =
+        Brightness.dark;
+    addTearDown(
+      tester.binding.platformDispatcher.clearPlatformBrightnessTestValue,
+    );
+    await _openReport(
+      tester,
+      loadCapital: () async => const CapitalMetrics(
+        initialCapital: 1000000,
+        currentCash: -500000,
+        currentStockValue: 0,
+        historicalCapitals: [-200000, -300000],
+      ),
+    );
+    await _tap(tester, 'Modal Usaha');
+    expect(find.text('ROI -150,0%'), findsOneWidget);
+    expect(find.text('-150,0%'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('-150,0%')).style?.color,
+      AppTheme.darkScheme.error,
+    );
+    expect(find.text(CurrencyFormatter.format(-1500000)), findsOneWidget);
+    expect(find.text(CurrencyFormatter.format(-500000)), findsOneWidget);
+    final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+    expect(chart.minY, lessThan(-500000));
+    expect(chart.maxY, greaterThan(-200000));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Modal Usaha membedakan data kosong dan ROI tanpa modal tercatat',
+    (tester) async {
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: 0,
+          currentStockValue: 0,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsOneWidget);
+      expect(find.text('ROI 0,0%'), findsNothing);
+      expect(find.byType(LineChart), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: 500000,
+          currentStockValue: 0,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsNothing);
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('Skrg'), findsOneWidget);
+      final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+      expect(chart.lineBarsData.single.spots, [const FlSpot(0, 500000)]);
+      expect(chart.minY, lessThan(500000));
+      expect(chart.maxY, greaterThan(500000));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Modal Usaha tetap tampil saat saldo kas dan stok saling meniadakan',
+    (tester) async {
+      await _openReport(
+        tester,
+        loadCapital: () async => const CapitalMetrics(
+          initialCapital: 0,
+          currentCash: -500000,
+          currentStockValue: 500000,
+        ),
+      );
+      await _tap(tester, 'Modal Usaha');
+      expect(find.text('Belum ada data modal'), findsNothing);
+      expect(find.text('Nilai Modal Saat Ini (Kas + Stok)'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
+      final chart = tester.widget<LineChart>(find.byType(LineChart)).data;
+      expect(chart.lineBarsData.single.spots, [const FlSpot(0, 0)]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'pilih periode, batalkan Kustom, lalu buka riwayat dan pengeluaran',
     (tester) async {
@@ -1061,6 +1226,7 @@ Future<GoRouter> _openReport(
   Future<SalesReportSnapshot> Function(ReportPeriod, ReportRange)? load,
   bool settle = true,
   bool hasEmployees = true,
+  Future<CapitalMetrics> Function()? loadCapital,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(360, 640);
@@ -1114,12 +1280,16 @@ Future<GoRouter> _openReport(
           return load?.call(period, range) ?? _snapshot(period, range);
         }),
         capitalMetricsProvider.overrideWith(
-          (_) async => const CapitalMetrics(
-            initialCapital: 1000000,
-            currentCash: 840000,
-            currentStockValue: 400000,
-            historicalCapitals: [1000000, 1240000],
-          ),
+          (_) =>
+              loadCapital?.call() ??
+              Future.value(
+                const CapitalMetrics(
+                  initialCapital: 1000000,
+                  currentCash: 840000,
+                  currentStockValue: 400000,
+                  historicalCapitals: [1000000, 1240000],
+                ),
+              ),
         ),
         employeeReportProvider.overrideWith(
           (_, _) async => [
