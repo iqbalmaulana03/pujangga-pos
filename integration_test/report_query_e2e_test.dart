@@ -34,6 +34,9 @@ class _ReportTestDatabase extends AppDatabase {
 const _darkE2e = bool.fromEnvironment('PUJANGGA_REPORT_DARK_E2E');
 const _adbE2e = bool.fromEnvironment('PUJANGGA_REPORT_ADB_E2E');
 const _trendsE2e = bool.fromEnvironment('PUJANGGA_REPORT_TRENDS_E2E');
+const _itemsE2e = bool.fromEnvironment('PUJANGGA_REPORT_ITEMS_E2E');
+const _capitalE2e = bool.fromEnvironment('PUJANGGA_REPORT_CAPITAL_E2E');
+const _employeesE2e = bool.fromEnvironment('PUJANGGA_REPORT_EMPLOYEES_E2E');
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -76,16 +79,38 @@ void main() {
         'created_at': stamp,
         'updated_at': stamp,
       });
+      if (_capitalE2e) {
+        for (final (daysAgo, amount) in [(3, 80000), (2, 90000), (1, 100000)]) {
+          batch.insert('capital_history', {
+            'amount': amount,
+            'created_at': today
+                .subtract(Duration(days: daysAgo))
+                .toIso8601String(),
+          });
+        }
+      }
       for (final (id, name, price, cost) in [
         (1, 'Kopi Uji', 5000, 1500),
         (2, 'Paket Uji', 25000, 8000),
       ]) {
+        final service = _itemsE2e && id == 2;
         batch.insert('items', {
           'id': id,
           'name': name,
-          'item_type': 'product',
+          'item_type': service ? 'service' : 'product',
           'sale_price': price,
-          'harga_modal': cost,
+          if (service) 'biaya_dasar': cost else 'harga_modal': cost,
+          'stock_qty': 20,
+          'created_at': stamp,
+          'updated_at': stamp,
+        });
+      }
+      if (_itemsE2e) {
+        batch.insert('items', {
+          'id': 3,
+          'name': 'Barang Uji Tanpa Modal',
+          'item_type': 'product',
+          'sale_price': 15000,
           'stock_qty': 20,
           'created_at': stamp,
           'updated_at': stamp,
@@ -105,7 +130,7 @@ void main() {
         (
           1,
           _trendsE2e ? today.add(const Duration(hours: 9)) : today,
-          10000,
+          _itemsE2e ? 12500 : 10000,
           'completed',
         ),
         (
@@ -133,14 +158,14 @@ void main() {
         });
       }
       for (final (transaction, item, name, price, qty, cost) in [
-        (1, 1, 'Kopi Uji', 5000, 2, 1500),
+        (1, 1, 'Kopi Uji', 5000, _itemsE2e ? 2.5 : 2.0, 1500),
         (2, 2, 'Paket Uji', 25000, 1, 8000),
       ]) {
         batch.insert('sales_transaction_items', {
           'transaction_id': transaction,
           'item_id': item,
           'item_name_snapshot': name,
-          'item_type_snapshot': 'product',
+          'item_type_snapshot': _itemsE2e && item == 2 ? 'service' : 'product',
           'price_snapshot': price,
           'qty': qty,
           'line_subtotal': price * qty,
@@ -161,14 +186,16 @@ void main() {
           'updated_at': stamp,
         });
       }
-      batch.insert('expenses', {
-        'amount': 99999,
-        'category': 'Operasional',
-        'notes': 'Biaya di luar periode',
-        'expense_date': DateTime(today.year - 1, 1).toIso8601String(),
-        'created_at': stamp,
-        'updated_at': stamp,
-      });
+      if (!_capitalE2e) {
+        batch.insert('expenses', {
+          'amount': 99999,
+          'category': 'Operasional',
+          'notes': 'Biaya di luar periode',
+          'expense_date': DateTime(today.year - 1, 1).toIso8601String(),
+          'created_at': stamp,
+          'updated_at': stamp,
+        });
+      }
       await batch.commit(noResult: true);
 
       final container = ProviderContainer(
@@ -214,7 +241,7 @@ void main() {
       Future<void> frame(String name, Brightness brightness) async {
         final reportPage = find.byType(LaporanPage);
         await tester.pumpAndSettle();
-        if (_trendsE2e) {
+        if (_trendsE2e || _itemsE2e || _capitalE2e || _employeesE2e) {
           expect(Theme.of(tester.element(reportPage)).brightness, brightness);
         }
         debugPrint(
@@ -260,6 +287,357 @@ void main() {
         await tap(find.text(period.label));
       }
 
+      Future<void> switchTheme(Brightness brightness) async {
+        debugPrint('E2E_REPORT_SET_NIGHT:${brightness.name}');
+        final page = find.byType(LaporanPage);
+        final deadline = DateTime.now().add(const Duration(seconds: 30));
+        while (DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          await tester.pumpAndSettle();
+          if (Theme.of(tester.element(page)).brightness == brightness) return;
+        }
+        fail('ADB did not set Android to ${brightness.name}');
+      }
+
+      if (_employeesE2e) {
+        expect(_adbE2e, isTrue);
+        await selectPeriod(ReportPeriod.mingguan);
+        final report = await container.read(salesReportSnapshotProvider.future);
+        final employees = employeeReportProvider((
+          report.start,
+          report.endExclusive,
+        ));
+        await container.read(employees.future);
+        await tester.pumpAndSettle();
+
+        final topic = find.text('Kinerja Karyawan');
+        await tester.scrollUntilVisible(topic, 120, scrollable: reportScroll);
+        await tester.pumpAndSettle();
+        expect(find.text('2 staf'), findsOneWidget);
+        expect(find.text('Nama Historis'), findsNothing);
+        await tap(topic);
+        await Scrollable.ensureVisible(tester.element(topic), alignment: 0);
+        await tester.pumpAndSettle();
+
+        final page = tester.state(find.byType(LaporanPage));
+        final scroll = tester.state<ScrollableState>(reportScroll).position;
+        final offset = scroll.pixels;
+        final reportRoute = router.state.uri;
+        final total = find.text('Total');
+        for (final (brightness, name) in [
+          (Brightness.light, 'employees-light'),
+          (Brightness.dark, 'employees-dark'),
+          (Brightness.light, 'employees-light-restored'),
+        ]) {
+          await switchTheme(brightness);
+          expect(tester.state(find.byType(LaporanPage)), same(page));
+          expect(router.state.uri, reportRoute);
+          expect(scroll.pixels, closeTo(offset, .1));
+          expect(
+            container.read(selectedReportPeriodProvider),
+            ReportPeriod.mingguan,
+          );
+          for (final label in [
+            'Kinerja Karyawan',
+            '2 staf',
+            'Nama Historis',
+            'Tanpa Penjualan',
+            '2 transaksi · Rp35.000\nRp3.500 biaya',
+            '0 transaksi · Rp0\nRp4.000 biaya',
+            'Total',
+            '2 transaksi · Rp35.000',
+          ]) {
+            expect(
+              find.text(label).hitTestable(),
+              findsOneWidget,
+              reason: label,
+            );
+          }
+          expect(find.text('Nama saat ini'), findsNothing);
+          expect(
+            tester.getBottomRight(total).dy,
+            lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy),
+          );
+          await frame(name, brightness);
+        }
+
+        await db.transaction((txn) async {
+          await txn.update('sales_transactions', {'employee_id': null});
+          await txn.update('expenses', {'employee_id': null});
+          await txn.delete('employees');
+        });
+        container.invalidate(employees);
+        expect(await container.read(employees.future), isEmpty);
+        expect(report.hasTransactions, isTrue);
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.light, Brightness.dark]) {
+          await switchTheme(brightness);
+          expect(find.text('Modal Usaha').hitTestable(), findsOneWidget);
+          expect(topic, findsNothing);
+          expect(find.text('2 staf'), findsNothing);
+          expect(total, findsNothing);
+          await frame('employees-empty-${brightness.name}', brightness);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
+      }
+
+      if (_capitalE2e) {
+        expect(_adbE2e, isTrue);
+        await selectPeriod(ReportPeriod.mingguan);
+        await container.read(salesReportSnapshotProvider.future);
+        await tester.pumpAndSettle();
+        final topic = find.text('Modal Usaha');
+        await tester.scrollUntilVisible(topic, 120, scrollable: reportScroll);
+        await tap(topic);
+
+        final chart = find.byType(LineChart);
+        final scroll = tester.state<ScrollableState>(reportScroll).position;
+        final page = tester.state(find.byType(LaporanPage));
+        final navigation = find.byType(NavigationBar);
+
+        Future<void> checkValues({
+          required String roi,
+          required String growth,
+          required String current,
+          required double last,
+        }) async {
+          await Scrollable.ensureVisible(tester.element(topic), alignment: 0);
+          await tester.pumpAndSettle();
+          for (final label in [
+            'ROI $roi',
+            'Kumulatif',
+            'Pengembalian Modal (ROI)',
+            roi,
+            'Pertumbuhan Kapital',
+            growth,
+            'Modal Tercatat',
+            'Rp100.000',
+            'Nilai Modal Saat Ini (Kas + Stok)',
+            current,
+            'Riwayat Pertumbuhan Kapital',
+            'Awal',
+            'Skrg',
+          ]) {
+            expect(
+              find.text(label).hitTestable(),
+              findsOneWidget,
+              reason: label,
+            );
+          }
+          final bounds = tester.getRect(chart);
+          expect(bounds.bottom, lessThan(tester.getTopLeft(navigation).dy));
+          expect(bounds.left, greaterThanOrEqualTo(0));
+          expect(bounds.right, lessThanOrEqualTo(360));
+          final data = tester.widget<LineChart>(chart).data;
+          final line = data.lineBarsData.single;
+          expect(line.spots.map((spot) => spot.y), [
+            80000,
+            90000,
+            100000,
+            last,
+          ]);
+          expect(data.minY, lessThan(last));
+          expect(data.maxY, greaterThan(last));
+          final tooltip = data.lineTouchData.touchTooltipData.getTooltipItems([
+            LineBarSpot(line, 0, line.spots.last),
+          ]).single!;
+          expect(tooltip.text, current);
+          expect(tooltip.textStyle.fontFamily, 'Geist');
+          expect(tooltip.textStyle.fontSize, 12);
+        }
+
+        await checkValues(
+          roi: '16,5%',
+          growth: '+Rp16.500',
+          current: 'Rp116.500',
+          last: 116500,
+        );
+        final offset = scroll.pixels;
+        for (final (brightness, name) in [
+          (Brightness.light, 'capital-positive-light'),
+          (Brightness.dark, 'capital-positive-dark'),
+          (Brightness.light, 'capital-positive-light-restored'),
+        ]) {
+          await switchTheme(brightness);
+          expect(tester.state(find.byType(LaporanPage)), same(page));
+          expect(scroll.pixels, closeTo(offset, .1));
+          expect(
+            container.read(selectedReportPeriodProvider),
+            ReportPeriod.mingguan,
+          );
+          await checkValues(
+            roi: '16,5%',
+            growth: '+Rp16.500',
+            current: 'Rp116.500',
+            last: 116500,
+          );
+          await frame(name, brightness);
+        }
+
+        await db.insert('expenses', {
+          'amount': 130000,
+          'category': 'Operasional',
+          'notes': 'Biaya uji modal',
+          'expense_date': stamp,
+          'created_at': stamp,
+          'updated_at': stamp,
+        });
+        container.invalidate(capitalMetricsProvider);
+        await container.read(capitalMetricsProvider.future);
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.light, Brightness.dark]) {
+          await switchTheme(brightness);
+          await checkValues(
+            roi: '-113,5%',
+            growth: CurrencyFormatter.format(-113500),
+            current: CurrencyFormatter.format(-13500),
+            last: -13500,
+          );
+          await frame('capital-negative-${brightness.name}', brightness);
+        }
+
+        await db.transaction((txn) async {
+          for (final table in [
+            'sales_transaction_items',
+            'sales_transactions',
+            'expenses',
+            'capital_history',
+            'items',
+          ]) {
+            await txn.delete(table);
+          }
+          await txn.update('business_profile', {'modal_awal_usaha': 0});
+        });
+        container.invalidate(salesReportSnapshotByPeriodProvider);
+        container.invalidate(employeeReportProvider);
+        container.invalidate(capitalMetricsProvider);
+        final emptyReport = await container.read(
+          salesReportSnapshotProvider.future,
+        );
+        expect(emptyReport.hasTransactions, isFalse);
+        await container.read(capitalMetricsProvider.future);
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.dark, Brightness.light]) {
+          await switchTheme(brightness);
+          final empty = find.text('Belum ada data modal');
+          await tester.ensureVisible(empty);
+          await tester.pumpAndSettle();
+          expect(empty.hitTestable(), findsOneWidget);
+          expect(find.text('ROI 0,0%'), findsNothing);
+          expect(chart, findsNothing);
+          await frame('capital-empty-${brightness.name}', brightness);
+        }
+        expect(tester.takeException(), isNull);
+        return;
+      }
+
+      if (_itemsE2e) {
+        expect(_adbE2e, isTrue);
+        await selectPeriod(ReportPeriod.mingguan);
+        await container.read(salesReportSnapshotProvider.future);
+        await tester.pumpAndSettle();
+        final topic = find.text('Item & Margin');
+        await tester.scrollUntilVisible(topic, 120, scrollable: reportScroll);
+        await tap(topic);
+
+        const warning =
+            'Sebagian item katalog belum memiliki harga modal atau biaya dasar.';
+        final warningText = find.text(warning);
+        await Scrollable.ensureVisible(
+          tester.element(warningText),
+          alignment: 1,
+        );
+        await tester.pumpAndSettle();
+        final scroll = tester.state<ScrollableState>(reportScroll).position;
+        final offset = scroll.pixels;
+        final page = tester.state(find.byType(LaporanPage));
+        final report = await container.read(salesReportSnapshotProvider.future);
+        expect(report.period, ReportPeriod.mingguan);
+        expect(report.catalogMarginIsComplete, isFalse);
+        expect(report.marginIsComplete, isTrue);
+        expect(report.topMarginItems.map((item) => item.itemType), [
+          'barang',
+          'jasa',
+        ]);
+
+        for (final (brightness, name) in [
+          (Brightness.light, 'items-light'),
+          (Brightness.dark, 'items-dark'),
+          (Brightness.light, 'items-light-restored'),
+        ]) {
+          await switchTheme(brightness);
+          expect(tester.state(find.byType(LaporanPage)), same(page));
+          expect(scroll.pixels, closeTo(offset, .1));
+          expect(
+            container.read(selectedReportPeriodProvider),
+            ReportPeriod.mingguan,
+          );
+          for (final label in [
+            'Item Terlaris',
+            'Produk Margin Tertinggi',
+            '1 terjual',
+            'Margin 70.0%',
+            'Margin 68.0%',
+            warning,
+          ]) {
+            expect(find.text(label).hitTestable(), findsOneWidget);
+          }
+          expect(find.text('1').hitTestable(), findsNWidgets(2));
+          expect(find.text('2').hitTestable(), findsNWidgets(2));
+          expect(find.text('Kopi Uji').hitTestable(), findsNWidgets(2));
+          expect(find.text('Paket Uji').hitTestable(), findsNWidgets(2));
+          expect(find.text('2,5 terjual').hitTestable(), findsWidgets);
+          expect(find.text('Barang Uji Tanpa Modal'), findsNothing);
+          expect(
+            tester.getTopLeft(find.text('Kopi Uji').first).dy,
+            lessThan(tester.getTopLeft(find.text('Paket Uji').first).dy),
+          );
+          await frame(name, brightness);
+        }
+
+        // Use the same isolated SQLite database for the empty report state.
+        await db.transaction((txn) async {
+          await txn.delete('sales_transaction_items');
+          await txn.delete('sales_transactions');
+          await txn.update('items', {'is_active': 0}, where: 'id IN (1, 2)');
+        });
+        await scrollToReportTop();
+        await tester.fling(reportScroll, const Offset(0, 360), 800);
+        await tester.pumpAndSettle();
+        final emptyReport = await container.read(
+          salesReportSnapshotProvider.future,
+        );
+        expect(emptyReport.itemSummaries, isEmpty);
+        expect(emptyReport.topMarginItems, isEmpty);
+        expect(emptyReport.catalogMarginIsComplete, isFalse);
+        await tester.pumpAndSettle();
+        const emptySales = 'Belum ada item terjual pada periode ini.';
+        const emptyMargin = 'Belum ada item dengan data margin.';
+        await tester.scrollUntilVisible(
+          warningText,
+          120,
+          scrollable: reportScroll,
+        );
+        await Scrollable.ensureVisible(
+          tester.element(warningText),
+          alignment: 1,
+        );
+        await tester.pumpAndSettle();
+        for (final brightness in [Brightness.light, Brightness.dark]) {
+          await switchTheme(brightness);
+          for (final label in [emptySales, emptyMargin, warning]) {
+            expect(find.text(label).hitTestable(), findsOneWidget);
+          }
+          expect(find.text('1').hitTestable(), findsNothing);
+          await frame('items-empty-${brightness.name}', brightness);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        return;
+      }
+
       if (_trendsE2e) {
         expect(_adbE2e, isTrue);
         await tap(find.text('Tren & Pembayaran'));
@@ -295,18 +673,6 @@ void main() {
             );
           }
           await frame('trend-${brightness.name}', brightness);
-        }
-
-        Future<void> switchTheme(Brightness brightness) async {
-          debugPrint('E2E168_SET_NIGHT:${brightness.name}');
-          final page = find.byType(LaporanPage);
-          final deadline = DateTime.now().add(const Duration(seconds: 30));
-          while (DateTime.now().isBefore(deadline)) {
-            await Future<void>.delayed(const Duration(milliseconds: 150));
-            await tester.pumpAndSettle();
-            if (Theme.of(tester.element(page)).brightness == brightness) return;
-          }
-          fail('ADB did not set Android to ${brightness.name}');
         }
 
         await checkTrendAndPayments(Brightness.light);
@@ -507,9 +873,9 @@ void main() {
 
       await tap(find.text('Item & Margin'));
       expect(find.text('Perbandingan Transaksi'), findsNothing);
-      final highestQuantity = find.text('1. Kopi Uji').first;
-      final secondQuantity = find.text('2. Paket Uji').first;
-      final marginTitle = find.text('Item Margin Tertinggi');
+      final highestQuantity = find.text('Kopi Uji').first;
+      final secondQuantity = find.text('Paket Uji').first;
+      final marginTitle = find.text('Produk Margin Tertinggi');
       expect(
         tester.getTopLeft(highestQuantity).dy,
         lessThan(tester.getTopLeft(secondQuantity).dy),
