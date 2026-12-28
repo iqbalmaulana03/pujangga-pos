@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/features/pengeluaran/presentation/pages/pengeluaran_page.dart';
@@ -93,10 +94,15 @@ void main() {
   });
 
   testWidgets(
-    'separate expense menu has period filters, total, empty state and add action',
+    'riwayat menyesuaikan tema sistem sambil mempertahankan periode',
     (tester) async {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = DateTime(now.year, now.month, now.day + 1);
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      platform.platformBrightnessTestValue = Brightness.light;
+      final requestedRanges = <(DateTime, DateTime)>[];
       final router = GoRouter(
         routes: [
           GoRoute(path: '/', builder: (_, _) => const PengeluaranPage()),
@@ -111,8 +117,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            expenseEntriesProvider.overrideWith(
-              (ref, range) async => range.$1 == today
+            expenseEntriesProvider.overrideWith((ref, range) async {
+              requestedRanges.add(range);
+              return range == (today, tomorrow)
                   ? []
                   : [
                       {
@@ -127,10 +134,15 @@ void main() {
                         'notes': 'Gaji karyawan',
                         'expense_date': today.toIso8601String(),
                       },
-                    ],
-            ),
+                    ];
+            }),
           ],
-          child: MaterialApp.router(routerConfig: router),
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: ThemeMode.system,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -138,12 +150,88 @@ void main() {
       expect(find.text('Rp3.010.000'), findsOneWidget);
       expect(find.text('Komisi Karyawan'), findsOneWidget);
       expect(find.text('Gaji Karyawan'), findsOneWidget);
+      Color? textColor(String text) =>
+          tester.widget<Text>(find.text(text)).style?.color;
+      bool isSelected(String text) => tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, text))
+          .selected;
+
+      expect(textColor('Rp3.010.000'), const Color(0xFFBA1A1A));
+      expect(isSelected('Bulan ini'), isTrue);
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(isSelected('Bulan ini'), isTrue);
+      expect(textColor('Rp3.010.000'), AppTheme.darkScheme.error);
+      expect(textColor('Rp3.000.000'), AppTheme.darkScheme.onSurface);
+      expect(
+        textColor('Komisi karyawan'),
+        AppTheme.darkScheme.onSurfaceVariant,
+      );
+
       await tester.tap(find.text('Hari ini'));
       await tester.pumpAndSettle();
-      expect(find.text('Rp0'), findsOneWidget);
+      expect(requestedRanges.last, (today, tomorrow));
+      expect(textColor('Rp0'), AppTheme.darkScheme.onSurface);
+      final dateFormat = DateFormat('d MMM yyyy', 'id_ID');
+      expect(
+        textColor(dateFormat.format(today)),
+        AppTheme.darkScheme.onSurfaceVariant,
+      );
+      expect(
+        textColor('Belum ada pengeluaran pada periode ini.'),
+        AppTheme.darkScheme.onSurfaceVariant,
+      );
+
+      await tester.tap(find.text('Pilih tanggal'));
+      await tester.pumpAndSettle();
+      final picker = find.byType(DateRangePickerDialog);
+      expect(picker, findsOneWidget);
+      Navigator.of(tester.element(picker)).pop();
+      await tester.pumpAndSettle();
+      expect(isSelected('Hari ini'), isTrue);
+      expect(requestedRanges.last, (today, tomorrow));
+
+      await tester.tap(find.text('Pilih tanggal'));
+      await tester.pumpAndSettle();
+      final customStart = DateTime(now.year, now.month, now.day - 2);
+      Navigator.of(tester.element(picker))
+          .pop(DateTimeRange(start: customStart, end: today));
+      await tester.pumpAndSettle();
+      expect(isSelected('Pilih tanggal'), isTrue);
+      expect(requestedRanges.last, (customStart, tomorrow));
+      expect(
+        textColor(
+          '${dateFormat.format(customStart)} – ${dateFormat.format(today)}',
+        ),
+        AppTheme.darkScheme.onSurfaceVariant,
+      );
+      expect(find.text('Rp3.010.000'), findsOneWidget);
+
+      platform.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(isSelected('Pilih tanggal'), isTrue);
+      expect(requestedRanges.last, (customStart, tomorrow));
+      expect(textColor('Rp3.010.000'), const Color(0xFFBA1A1A));
+
+      await tester.tap(find.text('Bulan ini'));
+      await tester.pumpAndSettle();
+      expect(isSelected('Bulan ini'), isTrue);
+      await tester.tap(find.text('Hari ini'));
+      await tester.pumpAndSettle();
       expect(
         find.text('Belum ada pengeluaran pada periode ini.'),
         findsOneWidget,
+      );
+
+      platform.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      final add = find.widgetWithText(
+        FloatingActionButton,
+        'Tambah Pengeluaran',
+      );
+      expect(
+        tester.widget<FloatingActionButton>(add).backgroundColor,
+        AppTheme.darkScheme.primary,
       );
       await tester.tap(find.text('Tambah Pengeluaran'));
       await tester.pumpAndSettle();
@@ -151,4 +239,36 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('riwayat mode gelap menampilkan galat dan dapat memuat ulang', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          expenseEntriesProvider.overrideWith((ref, range) async {
+            if (++attempts == 1) throw StateError('Gagal memuat pengeluaran');
+            return [];
+          }),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.dark(),
+          home: const PengeluaranPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final error = find.text('Data pengeluaran gagal dimuat.');
+    expect(
+      tester.widget<Text>(error).style?.color,
+      AppTheme.darkScheme.onSurface,
+    );
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(error, findsNothing);
+    expect(find.text('Rp0'), findsOneWidget);
+    expect(attempts, 2);
+  });
 }

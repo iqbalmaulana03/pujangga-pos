@@ -73,19 +73,74 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = ref.watch(expenseEntriesProvider((_start, _end)));
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final background = dark
+        ? theme.scaffoldBackgroundColor
+        : const Color(0xFFF8FAF8);
+    final surface = dark ? colors.surface : Colors.white;
+    final border = dark ? colors.outlineVariant : const Color(0xFFECEEED);
+    final secondaryText = dark
+        ? colors.onSurfaceVariant
+        : const Color(0xFF3F4947);
+    final expenseAmount = dark ? colors.error : const Color(0xFFBA1A1A);
+    final action = dark ? colors.primary : const Color(0xFF0D5C56);
+    final entriesProvider = expenseEntriesProvider((_start, _end));
+    final entries = ref.watch(entriesProvider);
     final format = DateFormat('d MMM yyyy', 'id_ID');
+    final firstDate = format.format(_start);
+    final lastDate = format.format(_end.subtract(const Duration(days: 1)));
+    const selectedBackground = Color(0xFF263C63);
+    const selectedText = Color(0xFFBED1FF);
+    const emptyMessage = 'Belum ada pengeluaran pada periode ini.';
+    final amountFeatures = dark ? const [FontFeature.tabularFigures()] : null;
+    final chips = [
+      for (final (index, label) in [
+        (0, 'Hari ini'),
+        (1, 'Bulan ini'),
+        (2, 'Pilih tanggal'),
+      ])
+        ChoiceChip(
+          label: Text(label),
+          selected: _period == index,
+          onSelected: (_) => _selectPeriod(index),
+          backgroundColor: dark ? colors.surfaceContainerHighest : null,
+          selectedColor: dark ? selectedBackground : null,
+          side: dark
+              ? BorderSide(
+                  color: _period == index ? selectedBackground : border,
+                )
+              : null,
+          labelStyle: dark
+              ? TextStyle(
+                  color: _period == index ? selectedText : secondaryText,
+                )
+              : null,
+          showCheckmark: dark ? false : null,
+        ),
+    ];
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAF8),
+      backgroundColor: background,
       appBar: AppBar(
         title: const Text('Pengeluaran'),
-        backgroundColor: const Color(0xFFF8FAF8),
-        foregroundColor: const Color(0xFF0D5C56),
+        backgroundColor: background,
+        foregroundColor: dark ? colors.onSurface : action,
+        surfaceTintColor: dark ? Colors.transparent : null,
+        bottom: dark
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Divider(height: 1, thickness: 1, color: border),
+              )
+            : null,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push(AppRoutes.addExpense),
-        backgroundColor: const Color(0xFF0D5C56),
-        foregroundColor: Colors.white,
+        backgroundColor: action,
+        foregroundColor: dark ? colors.onPrimary : Colors.white,
+        shape: dark
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+            : null,
         icon: const Icon(Icons.add),
         label: const Text('Tambah Pengeluaran'),
       ),
@@ -96,28 +151,19 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final (index, label) in [
-                      (0, 'Hari ini'),
-                      (1, 'Bulan ini'),
-                      (2, 'Pilih tanggal'),
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: _period == index,
-                        onSelected: (_) => _selectPeriod(index),
-                      ),
-                  ],
-                ),
+                if (dark)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(spacing: 8, children: chips),
+                  )
+                else
+                  Wrap(spacing: 8, children: chips),
                 const SizedBox(height: 8),
                 Text(
-                  '${format.format(_start)} – ${format.format(_end.subtract(const Duration(days: 1)))}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF3F4947),
-                  ),
+                  dark && firstDate == lastDate
+                      ? firstDate
+                      : '$firstDate – $lastDate',
+                  style: TextStyle(fontSize: 12, color: secondaryText),
                 ),
               ],
             ),
@@ -126,17 +172,22 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
             child: entries.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Data pengeluaran gagal dimuat.'),
-                    TextButton(
-                      onPressed: () => ref.invalidate(
-                        expenseEntriesProvider((_start, _end)),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Data pengeluaran gagal dimuat.',
+                        style: TextStyle(color: dark ? colors.onSurface : null),
+                        textAlign: TextAlign.center,
                       ),
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
+                      TextButton(
+                        onPressed: () => ref.invalidate(entriesProvider),
+                        child: const Text('Coba lagi'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               data: (rows) {
@@ -146,130 +197,173 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                 );
                 return RefreshIndicator(
                   onRefresh: () async {
-                    ref.invalidate(expenseEntriesProvider((_start, _end)));
-                    await ref.read(
-                      expenseEntriesProvider((_start, _end)).future,
-                    );
+                    ref.invalidate(entriesProvider);
+                    await ref.read(entriesProvider.future);
                   },
-                  child: ListView.builder(
+                  child: CustomScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                    itemCount: rows.length + 2,
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Container(
-                          padding: const EdgeInsets.all(20),
-                          margin: const EdgeInsets.only(bottom: 24),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: const Color(0xFFECEEED)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Total Pengeluaran',
-                                style: TextStyle(color: Color(0xFF3F4947)),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                CurrencyFormatter.format(total),
-                                style: const TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFFBA1A1A),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        sliver: SliverToBoxAdapter(
+                          child: Container(
+                            padding: EdgeInsets.all(dark ? 16 : 20),
+                            margin: const EdgeInsets.only(bottom: 24),
+                            decoration: BoxDecoration(
+                              color: surface,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: border),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total Pengeluaran',
+                                  style: TextStyle(color: secondaryText),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${rows.length} pengeluaran pada periode ini',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF3F4947),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-                      if (index == 1) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(
-                            rows.isEmpty
-                                ? 'Belum ada pengeluaran pada periode ini.'
-                                : 'Riwayat Pengeluaran',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        );
-                      }
-                      final row = rows[index - 2];
-                      final notes = row['notes'] as String?;
-                      return Card(
-                        color: Colors.white,
-                        elevation: 0,
-                        margin: const EdgeInsets.only(bottom: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: Color(0xFFECEEED)),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      row['category'] as String,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  CurrencyFormatter.format(total),
+                                  style: TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.bold,
+                                    fontFeatures: amountFeatures,
+                                    color: dark && rows.isEmpty
+                                        ? colors.onSurface
+                                        : expenseAmount,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Flexible(
-                                    child: Text(
-                                      CurrencyFormatter.format(
-                                        (row['amount'] as num).toDouble(),
-                                      ),
-                                      textAlign: TextAlign.end,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFFBA1A1A),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                format.format(
-                                  DateTime.parse(row['expense_date'] as String),
                                 ),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFF3F4947),
-                                ),
-                              ),
-                              if (notes != null && notes.isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  notes,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: Color(0xFF3F4947),
+                                  '${rows.length} pengeluaran pada periode ini',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: secondaryText,
                                   ),
                                 ),
                               ],
-                            ],
+                            ),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                      if (dark && rows.isEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 88),
+                          sliver: SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Text(
+                                emptyMessage,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: secondaryText),
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                          sliver: SliverList.builder(
+                            itemCount: rows.length + 1,
+                            itemBuilder: (context, index) {
+                              if (index == 0) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text(
+                                    rows.isEmpty
+                                        ? emptyMessage
+                                        : 'Riwayat Pengeluaran',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: dark ? colors.onSurface : null,
+                                    ),
+                                  ),
+                                );
+                              }
+                              final row = rows[index - 1];
+                              final notes = row['notes'] as String?;
+                              return Card(
+                                color: surface,
+                                elevation: 0,
+                                margin: const EdgeInsets.only(bottom: 10),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  side: BorderSide(color: border),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment: dark
+                                            ? MainAxisAlignment.spaceBetween
+                                            : MainAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              row['category'] as String,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                color: dark
+                                                    ? colors.onSurface
+                                                    : null,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              CurrencyFormatter.format(
+                                                (row['amount'] as num)
+                                                    .toDouble(),
+                                              ),
+                                              textAlign: TextAlign.end,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontFeatures: amountFeatures,
+                                                color: dark
+                                                    ? colors.onSurface
+                                                    : expenseAmount,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        format.format(
+                                          DateTime.parse(
+                                            row['expense_date'] as String,
+                                          ),
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: secondaryText,
+                                        ),
+                                      ),
+                                      if (notes != null &&
+                                          notes.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          notes,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: secondaryText,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
                   ),
                 );
               },
