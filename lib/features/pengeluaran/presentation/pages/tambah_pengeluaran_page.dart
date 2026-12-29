@@ -19,6 +19,8 @@ class TambahPengeluaranPage extends ConsumerStatefulWidget {
 }
 
 class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
+  static const _salaryCategory = 'Gaji Karyawan';
+
   final _formKey = GlobalKey<FormState>();
   final _nominalController = TextEditingController();
   final _catatanController = TextEditingController();
@@ -30,7 +32,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
   static const _kategoriOptions = [
     'Operasional',
     'Bahan Baku',
-    'Gaji Karyawan',
+    _salaryCategory,
     'Lain-lain',
   ];
 
@@ -41,13 +43,25 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
     super.dispose();
   }
 
-  Future<void> _onSave() async {
+  Future<void> _onSave({
+    required DateTime date,
+    double? salary,
+    int? employeeId,
+  }) async {
     if (ref.read(tambahPengeluaranControllerProvider).isLoading ||
         !_formKey.currentState!.validate()) {
       return;
     }
 
-    final nominal = _parseNominal(_nominalController.text)!;
+    final isSalary = _selectedKategori == _salaryCategory;
+    final nominal = isSalary ? salary : _parseNominal(_nominalController.text);
+    if (nominal == null ||
+        (isSalary &&
+            (employeeId == null ||
+                employeeId != _employeeId ||
+                date != _selectedDate))) {
+      return;
+    }
     final catatan = _catatanController.text.trim();
     FocusScope.of(context).unfocus();
 
@@ -56,9 +70,9 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
         .simpanPengeluaran(
           nominal: nominal,
           kategori: _selectedKategori,
-          tanggal: _selectedDate,
+          tanggal: date,
           catatan: catatan.isEmpty ? null : catatan,
-          employeeId: _employeeId,
+          employeeId: isSalary ? employeeId : null,
         );
 
     if (!mounted) return;
@@ -88,30 +102,6 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
     return nominal != null && nominal.isFinite && nominal > 0 ? nominal : null;
   }
 
-  Future<void> _loadMonthlySalary() async {
-    final id = _employeeId;
-    final date = _selectedDate;
-    _nominalController.clear();
-    if (id == null || _selectedKategori != 'Gaji Karyawan') return;
-    bool isCurrentSelection() =>
-        mounted &&
-        _employeeId == id &&
-        _selectedDate == date &&
-        _selectedKategori == 'Gaji Karyawan';
-    try {
-      final salary = await ref.read(
-        employeeSalaryForMonthProvider((id, date)).future,
-      );
-      if (!mounted || !isCurrentSelection()) return;
-      _nominalController.text = salary?.toStringAsFixed(0) ?? '';
-    } catch (_) {
-      if (!mounted || !isCurrentSelection()) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gaji untuk periode ini gagal dimuat.')),
-      );
-    }
-  }
-
   Future<void> _selectDate() async {
     FocusScope.of(context).unfocus();
     final picked = await showDatePicker(
@@ -124,7 +114,6 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       setState(() {
         _selectedDate = picked;
       });
-      if (_selectedKategori == 'Gaji Karyawan') await _loadMonthlySalary();
     }
   }
 
@@ -139,7 +128,35 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
         ? colors.surfaceContainerHighest
         : colors.surfaceContainerLow;
     final isLoading = ref.watch(tambahPengeluaranControllerProvider).isLoading;
-    final isSalary = _selectedKategori == 'Gaji Karyawan';
+    final isSalary = _selectedKategori == _salaryCategory;
+    final date = _selectedDate;
+    final employees = isSalary ? ref.watch(activeEmployeesProvider) : null;
+    final salaried =
+        employees?.asData?.value
+            .where((employee) => employee.compensationType == 'monthly_salary')
+            .toList() ??
+        [];
+    final employeeId =
+        employees?.isLoading == false &&
+            salaried.any((employee) => employee.id == _employeeId)
+        ? _employeeId
+        : null;
+    final salaryProvider = employeeId == null
+        ? null
+        : employeeSalaryForMonthProvider((employeeId, date));
+    final salaryState = salaryProvider == null
+        ? null
+        : ref.watch(salaryProvider);
+    final loadedSalary = (salaryState?.isLoading ?? false)
+        ? null
+        : salaryState?.asData?.value;
+    final salary =
+        loadedSalary != null && loadedSalary.isFinite && loadedSalary > 0
+        ? loadedSalary
+        : null;
+    final formattedSalary = salary == null
+        ? null
+        : CurrencyFormatter.formatNoSymbol(salary);
     final heading = theme.textTheme.titleLarge!.copyWith(
       fontFamily: 'Geist',
       fontSize: 20,
@@ -153,6 +170,22 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       fontFamily: 'Geist',
       fontWeight: FontWeight.w600,
       color: colors.onSurfaceVariant,
+    );
+    final amountText = fieldText.copyWith(
+      fontSize: 32,
+      fontWeight: FontWeight.w700,
+    );
+    final currencyPrefix = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Text(
+        CurrencyFormatter.symbol,
+        style: fieldText.copyWith(color: colors.onSurfaceVariant),
+      ),
+    );
+    final amountDecoration = InputDecoration(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      prefixIcon: currencyPrefix,
+      prefixIconConstraints: const BoxConstraints(),
     );
     const fieldPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
     final border = UnderlineInputBorder(
@@ -188,6 +221,15 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       ],
     );
 
+    Widget loadError(String message, VoidCallback retry) => Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        Text(message, style: label.copyWith(color: colors.error)),
+        TextButton(onPressed: retry, child: const Text('Coba lagi')),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: dark ? theme.scaffoldBackgroundColor : surface,
       appBar: AppBar(
@@ -202,15 +244,18 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Material(
-          color: cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: colors.outlineVariant),
-          ),
+          type: isSalary ? MaterialType.transparency : MaterialType.canvas,
+          color: isSalary ? null : cardColor,
+          shape: isSalary
+              ? null
+              : RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
           child: Theme(
             data: theme.copyWith(inputDecorationTheme: fieldTheme),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: isSalary ? EdgeInsets.zero : const EdgeInsets.all(16),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -225,11 +270,16 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                           onTap: isLoading ? null : _selectDate,
                           child: InputDecorator(
                             baseStyle: fieldText,
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.calendar_today_outlined),
+                            decoration: InputDecoration(
+                              prefixIcon: isSalary
+                                  ? null
+                                  : const Icon(Icons.calendar_today_outlined),
+                              suffixIcon: isSalary
+                                  ? const Icon(Icons.calendar_today_outlined)
+                                  : null,
                             ),
                             child: Text(
-                              DateFormat('dd MMM yyyy').format(_selectedDate),
+                              DateFormat('dd MMM yyyy').format(date),
                               style: fieldText,
                             ),
                           ),
@@ -267,101 +317,134 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                               },
                       ),
                     ),
-                    if (isSalary)
-                      ref
-                          .watch(activeEmployeesProvider)
-                          .when(
-                            loading: () => const LinearProgressIndicator(),
-                            error: (_, _) => Text(
-                              'Karyawan gagal dimuat.',
-                              style: label.copyWith(color: colors.error),
-                            ),
-                            data: (employees) {
-                              final salaried = employees
-                                  .where((employee) => !employee.isCommission)
-                                  .toList();
-                              return labeled(
-                                'Karyawan',
-                                DropdownButtonFormField<int>(
-                                  initialValue: _employeeId,
-                                  isExpanded: true,
-                                  dropdownColor: surface,
-                                  style: fieldText,
-                                  onChanged: isLoading
-                                      ? null
-                                      : (id) {
-                                          setState(() => _employeeId = id);
-                                          _loadMonthlySalary();
-                                        },
-                                  hint: Text(
-                                    salaried.isEmpty
-                                        ? 'Belum ada karyawan bergaji bulanan'
-                                        : 'Pilih karyawan',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: fieldTheme.hintStyle,
-                                  ),
-                                  items: [
-                                    for (final employee in salaried)
-                                      DropdownMenuItem(
-                                        value: employee.id,
-                                        child: Text(employee.name),
-                                      ),
-                                  ],
-                                  validator: (value) => value == null
-                                      ? 'Pilih karyawan bergaji bulanan'
-                                      : null,
+                    if (employees != null)
+                      labeled(
+                        'Karyawan',
+                        employees.hasError
+                            ? loadError(
+                                'Karyawan gagal dimuat.',
+                                () => ref.invalidate(activeEmployeesProvider),
+                              )
+                            : employees.isLoading
+                            ? const LinearProgressIndicator(
+                                semanticsLabel: 'Memuat karyawan',
+                              )
+                            : salaried.isEmpty
+                            ? InputDecorator(
+                                decoration: const InputDecoration(
+                                  enabled: false,
+                                  prefixIcon: Icon(Icons.person_outline),
                                 ),
-                              );
-                            },
-                          ),
-                    labeled(
-                      'Nominal',
-                      TextFormField(
-                        controller: _nominalController,
-                        readOnly: isSalary || isLoading,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textInputAction: TextInputAction.next,
-                        textAlign: TextAlign.end,
-                        style: fieldText.copyWith(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        scrollPadding: const EdgeInsets.all(32),
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          hintText: '0',
-                          hintStyle: fieldText.copyWith(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 32,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          prefixIcon: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              CurrencyFormatter.symbol,
-                              style: fieldText.copyWith(
-                                color: colors.onSurfaceVariant,
+                                child: Text(
+                                  'Belum ada karyawan bergaji bulanan',
+                                  style: fieldTheme.hintStyle,
+                                ),
+                              )
+                            : DropdownButtonFormField<int>(
+                                key: ValueKey(employeeId),
+                                initialValue: employeeId,
+                                isExpanded: true,
+                                dropdownColor: surface,
+                                icon: const Icon(Icons.expand_more),
+                                iconEnabledColor: colors.outline,
+                                iconDisabledColor: colors.outline,
+                                style: fieldText,
+                                decoration: const InputDecoration(
+                                  prefixIcon: Icon(Icons.person_outline),
+                                ),
+                                onChanged: isLoading
+                                    ? null
+                                    : (id) => setState(() => _employeeId = id),
+                                hint: const Text('Pilih karyawan'),
+                                items: [
+                                  for (final employee in salaried)
+                                    DropdownMenuItem(
+                                      value: employee.id,
+                                      child: Text(
+                                        employee.name,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
+                    if (isSalary)
+                      labeled(
+                        'Nominal',
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Semantics(
+                              label: 'Nominal',
+                              value: formattedSalary == null
+                                  ? 'Belum tersedia'
+                                  : '${CurrencyFormatter.symbol} $formattedSalary',
+                              textField: true,
+                              readOnly: true,
+                              excludeSemantics: true,
+                              child: InputDecorator(
+                                decoration: amountDecoration,
+                                child: Text(
+                                  formattedSalary ?? '—',
+                                  textAlign: TextAlign.end,
+                                  style: salary == null
+                                      ? amountText.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        )
+                                      : amountText,
+                                ),
                               ),
                             ),
-                          ),
-                          prefixIconConstraints: const BoxConstraints(),
+                            if (salaryState?.hasError ?? false)
+                              loadError(
+                                'Gaji untuk periode ini gagal dimuat.',
+                                () => ref.invalidate(salaryProvider!),
+                              )
+                            else if (salaryState?.isLoading ?? false)
+                              const LinearProgressIndicator(
+                                semanticsLabel: 'Memuat gaji',
+                              )
+                            else if (salaryState != null && salary == null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Gaji untuk periode ini belum tersedia.',
+                                  style: label,
+                                ),
+                              ),
+                          ],
                         ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Nominal tidak boleh kosong';
-                          }
-                          return _parseNominal(value) == null
-                              ? 'Nominal tidak valid'
-                              : null;
-                        },
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                      )
+                    else
+                      labeled(
+                        'Nominal',
+                        TextFormField(
+                          controller: _nominalController,
+                          readOnly: isLoading,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textInputAction: TextInputAction.next,
+                          textAlign: TextAlign.end,
+                          style: amountText,
+                          scrollPadding: const EdgeInsets.all(32),
+                          decoration: amountDecoration.copyWith(
+                            hintText: '0',
+                            hintStyle: amountText.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Nominal tidak boleh kosong';
+                            }
+                            return _parseNominal(value) == null
+                                ? 'Nominal tidak valid'
+                                : null;
+                          },
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                        ),
                       ),
-                    ),
                     labeled(
                       'Catatan',
                       TextFormField(
@@ -400,7 +483,13 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: isLoading ? null : _onSave,
+                onPressed: isLoading || (isSalary && salary == null)
+                    ? null
+                    : () => _onSave(
+                        date: date,
+                        salary: salary,
+                        employeeId: employeeId,
+                      ),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   textStyle: heading,

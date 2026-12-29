@@ -249,6 +249,9 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Screen ID: `ed9df09cdc17494db63483c653d7f2cd`
   - Fungsi: form mengikuti tema sistem Android dengan aksi simpan yang tetap terjangkau saat keyboard terbuka
   - Terkait issue: `#173`
+- [Tambah Pengeluaran — Gaji Karyawan — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=b0814b7e70674f61aee533470a3eaaf0)
+  - Pemilih karyawan bergaji bulanan dan nominal hanya baca yang mengikuti periode pengeluaran
+  - Terkait issue: `#174`
 
 ### Alur Pengaturan
 
