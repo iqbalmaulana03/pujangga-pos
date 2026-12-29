@@ -266,10 +266,8 @@ void main() {
       expect(find.text('Komisi'), findsNothing);
       await tester.tap(find.text('Gaji').last);
       await tester.pumpAndSettle();
-      final salary = tester
-          .widgetList<TextField>(find.byType(TextField))
-          .singleWhere((field) => field.readOnly);
-      expect(salary.controller!.text, '3000000');
+      expect(find.text('3.000.000'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
