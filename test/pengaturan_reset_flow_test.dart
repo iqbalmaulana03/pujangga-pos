@@ -91,6 +91,70 @@ void main() {
     },
   );
 
+  testWidgets('dialog reset mengikuti perubahan tema saat terbuka', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    var resetCalls = 0;
+    await _openSettings(
+      tester,
+      onReset: () async {
+        resetCalls++;
+      },
+    );
+    await _openResetDialog(tester);
+    final title = find.text('Reset Data Aplikasi?');
+    final route = ModalRoute.of(tester.element(title));
+    final backup = find.widgetWithText(TextButton, 'Cadangkan dan Ekspor Dulu');
+    final cancel = find.widgetWithText(OutlinedButton, 'Batal');
+    final reset = find.widgetWithText(FilledButton, 'Reset Semua Data');
+
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      expect(ModalRoute.of(tester.element(title)), same(route));
+      _expectDialogPalette(
+        tester,
+        surface: dark ? const Color(0xFF19232E) : Colors.white,
+        scrim: dark ? const Color(0xBF0B0F14) : const Color(0x591B1C1A),
+      );
+      expect(
+        tester.widget<Text>(title).style!.color,
+        dark ? const Color(0xFFEDF3F9) : const Color(0xFF1B1C1A),
+      );
+      final warning = find.textContaining('Semua cadangan lokal aplikasi');
+      expect(
+        tester.widget<Text>(warning).style!.color,
+        dark ? const Color(0xFFB4C2D1) : const Color(0xFF434654),
+      );
+      expect(
+        Theme.of(tester.element(backup)).colorScheme.primary,
+        dark ? const Color(0xFF9BB9FF) : const Color(0xFF2157D5),
+      );
+      expect(
+        tester.widget<OutlinedButton>(cancel).style!.side!.resolve({})!.color,
+        dark ? const Color(0xFF6B8095) : const Color(0xFFC3C6D6),
+      );
+      final resetStyle = tester.widget<FilledButton>(reset).style!;
+      expect(
+        resetStyle.backgroundColor!.resolve({}),
+        dark ? const Color(0xFF452530) : const Color(0xFF871E2C),
+      );
+      expect(
+        resetStyle.foregroundColor!.resolve({}),
+        dark ? const Color(0xFFFFB4C0) : Colors.white,
+      );
+      expect(resetCalls, 0);
+    }
+  });
+
   testWidgets('aksi dialog tetap dapat dijangkau pada lebar 360 dp', (
     tester,
   ) async {
@@ -103,12 +167,22 @@ void main() {
     await _openResetDialog(tester);
     final cancel = find.text('Batal');
     final reset = find.text('Reset Semua Data');
-    expect(cancel.hitTestable(), findsOneWidget);
-    expect(reset.hitTestable(), findsOneWidget);
-    expect(
-      tester.getTopLeft(reset).dy,
-      greaterThan(tester.getTopLeft(cancel).dy),
-    );
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    for (final brightness in Brightness.values) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      expect(cancel.hitTestable(), findsOneWidget);
+      expect(reset.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(reset).dy,
+        greaterThan(tester.getTopLeft(cancel).dy),
+      );
+      final backup = find.text('Cadangkan dan Ekspor Dulu');
+      await tester.ensureVisible(backup);
+      await tester.pumpAndSettle();
+      expect(backup.hitTestable(), findsOneWidget);
+    }
   });
 
   testWidgets('ekspor cadangan memerlukan konfirmasi terpisah sebelum reset', (
@@ -119,6 +193,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(shareChannel, null));
     var resetCalls = 0;
     var shareCalls = 0;
+    var backupFails = true;
     var shareFails = true;
     messenger.setMockMethodCallHandler(shareChannel, (call) async {
       expect(call.method, 'share');
@@ -130,6 +205,9 @@ void main() {
 
     await _openSettings(
       tester,
+      beforeBackup: () {
+        if (backupFails) throw StateError('backup_failed');
+      },
       onReset: () async {
         resetCalls++;
       },
@@ -146,6 +224,12 @@ void main() {
     }
 
     await exportBackup();
+    expect(shareCalls, 0);
+    expect(find.text('Cadangan sudah disimpan?'), findsNothing);
+    expect(resetCalls, 0);
+
+    backupFails = false;
+    await exportBackup();
     expect(shareCalls, 1);
     expect(find.text('Cadangan sudah disimpan?'), findsNothing);
     expect(resetCalls, 0);
@@ -153,8 +237,34 @@ void main() {
     shareFails = false;
     await exportBackup();
     expect(shareCalls, 2);
-    expect(find.text('Cadangan sudah disimpan?'), findsOneWidget);
-    expect(resetCalls, 0);
+    final title = find.text('Cadangan sudah disimpan?');
+    final route = ModalRoute.of(tester.element(title));
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    for (final brightness in [
+      Brightness.light,
+      Brightness.dark,
+      Brightness.light,
+    ]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final dark = brightness == Brightness.dark;
+      expect(ModalRoute.of(tester.element(title)), same(route));
+      final theme = Theme.of(tester.element(title));
+      _expectDialogPalette(
+        tester,
+        surface:
+            theme.dialogTheme.backgroundColor ??
+            theme.colorScheme.surfaceContainerHigh,
+        scrim: dark ? const Color(0xBF0B0F14) : Colors.black54,
+      );
+      expect(theme.brightness, brightness);
+      expect(
+        find.textContaining('file telah disimpan di luar'),
+        findsOneWidget,
+      );
+      expect(resetCalls, 0);
+    }
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(resetCalls, 0);
@@ -168,9 +278,24 @@ void main() {
   });
 }
 
+void _expectDialogPalette(
+  WidgetTester tester, {
+  required Color surface,
+  required Color scrim,
+}) {
+  final dialog = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.byType(Material),
+  );
+  expect(tester.widget<Material>(dialog.first).color, surface);
+  final barrier = find.byType(AnimatedModalBarrier);
+  expect(tester.widget<AnimatedModalBarrier>(barrier).color.value, scrim);
+}
+
 Future<void> _openSettings(
   WidgetTester tester, {
   required Future<void> Function() onReset,
+  VoidCallback? beforeBackup,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -181,7 +306,9 @@ Future<void> _openSettings(
         appRecoveryServiceProvider.overrideWith(
           (ref) => _FakeRecoveryService(onReset),
         ),
-        appBackupServiceProvider.overrideWith((ref) => _FakeBackupService()),
+        appBackupServiceProvider.overrideWith(
+          (ref) => _FakeBackupService(beforeBackup),
+        ),
         appStartupProvider.overrideWith((ref) async {
           return const AppStartupState(hasBusinessProfile: true);
         }),
@@ -252,8 +379,13 @@ class _FakeRecoveryService extends Fake implements AppRecoveryService {
 }
 
 class _FakeBackupService extends Fake implements AppBackupService {
+  _FakeBackupService(this.beforeBackup);
+
+  final VoidCallback? beforeBackup;
+
   @override
   Future<AppBackupFile> createBackup({required String? password}) async {
+    beforeBackup?.call();
     return AppBackupFile(
       filePath: 'cadangan-uji.json',
       fileName: 'cadangan-uji.json',
