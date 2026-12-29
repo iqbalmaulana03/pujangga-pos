@@ -193,8 +193,11 @@ void main() {
       expect(find.text('Tambah Karyawan'), findsOneWidget);
       expect(tester.widget<TextFormField>(name).controller!.text, isEmpty);
       expect(Theme.of(tester.element(dialog)).brightness, brightness);
+        await tester.enterText(name, 'Draf karyawan');
       await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Dewi Lestari Putri Saraswati'));
       await tester.pumpAndSettle();
@@ -203,8 +206,12 @@ void main() {
         tester.widget<TextFormField>(name).controller!.text,
         _employee(1).name,
       );
-      await tester.tap(find.text('Batal'));
+        await tester.enterText(name, 'Perubahan belum disimpan');
+        await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+        expect(dialog, findsNothing);
+        expect(find.text(_employee(1).name), findsOneWidget);
+        expect(tester.takeException(), isNull);
     }
   });
 }
