@@ -261,6 +261,11 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Cadangan Pemulihan tetap tersedia melalui Pulihkan Data.
   - Terkait issue: `#7`, `#103`
 
+- [Pengaturan — Pujangga-POS — Mode Gelap](https://stitch.withgoogle.com/projects/17270849819780921036?screen=3859b9395e0042deab186b28added40d)
+  - Screen ID: `3859b9395e0042deab186b28added40d`
+  - Fungsi: halaman utama Pengaturan mengikuti tema sistem Android, termasuk sakelar preferensi dan kartu reset.
+  - Terkait issue: `#177`
+
 - `Edit Profil Usaha — Pujangga-POS`
   - Screen ID: `5d30f6caa2ff4f9eb3ba7181935e3964`
   - Fungsi: formulir layar penuh untuk memperbarui identitas dan logo usaha dari kartu profil di Pengaturan
