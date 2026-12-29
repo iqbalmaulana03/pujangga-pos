@@ -83,7 +83,7 @@ void main() {
       expect(scaffold.backgroundColor, background);
       expect(find.text('AP'), findsOneWidget);
       expect(find.text('Dewi Lestari Putri Saraswati'), findsOneWidget);
-      expect(find.text('Gaji bulanan Rp 2500000'), findsOneWidget);
+      expect(find.text('Gaji bulanan Rp2.500.000'), findsOneWidget);
       expect(find.text('Tambah').hitTestable(), findsOneWidget);
       expect(fab.backgroundColor, colors.primary);
       expect(fab.foregroundColor, colors.onPrimary);

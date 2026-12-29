@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/katalog/presentation/pages/item_form_page.dart';
 import 'package:pujangga_pos/features/karyawan/domain/entities/employee.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
@@ -202,6 +203,43 @@ void main() {
       'effectiveFrom': effectiveFrom,
     });
   });
+
+  for (final (code, symbol, formattedSalary) in [
+    ('USD', r'$', r'$1,234.56'),
+    ('SGD', r'S$', r'S$1,234.56'),
+  ]) {
+    testWidgets('salary dialog and list use the configured $code currency', (
+      tester,
+    ) async {
+      CurrencyFormatter.configure(currencyCode: code, currencySymbol: symbol);
+      addTearDown(() {
+        CurrencyFormatter.configure(currencyCode: 'IDR', currencySymbol: 'Rp');
+      });
+      final controller = _RecordingEmployeeController();
+      await _pumpEmployeePage(
+        tester,
+        controller,
+        Brightness.dark,
+        employees: [
+          Employee(
+            id: 8,
+            name: 'Siti',
+            isActive: true,
+            compensationType: 'monthly_salary',
+            monthlySalary: 1234.56,
+            effectiveFrom: DateTime(2026, 9, 1),
+          ),
+        ],
+      );
+      expect(find.text('Gaji bulanan $formattedSalary'), findsOneWidget);
+      await _tapAndSettle(tester, find.text('Siti'));
+      expect(find.text(symbol), findsOneWidget);
+      expect(find.text('Rp'), findsNothing);
+      expect(find.text('1234.56'), findsOneWidget);
+      await _tapAndSettle(tester, find.text('Simpan'));
+      expect(controller.saves.single['salary'], 1234.56);
+    });
+  }
 
   testWidgets('failed save leaves the employee draft available for retry', (
     tester,

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/employee.dart';
 import '../controllers/employee_controller.dart';
 
@@ -178,7 +179,10 @@ class _EmployeeFormDialogState extends ConsumerState<_EmployeeFormDialog> {
     );
     final unit = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Text(isCommission ? '%' : 'Rp', style: secondaryText),
+      child: Text(
+        isCommission ? '%' : CurrencyFormatter.symbol,
+        style: secondaryText,
+      ),
     );
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
@@ -416,6 +420,7 @@ class _EmployeeTile extends StatelessWidget {
               .join()
               .toUpperCase();
 
+    final salary = employee.monthlySalary;
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -459,7 +464,7 @@ class _EmployeeTile extends StatelessWidget {
         subtitle: Text(
           employee.isCommission
               ? 'Komisi ${employee.commissionPercent?.toStringAsFixed(1)}% · ${employee.commissionScopeLabel}'
-              : 'Gaji bulanan Rp ${employee.monthlySalary?.toStringAsFixed(0)}',
+              : 'Gaji bulanan ${salary == null ? '—' : CurrencyFormatter.format(salary)}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: colors.onSurfaceVariant,
           ),
