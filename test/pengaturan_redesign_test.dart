@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as path;
 import 'package:pujangga_pos/app/router/app_router.dart';
+import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/constants/app_constants.dart';
 import 'package:pujangga_pos/core/errors/app_exception.dart';
@@ -33,6 +34,145 @@ const _testBuildNumber = '17';
 
 void main() {
   setUpAll(initializeAppDateFormatting);
+
+  testWidgets('Pengaturan mengikuti tema sistem tanpa menggeser daftar', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      withSystemTheme: true,
+    );
+
+    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
+    final position = scrollable.position;
+    await tester.scrollUntilVisible(find.text('Versi Aplikasi'), 250);
+    await tester.pumpAndSettle();
+
+    final background = find.byType(Scaffold);
+    final resetTitle = find.text('Reset Data Aplikasi');
+    final dark = AppTheme.dark();
+    expect(
+      tester.widget<Scaffold>(background).backgroundColor,
+      const Color(0xFFFAF9F5),
+    );
+    expect(resetTitle, findsOneWidget);
+
+    final offset = position.pixels;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(background).backgroundColor,
+      dark.scaffoldBackgroundColor,
+    );
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)),
+      same(scrollable),
+    );
+    expect(position.pixels, offset);
+    expect(
+      tester.widget<Text>(resetTitle).style?.color,
+      AppSemanticColors.dark.danger.foreground,
+    );
+    expect(
+      find.ancestor(
+        of: resetTitle,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Material &&
+              widget.color == AppSemanticColors.dark.danger.background,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<Text>(find.text('Versi Aplikasi')).style?.color,
+      dark.colorScheme.onSurface,
+    );
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(background).backgroundColor,
+      const Color(0xFFFAF9F5),
+    );
+    expect(position.pixels, offset);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final succeeds in [true, false]) {
+    testWidgets('Sakelar mempertahankan status saat tema berubah dan simpan '
+        '${succeeds ? 'berhasil' : 'gagal'}', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final pending = Completer<void>();
+      final repository = _SettingsRepository()..pending = pending;
+      await _openSettings(
+        tester,
+        repository: repository,
+        withSystemTheme: true,
+      );
+
+      final printSwitch = find.byType(Switch).first;
+      final stockSwitch = find.byType(Switch).last;
+      await tester.ensureVisible(stockSwitch);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(printSwitch).value, isTrue);
+      expect(tester.widget<Switch>(stockSwitch).value, isFalse);
+
+      await tester.tap(succeeds ? stockSwitch : printSwitch);
+      await tester.pump();
+      expect(repository.writes, 1);
+      expect(tester.widget<Switch>(printSwitch).onChanged, isNull);
+      expect(tester.widget<Switch>(stockSwitch).onChanged, isNull);
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.widget<Switch>(printSwitch).onChanged, isNull);
+      expect(tester.widget<Switch>(stockSwitch).onChanged, isNull);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CircularProgressIndicator &&
+              widget.semanticsLabel == 'Menyimpan preferensi',
+        ),
+        findsOneWidget,
+      );
+
+      if (succeeds) {
+        pending.complete();
+      } else {
+        pending.completeError(StateError('Simpan gagal'));
+      }
+      await tester.pumpAndSettle();
+
+      final scheme = AppTheme.dark().colorScheme;
+      final print = tester.widget<Switch>(printSwitch);
+      final stock = tester.widget<Switch>(stockSwitch);
+      expect(print.onChanged, isNotNull);
+      expect(stock.onChanged, isNotNull);
+      expect(print.value, isTrue);
+      expect(repository.value.autoPrintReceipt, isTrue);
+      expect(stock.value, succeeds);
+      expect(repository.value.stockAllowNegative, succeeds);
+      expect(print.activeTrackColor, scheme.primary);
+      expect(stock.inactiveTrackColor, scheme.surfaceContainerHighest);
+      expect(
+        find.text(
+          succeeds
+              ? 'Preferensi operasional berhasil diperbarui.'
+              : 'Preferensi belum tersimpan. Coba lagi.',
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('Pusat Bantuan', () {
     const channel = MethodChannel('pujangga_pos/support_email');
@@ -605,7 +745,7 @@ void main() {
     platform.platformBrightnessTestValue = Brightness.light;
     addTearDown(platform.clearPlatformBrightnessTestValue);
     final repository = _BusinessProfileRepository(5000000);
-    await _openSettings(tester, profiles: repository);
+    await _openSettings(tester, profiles: repository, withSystemTheme: true);
     await _openCapital(tester);
 
     final dialog = find.byType(Dialog);
@@ -753,6 +893,7 @@ Future<void> _openSettings(
   _SettingsRepository? repository,
   _BusinessProfileRepository? profiles,
   bool withNavigation = false,
+  bool withSystemTheme = false,
   Future<PackageInfo> Function()? readPackageInfo,
 }) async {
   await tester.binding.setSurfaceSize(size);
@@ -798,9 +939,8 @@ Future<void> _openSettings(
       ],
       child: router == null
           ? MaterialApp(
-              theme: AppTheme.light(),
-              darkTheme: AppTheme.dark(),
-              themeMode: ThemeMode.system,
+              theme: withSystemTheme ? AppTheme.light() : null,
+              darkTheme: withSystemTheme ? AppTheme.dark() : null,
               home: const PengaturanPage(),
             )
           : MaterialApp.router(routerConfig: router),
@@ -838,6 +978,7 @@ class _BusinessProfileRepository implements BusinessProfileRepository {
 }
 
 class _SettingsRepository implements SettingsRepository {
+  Completer<void>? pending;
   int writes = 0;
 
   AppSettings value = const AppSettings(
@@ -853,6 +994,9 @@ class _SettingsRepository implements SettingsRepository {
   @override
   Future<void> saveSettings(AppSettings settings) async {
     writes++;
+    final write = pending;
+    pending = null;
+    if (write != null) await write.future;
     value = settings;
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/services/dataset_generation.dart';
 import '../../../../core/services/mutation_revision.dart';
 import '../../data/repositories/employee_repository.dart';
@@ -8,7 +9,7 @@ final employeesProvider = FutureProvider.autoDispose<List<Employee>>((ref) {
   ref.watch(datasetGenerationProvider);
   ref.watch(mutationRevisionProvider.select((r) => r.financial));
   return ref.watch(employeeRepositoryProvider).getEmployees();
-});
+}, retry: (_, _) => null);
 
 final activeEmployeesProvider = FutureProvider<List<Employee>>((ref) async {
   ref.watch(datasetGenerationProvider);

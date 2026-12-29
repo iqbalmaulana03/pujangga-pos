@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_semantic_colors.dart';
 import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/services/app_startup_service.dart';
 import '../../../../shared/widgets/business_logo.dart';
@@ -812,6 +813,8 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = _SettingsColors(theme);
     final profileState = ref.watch(businessProfileProvider);
     final settingsState = ref.watch(appSettingsProvider);
     final appVersion = ref.watch(appVersionLabelProvider);
@@ -830,13 +833,17 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
       child: AbsorbPointer(
         absorbing: replacing,
         child: Theme(
-          data: CatalogTheme.of(context),
+          data: colors.dark
+              ? theme.copyWith(
+                  textTheme: theme.textTheme.apply(fontFamily: 'Geist'),
+                )
+              : CatalogTheme.of(context),
           child: Scaffold(
-            backgroundColor: _background,
+            backgroundColor: colors.background,
             appBar: AppBar(
               toolbarHeight: 63,
-              backgroundColor: _background,
-              foregroundColor: _ink,
+              backgroundColor: colors.background,
+              foregroundColor: colors.ink,
               elevation: 0,
               scrolledUnderElevation: 0,
               leading: BackButton(
@@ -846,9 +853,9 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                 'Pengaturan',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(1),
-                child: Divider(height: 1, color: _outline),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Divider(height: 1, color: colors.outline),
               ),
             ),
             body: profileState.when(
@@ -925,7 +932,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                                   stockAllowNegative: value,
                                 ),
                         ),
-                      ]),
+                      ], saving: saving),
                       const SizedBox(height: 16),
                       _section('Manajemen Data Lokal', [
                         _row(
@@ -1002,7 +1009,10 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     );
   }
 
+  _SettingsColors get _colors => _SettingsColors(Theme.of(context));
+
   Widget _buildProfileCard(BusinessProfile? profile) {
+    final colors = _colors;
     final logoPath = profile?.logoPath;
     return _card(
       child: Padding(
@@ -1032,8 +1042,8 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                     profile?.businessName ?? 'Nama Usaha Belum Diisi',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _ink,
+                    style: TextStyle(
+                      color: colors.ink,
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1043,7 +1053,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                       profile.businessType,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _secondary, fontSize: 13),
+                      style: TextStyle(color: colors.secondary, fontSize: 13),
                     ),
                 ],
               ),
@@ -1053,8 +1063,8 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
               child: OutlinedButton(
                 onPressed: () => _openEditProfile(profile),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _ink,
-                  side: const BorderSide(color: _outline),
+                  foregroundColor: colors.ink,
+                  side: BorderSide(color: colors.outline),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 8,
@@ -1074,9 +1084,10 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   Widget _buildResetCard({required bool busy, required VoidCallback? onTap}) {
+    final colors = _colors;
     return _card(
-      color: const Color(0xFFFCE4DF),
-      borderColor: const Color(0xFFEFB5B0),
+      color: colors.dangerSurface,
+      borderColor: colors.dangerOutline,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -1086,22 +1097,25 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
             children: [
               _icon(Icons.delete_forever_outlined, destructive: true),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Reset Data Aplikasi',
                       style: TextStyle(
-                        color: _resetInk,
+                        color: colors.danger,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
                       'Hapus semua data Pujangga-POS dari perangkat ini secara permanen.',
-                      style: TextStyle(color: Color(0xFFA72B2B), fontSize: 13),
+                      style: TextStyle(
+                        color: colors.dangerDescription,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -1121,13 +1135,14 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   Widget _buildErrorScreen(String message, VoidCallback onRetry) {
+    final colors = _colors;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded, size: 48, color: _resetInk),
+            Icon(Icons.warning_amber_rounded, size: 48, color: colors.danger),
             const SizedBox(height: 16),
             const Text(
               'Gagal memuat pengaturan',
@@ -1143,22 +1158,38 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     );
   }
 
-  Widget _section(String title, List<Widget> rows) {
+  Widget _section(String title, List<Widget> rows, {bool saving = false}) {
+    final colors = _colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: _secondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: colors.secondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (saving)
+                SizedBox.square(
+                  dimension: 12,
+                  child: CircularProgressIndicator(
+                    color: colors.accent,
+                    strokeWidth: 2,
+                    semanticsLabel: 'Menyimpan preferensi',
+                  ),
+                ),
+            ],
           ),
         ),
         _card(
@@ -1166,11 +1197,11 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
             children: [
               for (var index = 0; index < rows.length; index++) ...[
                 if (index > 0)
-                  const Divider(
+                  Divider(
                     height: 1,
                     indent: 64,
                     endIndent: 16,
-                    color: _divider,
+                    color: colors.divider,
                   ),
                 rows[index],
               ],
@@ -1181,16 +1212,13 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     );
   }
 
-  Widget _card({
-    required Widget child,
-    Color color = Colors.white,
-    Color borderColor = _divider,
-  }) {
+  Widget _card({required Widget child, Color? color, Color? borderColor}) {
+    final colors = _colors;
     return Material(
-      color: color,
+      color: color ?? colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: borderColor),
+        side: BorderSide(color: borderColor ?? colors.divider),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -1198,17 +1226,18 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   Widget _icon(IconData icon, {double size = 36, bool destructive = false}) {
+    final colors = _colors;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: destructive ? const Color(0xFFFFDAD6) : const Color(0xFFDBE1FF),
+        color: destructive ? colors.dangerIconSurface : colors.iconSurface,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Icon(
         icon,
         size: size == 40 ? 22 : 20,
-        color: destructive ? _resetInk : CatalogTheme.accent,
+        color: destructive ? colors.danger : colors.accent,
       ),
     );
   }
@@ -1223,6 +1252,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     bool readOnly = false,
     Widget? control,
   }) {
+    final colors = _colors;
     return InkWell(
       onTap: onTap,
       excludeFromSemantics: control != null,
@@ -1239,8 +1269,8 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                   children: [
                     Text(
                       label,
-                      style: const TextStyle(
-                        color: _ink,
+                      style: TextStyle(
+                        color: colors.ink,
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1248,7 +1278,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                     if (description != null)
                       Text(
                         description,
-                        style: const TextStyle(color: _secondary, fontSize: 13),
+                        style: TextStyle(color: colors.secondary, fontSize: 13),
                       ),
                   ],
                 ),
@@ -1262,10 +1292,10 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                   child: Text(
                     value,
                     textAlign: TextAlign.end,
-                    style: const TextStyle(
-                      color: _secondary,
+                    style: TextStyle(
+                      color: colors.secondary,
                       fontSize: 14,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -1281,7 +1311,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 else
-                  const Icon(Icons.chevron_right, size: 20, color: _secondary),
+                  Icon(Icons.chevron_right, size: 20, color: colors.secondary),
               ],
             ],
           ),
@@ -1296,6 +1326,8 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     bool value,
     ValueChanged<bool>? onChanged,
   ) {
+    final colors = _colors;
+    final scheme = colors.theme.colorScheme;
     return MergeSemantics(
       child: _row(
         icon,
@@ -1304,15 +1336,68 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
         control: Switch(
           value: value,
           onChanged: onChanged,
-          activeTrackColor: CatalogTheme.accent,
-          activeThumbColor: Colors.white,
-          inactiveTrackColor: const Color(0xFFE3E2DF),
-          inactiveThumbColor: Colors.white,
-          trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-          trackOutlineWidth: const WidgetStatePropertyAll(0),
+          activeTrackColor: colors.accent,
+          activeThumbColor: colors.dark ? scheme.onPrimary : Colors.white,
+          inactiveTrackColor: colors.dark
+              ? scheme.surfaceContainerHighest
+              : const Color(0xFFE3E2DF),
+          inactiveThumbColor: colors.dark
+              ? scheme.onSurfaceVariant
+              : Colors.white,
+          trackColor: WidgetStateProperty.resolveWith((states) {
+            if (!states.contains(WidgetState.disabled)) return null;
+            if (states.contains(WidgetState.selected)) {
+              return colors.iconSurface;
+            }
+            return colors.dark
+                ? scheme.surfaceContainerHighest
+                : const Color(0xFFE3E2DF);
+          }),
+          thumbColor: WidgetStateProperty.resolveWith((states) {
+            if (!states.contains(WidgetState.disabled)) return null;
+            return states.contains(WidgetState.selected)
+                ? colors.accent
+                : colors.outline;
+          }),
+          trackOutlineColor: WidgetStatePropertyAll(
+            colors.dark && !value ? scheme.outline : Colors.transparent,
+          ),
+          trackOutlineWidth: WidgetStatePropertyAll(
+            colors.dark && !value ? 1 : 0,
+          ),
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
     );
   }
+}
+
+class _SettingsColors {
+  _SettingsColors(this.theme);
+
+  final ThemeData theme;
+
+  bool get dark => theme.brightness == Brightness.dark;
+  ColorScheme get _scheme => theme.colorScheme;
+  StatusColors get _danger =>
+      (theme.extension<AppSemanticColors>() ?? AppSemanticColors.dark).danger;
+
+  Color get background => dark ? theme.scaffoldBackgroundColor : _background;
+  Color get surface => dark ? _scheme.surface : Colors.white;
+  Color get ink => dark ? _scheme.onSurface : _ink;
+  Color get secondary => dark ? _scheme.onSurfaceVariant : _secondary;
+  Color get outline => dark ? _scheme.outline : _outline;
+  Color get divider => dark ? _scheme.outlineVariant : _divider;
+  Color get accent => dark ? _scheme.primary : CatalogTheme.accent;
+  Color get iconSurface =>
+      dark ? _scheme.secondaryContainer : const Color(0xFFDBE1FF);
+  Color get danger => dark ? _danger.foreground : _resetInk;
+  Color get dangerSurface =>
+      dark ? _danger.background : const Color(0xFFFCE4DF);
+  Color get dangerOutline =>
+      dark ? _danger.foreground : const Color(0xFFEFB5B0);
+  Color get dangerDescription =>
+      dark ? _danger.foreground : const Color(0xFFA72B2B);
+  Color get dangerIconSurface =>
+      dark ? _scheme.surface : const Color(0xFFFFDAD6);
 }

@@ -102,22 +102,63 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final background = isDark ? theme.scaffoldBackgroundColor : _background;
+    final surface = isDark ? colors.surface : Colors.white;
+    final appBarColor = isDark ? surface : background;
+    final divider = isDark ? colors.outlineVariant : _outline;
+    final outline = isDark ? colors.outline : _outline;
+    final text = isDark ? colors.onSurface : _ink;
+    final secondaryText = isDark
+        ? colors.onSurfaceVariant
+        : const Color(0xFF444756);
+    final primary = isDark ? colors.primary : _blue;
+    final inputSurface = isDark ? colors.surfaceContainerHighest : null;
+    final panelDecoration = BoxDecoration(
+      color: surface,
+      border: Border.all(color: divider),
+      borderRadius: BorderRadius.circular(12),
+    );
     final buttonShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(8),
     );
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(8),
-      borderSide: const BorderSide(color: _outline),
+      borderSide: BorderSide(color: outline),
     );
     return Theme(
       data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: 'Geist', bodyColor: _ink),
+        textTheme: theme.textTheme.apply(
+          fontFamily: 'Geist',
+          bodyColor: text,
+          displayColor: text,
+        ),
+        textSelectionTheme: isDark
+            ? theme.textSelectionTheme.copyWith(
+                cursorColor: primary,
+                selectionColor: primary.withValues(alpha: 0.35),
+                selectionHandleColor: primary,
+              )
+            : null,
         inputDecorationTheme: InputDecorationTheme(
+          filled: isDark,
+          fillColor: inputSurface,
+          hintStyle: isDark ? TextStyle(color: secondaryText) : null,
           border: border,
           enabledBorder: border,
           focusedBorder: border.copyWith(
-            borderSide: const BorderSide(color: _blue),
+            borderSide: BorderSide(color: primary, width: isDark ? 2 : 1),
           ),
+          errorBorder: isDark
+              ? border.copyWith(borderSide: BorderSide(color: colors.error))
+              : null,
+          focusedErrorBorder: isDark
+              ? border.copyWith(
+                  borderSide: BorderSide(color: colors.error, width: 2),
+                )
+              : null,
+          errorStyle: isDark ? TextStyle(color: colors.error) : null,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 12,
@@ -127,16 +168,20 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            foregroundColor: _ink,
-            side: const BorderSide(color: _outline),
+            backgroundColor: inputSurface,
+            foregroundColor: text,
+            disabledForegroundColor: isDark ? secondaryText : null,
+            side: BorderSide(color: outline),
             shape: buttonShape,
           ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             minimumSize: const Size(0, 48),
-            backgroundColor: _blue,
-            foregroundColor: Colors.white,
+            backgroundColor: primary,
+            foregroundColor: isDark ? colors.onPrimary : Colors.white,
+            disabledBackgroundColor: inputSurface,
+            disabledForegroundColor: isDark ? secondaryText : null,
             shape: buttonShape,
           ),
         ),
@@ -144,10 +189,10 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
       child: PopScope(
         canPop: !_busy,
         child: Scaffold(
-          backgroundColor: _background,
+          backgroundColor: background,
           appBar: AppBar(
-            backgroundColor: _background,
-            foregroundColor: _ink,
+            backgroundColor: appBarColor,
+            foregroundColor: text,
             surfaceTintColor: Colors.transparent,
             toolbarHeight: 64,
             leading: IconButton(
@@ -160,9 +205,9 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
               'Edit Profil Usaha',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-            bottom: const PreferredSize(
-              preferredSize: Size.fromHeight(1),
-              child: Divider(height: 1, color: _outline),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(height: 1, color: divider),
             ),
           ),
           body: SafeArea(
@@ -180,6 +225,7 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _panel(
+                              panelDecoration,
                               LogoPicker(
                                 path: _logoPath,
                                 compact: true,
@@ -192,6 +238,7 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
                             ),
                             const SizedBox(height: 16),
                             _panel(
+                              panelDecoration,
                               Form(
                                 key: _form,
                                 child: Column(
@@ -202,21 +249,33 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
                                     _field(
                                       'Nama Usaha',
                                       _name,
+                                      annotationColor: primary,
                                       fieldKey: _nameField,
                                     ),
                                     _field(
                                       'Jenis Usaha',
                                       _type,
+                                      annotationColor: primary,
                                       fieldKey: _typeField,
                                     ),
-                                    _field('Nama Pemilik', _owner),
+                                    _field(
+                                      'Nama Pemilik',
+                                      _owner,
+                                      annotationColor: secondaryText,
+                                    ),
                                     _field(
                                       'Nomor Kontak',
                                       _contact,
+                                      annotationColor: secondaryText,
                                       keyboardType: TextInputType.phone,
                                       hint: '0812-xxxx-xxxx',
                                     ),
-                                    _field('Alamat', _address, lines: 3),
+                                    _field(
+                                      'Alamat',
+                                      _address,
+                                      annotationColor: secondaryText,
+                                      lines: 3,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -229,9 +288,9 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
                 ),
                 Container(
                   width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    border: Border(top: BorderSide(color: _outline)),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    border: Border(top: BorderSide(color: divider)),
                   ),
                   child: SafeArea(
                     top: false,
@@ -289,19 +348,16 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
     );
   }
 
-  Widget _panel(Widget child) => Container(
+  Widget _panel(BoxDecoration decoration, Widget child) => Container(
     padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: _outline),
-      borderRadius: BorderRadius.circular(12),
-    ),
+    decoration: decoration,
     child: child,
   );
 
   Widget _field(
     String label,
     TextEditingController controller, {
+    required Color annotationColor,
     GlobalKey? fieldKey,
     TextInputType? keyboardType,
     String? hint,
@@ -320,7 +376,7 @@ class _EditProfilUsahaPageState extends ConsumerState<EditProfilUsahaPage> {
                 TextSpan(
                   text: requiredField ? ' *' : ' (opsional)',
                   style: TextStyle(
-                    color: requiredField ? _blue : const Color(0xFF444756),
+                    color: annotationColor,
                     fontSize: requiredField ? 14 : 13,
                   ),
                 ),
