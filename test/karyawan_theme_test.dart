@@ -151,6 +151,24 @@ void main() {
     }
   });
 
+  testWidgets('gagal memuat tampil langsung dan pengguna bisa mencoba lagi', (
+    tester,
+  ) async {
+    var loads = 0;
+    await _openList(tester, () async {
+      if (++loads == 1) throw StateError('pembacaan gagal');
+      return [_employee(0)];
+    });
+
+    await tester.pump();
+    expect(find.text('Gagal memuat data karyawan.'), findsOneWidget);
+    expect(loads, 1);
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Andi Pratama'), findsOneWidget);
+    expect(loads, 2);
+  });
+
   testWidgets('perubahan tema sistem mempertahankan posisi daftar dan data', (
     tester,
   ) async {
@@ -193,11 +211,11 @@ void main() {
       expect(find.text('Tambah Karyawan'), findsOneWidget);
       expect(tester.widget<TextFormField>(name).controller!.text, isEmpty);
       expect(Theme.of(tester.element(dialog)).brightness, brightness);
-        await tester.enterText(name, 'Draf karyawan');
+      await tester.enterText(name, 'Draf karyawan');
       await tester.tap(find.text('Batal'));
       await tester.pumpAndSettle();
-        expect(dialog, findsNothing);
-        expect(tester.takeException(), isNull);
+      expect(dialog, findsNothing);
+      expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Dewi Lestari Putri Saraswati'));
       await tester.pumpAndSettle();
@@ -206,12 +224,12 @@ void main() {
         tester.widget<TextFormField>(name).controller!.text,
         _employee(1).name,
       );
-        await tester.enterText(name, 'Perubahan belum disimpan');
-        await tester.binding.handlePopRoute();
+      await tester.enterText(name, 'Perubahan belum disimpan');
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-        expect(dialog, findsNothing);
-        expect(find.text(_employee(1).name), findsOneWidget);
-        expect(tester.takeException(), isNull);
+      expect(dialog, findsNothing);
+      expect(find.text(_employee(1).name), findsOneWidget);
+      expect(tester.takeException(), isNull);
     }
   });
 }

@@ -35,8 +35,10 @@ class KaryawanPage extends ConsumerWidget {
       ),
       body: employees.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) =>
-            const _EmployeeListMessage('Gagal memuat data karyawan.'),
+        error: (_, _) => _EmployeeListMessage(
+          'Gagal memuat data karyawan.',
+          onRetry: () => ref.invalidate(employeesProvider),
+        ),
         data: (items) => items.isEmpty
             ? const _EmployeeListMessage('Belum ada data karyawan.')
             : ListView.separated(
@@ -245,18 +247,28 @@ class _EmployeeFormDialogState extends ConsumerState<_EmployeeFormDialog> {
 }
 
 class _EmployeeListMessage extends StatelessWidget {
-  const _EmployeeListMessage(this.message);
+  const _EmployeeListMessage(this.message, {this.onRetry});
 
   final String message;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
       padding: const EdgeInsets.all(16),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (onRetry != null)
+            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+        ],
       ),
     ),
   );
