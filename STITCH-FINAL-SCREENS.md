@@ -249,6 +249,9 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Screen ID: `ed9df09cdc17494db63483c653d7f2cd`
   - Fungsi: form mengikuti tema sistem Android dengan aksi simpan yang tetap terjangkau saat keyboard terbuka
   - Terkait issue: `#173`
+- [Tambah Pengeluaran — Gaji Karyawan — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=b0814b7e70674f61aee533470a3eaaf0)
+  - Pemilih karyawan bergaji bulanan dan nominal hanya baca yang mengikuti periode pengeluaran
+  - Terkait issue: `#174`
 
 ### Alur Pengaturan
 
@@ -291,6 +294,13 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 - Cadangkan Data (issue `#111`)
   - [Dengan Kata Sandi](https://stitch.withgoogle.com/projects/17270849819780921036?screen=06eaf05e93fc46b2827361fabb5ef2cf) adalah pilihan awal. Panel menampilkan kata sandi dan konfirmasi.
   - [Tanpa Kata Sandi](https://stitch.withgoogle.com/projects/17270849819780921036?screen=ef4988e8470c4d79b9840e0cfe01cafc) menampilkan peringatan bahwa siapa pun yang memiliki file dapat membaca isinya.
+
+### Alur Karyawan
+
+- [Karyawan — Daftar — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=727ce48a332d460786204b620d857820)
+- [Karyawan — Kosong — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=0fa3754da84146018912a4f0cf36c177)
+
+Kedua layar menjadi acuan issue `#175` untuk subalur Pengaturan → Karyawan. Daftar tetap menyertakan nominal gaji bulanan agar informasi kompensasi tersedia di kedua tema. Gunakan latar yang sama untuk app bar pada semua keadaan daftar.
 
 ## 2. Aturan Navigasi Final
 
