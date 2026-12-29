@@ -290,6 +290,13 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - [Dengan Kata Sandi](https://stitch.withgoogle.com/projects/17270849819780921036?screen=06eaf05e93fc46b2827361fabb5ef2cf) adalah pilihan awal. Panel menampilkan kata sandi dan konfirmasi.
   - [Tanpa Kata Sandi](https://stitch.withgoogle.com/projects/17270849819780921036?screen=ef4988e8470c4d79b9840e0cfe01cafc) menampilkan peringatan bahwa siapa pun yang memiliki file dapat membaca isinya.
 
+### Alur Karyawan
+
+- [Karyawan — Daftar — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=727ce48a332d460786204b620d857820)
+- [Karyawan — Kosong — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=0fa3754da84146018912a4f0cf36c177)
+
+Kedua layar menjadi acuan issue `#175` untuk subalur Pengaturan → Karyawan. Daftar tetap menyertakan nominal gaji bulanan agar informasi kompensasi tersedia di kedua tema. Gunakan latar yang sama untuk app bar pada semua keadaan daftar.
+
 ## 2. Aturan Navigasi Final
 
 - Bottom navigation final harus konsisten dengan 5 item:
