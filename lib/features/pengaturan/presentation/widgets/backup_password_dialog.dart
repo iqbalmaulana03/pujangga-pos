@@ -36,7 +36,17 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final darkRecovery =
+        widget.requireEncryption && theme.brightness == Brightness.dark;
     return AlertDialog(
+      shape: darkRecovery
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: colors.outlineVariant),
+            )
+          : null,
       title: Text(widget.creating ? 'Lindungi Cadangan' : 'Buka Cadangan'),
       content: SingleChildScrollView(
         child: Form(
@@ -46,9 +56,13 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (widget.creating) ...[
-                const Text(
+                Text(
                   'Simpan kata sandi di tempat aman. Kata sandi diperlukan untuk memulihkan di perangkat lain dan tidak dapat direset.',
+                  style: darkRecovery
+                      ? TextStyle(color: colors.onSurfaceVariant)
+                      : null,
                 ),
+                if (darkRecovery) const SizedBox(height: 16),
                 if (!widget.requireEncryption)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -63,6 +77,9 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
                   obscureText: true,
                   autocorrect: false,
                   enableSuggestions: false,
+                  textInputAction: widget.creating
+                      ? TextInputAction.next
+                      : null,
                   decoration: const InputDecoration(labelText: 'Kata sandi'),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -74,7 +91,8 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
                     return null;
                   },
                 ),
-                if (widget.creating)
+                if (widget.creating) ...[
+                  if (darkRecovery) const SizedBox(height: 12),
                   TextFormField(
                     controller: _confirmation,
                     obscureText: true,
@@ -87,6 +105,7 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
                         ? 'Kata sandi tidak sama.'
                         : null,
                   ),
+                ],
               ] else
                 const Text(
                   'Tanpa enkripsi, siapa pun yang memperoleh file dapat membaca profil, transaksi, harga modal, dan gaji karyawan. Bagikan hanya kepada pihak tepercaya.',
