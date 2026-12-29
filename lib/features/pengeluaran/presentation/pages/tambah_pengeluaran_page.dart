@@ -154,6 +154,9 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
         loadedSalary != null && loadedSalary.isFinite && loadedSalary > 0
         ? loadedSalary
         : null;
+    final formattedSalary = salary == null
+        ? null
+        : CurrencyFormatter.formatNoSymbol(salary);
     final heading = theme.textTheme.titleLarge!.copyWith(
       fontFamily: 'Geist',
       fontSize: 20,
@@ -373,16 +376,16 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                           children: [
                             Semantics(
                               label: 'Nominal',
+                              value: formattedSalary == null
+                                  ? 'Belum tersedia'
+                                  : '${CurrencyFormatter.symbol} $formattedSalary',
                               textField: true,
                               readOnly: true,
+                              excludeSemantics: true,
                               child: InputDecorator(
                                 decoration: amountDecoration,
                                 child: Text(
-                                  salary == null
-                                      ? '—'
-                                      : CurrencyFormatter.formatNoSymbol(
-                                          salary,
-                                        ),
+                                  formattedSalary ?? '—',
                                   textAlign: TextAlign.end,
                                   style: salary == null
                                       ? amountText.copyWith(

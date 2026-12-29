@@ -159,6 +159,12 @@ void main() {
     await tester.enterText(_notes, 'Gaji bulan ini');
     tester.testTextInput.hide();
     final amount = find.text('3.500.000');
+    final readOnlyAmount = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics &&
+          widget.properties.readOnly == true &&
+          widget.properties.textField == true,
+    );
 
     for (final brightness in [Brightness.dark, Brightness.light]) {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -182,6 +188,10 @@ void main() {
       expect(
         tester.widget<Text>(amount).style!.color,
         theme.colorScheme.onSurface,
+      );
+      expect(
+        tester.getSemantics(readOnlyAmount).getSemanticsData().value,
+        'Rp 3.500.000',
       );
       expect(find.text('Andi'), findsOneWidget);
       expect(find.text('Gaji Karyawan'), findsOneWidget);
