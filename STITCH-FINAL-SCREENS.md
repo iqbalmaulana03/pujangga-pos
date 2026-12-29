@@ -271,6 +271,7 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Fungsi: formulir layar penuh untuk memperbarui identitas dan logo usaha dari kartu profil di Pengaturan
   - Terkait issue: `#104`
   - [Proyek Stitch](https://stitch.withgoogle.com/projects/17270849819780921036)
+  - Acuan #178 mengikuti [Edit Profil Usaha — Mode Gelap](https://stitch.withgoogle.com/projects/17270849819780921036?screen=7890dd8dce3b438d915d535f0b12d7ce) dan [Pemilih dan Pratinjau Logo — Mode Gelap](https://stitch.withgoogle.com/projects/17270849819780921036?screen=617c2119699a4f73bdff69aad05f753d).
 
 - [`Modal Awal Usaha`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=86c349e0d65a45e4af2962f26f707eef)
   - Screen ID: `86c349e0d65a45e4af2962f26f707eef`

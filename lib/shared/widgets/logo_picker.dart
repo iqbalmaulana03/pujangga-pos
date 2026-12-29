@@ -119,48 +119,61 @@ class _LogoPickerState extends ConsumerState<LogoPicker> {
     );
   }
 
-  Widget _compactPicker(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          SizedBox.square(
-            dimension: 48,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: widget.path == null
-                  ? const ColoredBox(
-                      color: Color(0xFFDBE1FF),
-                      child: Icon(
-                        Icons.storefront_outlined,
-                        color: Color(0xFF2157D5),
-                      ),
+  Widget _compactPicker(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SizedBox.square(
+              dimension: 48,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: widget.path == null
+                    ? ColoredBox(
+                        color: isDark
+                            ? const Color(0xFF263C63)
+                            : const Color(0xFFDBE1FF),
+                        child: Icon(
+                          Icons.storefront_outlined,
+                          color: isDark
+                              ? const Color(0xFFBED1FF)
+                              : const Color(0xFF2157D5),
+                        ),
+                      )
+                    : _preview(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(child: Text('Logo Usaha (opsional)')),
+            const SizedBox(width: 12),
+            OutlinedButton(
+              onPressed: widget.enabled && !_busy ? _pick : null,
+              child: Text(_busy ? 'Memproses…' : 'Pilih Logo'),
+            ),
+          ],
+        ),
+        if (widget.path != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              style: isDark
+                  ? TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
                     )
-                  : _preview(),
+                  : null,
+              onPressed: widget.enabled && !_busy
+                  ? () => widget.onChanged(null)
+                  : null,
+              child: const Text('Hapus Logo'),
             ),
           ),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Logo Usaha (opsional)')),
-          const SizedBox(width: 12),
-          OutlinedButton(
-            onPressed: widget.enabled && !_busy ? _pick : null,
-            child: Text(_busy ? 'Memproses…' : 'Pilih Logo'),
-          ),
-        ],
-      ),
-      if (widget.path != null)
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: widget.enabled && !_busy
-                ? () => widget.onChanged(null)
-                : null,
-            child: const Text('Hapus Logo'),
-          ),
-        ),
-      ?_errorText(context),
-    ],
-  );
+        ?_errorText(context),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
