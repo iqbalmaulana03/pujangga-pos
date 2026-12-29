@@ -15,7 +15,7 @@ class KaryawanPage extends ConsumerWidget {
       backgroundColor: const Color(0xFFF8FAF8),
       appBar: AppBar(title: const Text('Karyawan')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showForm(context, ref),
+        onPressed: () => _showForm(context),
         label: const Text('Tambah'),
         icon: const Icon(Icons.person_add),
         backgroundColor: const Color(0xFF0D5C56),
@@ -32,173 +32,318 @@ class KaryawanPage extends ConsumerWidget {
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) => _EmployeeTile(
                   employee: items[index],
-                  onTap: () => _showForm(context, ref, items[index]),
+                  onTap: () => _showForm(context, items[index]),
                 ),
               ),
       ),
     );
   }
 
-  Future<void> _showForm(
-    BuildContext context,
-    WidgetRef ref, [
-    Employee? employee,
-  ]) async {
-    final name = TextEditingController(text: employee?.name);
-    final value = TextEditingController(
-      text: employee?.isCommission == true
-          ? '${employee?.commissionPercent ?? ''}'
-          : '${employee?.monthlySalary ?? ''}',
-    );
-    var type = employee?.compensationType ?? 'commission';
-    var scope = employee?.commissionScope ?? 'all';
-    var active = employee?.isActive ?? true;
-    final formKey = GlobalKey<FormState>();
+  Future<void> _showForm(BuildContext context, [Employee? employee]) async {
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: Text(employee == null ? 'Tambah Karyawan' : 'Edit Karyawan'),
-          content: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: name,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama karyawan',
-                    ),
-                    validator: (v) => v!.trim().isEmpty ? 'Wajib diisi' : null,
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: type,
-                    decoration: const InputDecoration(
-                      labelText: 'Skema kompensasi',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'commission',
-                        child: Text('Komisi transaksi'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'monthly_salary',
-                        child: Text('Gaji bulanan'),
-                      ),
-                    ],
-                    onChanged: (v) => setState(() => type = v!),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: value,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: type == 'commission'
-                          ? 'Persentase komisi (%)'
-                          : 'Gaji bulanan',
-                    ),
-                    validator: (v) {
-                      final n = double.tryParse(v!.replaceAll(',', '.'));
-                      if (n == null ||
-                          !n.isFinite ||
-                          n <= 0 ||
-                          (type == 'commission' && n > 100)) {
-                        return 'Nilai tidak valid';
-                      }
-                      return null;
-                    },
-                  ),
-                  if (type == 'commission') ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: scope,
-                      decoration: const InputDecoration(
-                        labelText: 'Cakupan komisi',
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'all',
-                          child: Text('Barang dan jasa'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'service',
-                          child: Text('Jasa saja'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'product',
-                          child: Text('Barang saja'),
-                        ),
-                      ],
-                      onChanged: (v) => setState(() => scope = v!),
-                    ),
-                    const Text(
-                      'Dihitung setelah diskon, tanpa pajak.',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ],
-                  SwitchListTile(
-                    title: const Text('Karyawan aktif'),
-                    value: active,
-                    onChanged: (v) => setState(() => active = v),
-                  ),
-                ],
-              ),
+      builder: (_) => _EmployeeFormDialog(employee: employee),
+    );
+  }
+}
+
+class _EmployeeFormDialog extends ConsumerStatefulWidget {
+  const _EmployeeFormDialog({this.employee});
+
+  final Employee? employee;
+
+  @override
+  ConsumerState<_EmployeeFormDialog> createState() =>
+      _EmployeeFormDialogState();
+}
+
+class _EmployeeFormDialogState extends ConsumerState<_EmployeeFormDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+  late final TextEditingController _value;
+  late String _type;
+  late String _scope;
+  late bool _active;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final employee = widget.employee;
+    _name = TextEditingController(text: employee?.name);
+    _value = TextEditingController(
+      text:
+          (employee?.isCommission == true
+                  ? employee?.commissionPercent
+                  : employee?.monthlySalary)
+              ?.toString(),
+    );
+    _type = employee?.compensationType ?? 'commission';
+    _scope = employee?.commissionScope ?? 'all';
+    _active = employee?.isActive ?? true;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _value.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_formKey.currentState!.validate()) return;
+
+    setState(() => _saving = true);
+    final employee = widget.employee;
+    final amount = double.parse(_value.text.replaceAll(',', '.'));
+    await ref
+        .read(employeeControllerProvider.notifier)
+        .save(
+          id: employee?.id,
+          name: _name.text,
+          isActive: _active,
+          compensationType: _type,
+          commissionScope: _scope,
+          commissionPercent: _type == 'commission' ? amount : null,
+          monthlySalary: _type == 'monthly_salary' ? amount : null,
+          effectiveFrom: employee?.effectiveFrom ?? DateTime.now(),
+        );
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+
+    final saveState = ref.read(employeeControllerProvider);
+    if (saveState.hasError) {
+      setState(() => _saving = false);
+      final error = saveState.error;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is AppException
+                ? error.message
+                : 'Karyawan gagal disimpan. Periksa data lalu coba lagi.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Widget _field(String label, Widget child) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
+        ),
+        const SizedBox(height: 6),
+        Semantics(label: label, child: child),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isCommission = _type == 'commission';
+    final secondaryText = theme.textTheme.bodyMedium?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final unit = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Text(isCommission ? '%' : 'Rp', style: secondaryText),
+    );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+
+    return AlertDialog(
+      scrollable: true,
+      constraints: const BoxConstraints(maxWidth: 342),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      titleTextStyle: theme.textTheme.titleLarge?.copyWith(
+        color: colors.onSurface,
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+      ),
+      title: Text(
+        widget.employee == null ? 'Tambah Karyawan' : 'Edit Karyawan',
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _field(
+              'Nama karyawan',
+              TextFormField(
+                controller: _name,
+                decoration: const InputDecoration(
+                  hintText: 'Masukkan nama karyawan',
+                ),
+                validator: (value) =>
+                    value!.trim().isEmpty ? 'Wajib diisi' : null,
+              ),
             ),
-            FilledButton(
-              onPressed: () async {
-                if (!formKey.currentState!.validate()) return;
-                final n = double.parse(value.text.replaceAll(',', '.'));
-                await ref
-                    .read(employeeControllerProvider.notifier)
-                    .save(
-                      id: employee?.id,
-                      name: name.text,
-                      isActive: active,
-                      compensationType: type,
-                      commissionScope: scope,
-                      commissionPercent: type == 'commission' ? n : null,
-                      monthlySalary: type == 'monthly_salary' ? n : null,
-                      effectiveFrom: employee?.effectiveFrom ?? DateTime.now(),
-                    );
-                final saveState = ref.read(employeeControllerProvider);
-                if (saveState.hasError) {
-                  if (context.mounted) {
-                    final error = saveState.error;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          error is AppException ? error.message : 'Karyawan gagal disimpan. Periksa data lalu coba lagi.',
-                        ),
-                      ),
-                    );
+            const SizedBox(height: 16),
+            _field(
+              'Skema kompensasi',
+              DropdownButtonFormField<String>(
+                initialValue: _type,
+                isExpanded: true,
+                dropdownColor: colors.surfaceContainerHighest,
+                iconEnabledColor: colors.onSurfaceVariant,
+                decoration: const InputDecoration(),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'commission',
+                    child: Text(
+                      'Komisi transaksi',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  DropdownMenuItem(
+                    value: 'monthly_salary',
+                    child: Text(
+                      'Gaji bulanan',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _type = value!),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _field(
+              isCommission ? 'Persentase komisi (%)' : 'Gaji bulanan',
+              TextFormField(
+                controller: _value,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  prefixIcon: isCommission ? null : unit,
+                  suffixIcon: isCommission ? unit : null,
+                  prefixIconConstraints: const BoxConstraints(),
+                  suffixIconConstraints: const BoxConstraints(),
+                ),
+                validator: (value) {
+                  final amount = double.tryParse(value!.replaceAll(',', '.'));
+                  if (amount == null ||
+                      !amount.isFinite ||
+                      amount <= 0 ||
+                      (isCommission && amount > 100)) {
+                    return 'Nilai tidak valid';
                   }
-                  return;
-                }
-                if (context.mounted) {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  await Future<void>.delayed(const Duration(milliseconds: 100));
-                  if (!context.mounted) return;
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: const Text('Simpan'),
+                  return null;
+                },
+              ),
+            ),
+            if (isCommission) ...[
+              const SizedBox(height: 16),
+              _field(
+                'Cakupan komisi',
+                DropdownButtonFormField<String>(
+                  initialValue: _scope,
+                  isExpanded: true,
+                  dropdownColor: colors.surfaceContainerHighest,
+                  iconEnabledColor: colors.onSurfaceVariant,
+                  decoration: const InputDecoration(),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'all',
+                      child: Text(
+                        'Barang dan jasa',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'product',
+                      child: Text(
+                        'Barang saja',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'service',
+                      child: Text('Jasa saja', overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _scope = value!),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Dihitung setelah diskon, tanpa pajak.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                'Karyawan aktif',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurface,
+                ),
+              ),
+              value: _active,
+              onChanged: (value) => setState(() => _active = value),
+              activeThumbColor: colors.onPrimary,
+              activeTrackColor: colors.primary,
+              inactiveThumbColor: colors.onSurfaceVariant,
+              inactiveTrackColor: colors.outlineVariant,
             ),
           ],
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: colors.onSurfaceVariant,
+            shape: buttonShape,
+          ),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+            shape: buttonShape,
+          ),
+          onPressed: _saving ? null : _save,
+          child: const Text('Simpan'),
+        ),
+      ],
     );
-    name.dispose();
-    value.dispose();
   }
 }
 
