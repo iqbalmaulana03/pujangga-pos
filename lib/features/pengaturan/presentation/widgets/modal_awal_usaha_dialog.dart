@@ -31,11 +31,6 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
     fontSize: 14,
     fontWeight: FontWeight.w500,
   );
-  static final _outlineBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(8),
-    borderSide: const BorderSide(color: _outline),
-  );
-
   late final TextEditingController _amount;
   final _focus = FocusNode();
   bool _edited = false;
@@ -138,17 +133,28 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final ink = dark ? colors.onSurface : _ink;
+    final secondary = dark ? colors.onSurfaceVariant : _secondary;
+    final accent = dark ? colors.primary : _blue;
+    final outlineBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: dark ? colors.outline : _outline),
+    );
+
     return PopScope(
       canPop: !_saving,
       child: Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: dark ? colors.surface : Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         constraints: const BoxConstraints(maxWidth: 358),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: _outline),
+          side: BorderSide(color: dark ? colors.outlineVariant : _outline),
         ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -156,19 +162,19 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Modal Awal Usaha',
                 style: TextStyle(
                   fontFamily: 'Geist',
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  color: _ink,
+                  color: ink,
                 ),
               ),
               const SizedBox(height: 20),
               Text(
                 'Jumlah Modal',
-                style: _labelStyle.copyWith(color: _secondary),
+                style: _labelStyle.copyWith(color: secondary),
               ),
               const SizedBox(height: 6),
               Semantics(
@@ -191,11 +197,11 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
                       });
                     }
                   },
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 16,
-                    color: _ink,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                    color: ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                   decoration: InputDecoration(
                     prefixIcon: Padding(
@@ -205,23 +211,32 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
                       ),
                       child: Text(
                         widget.currencySymbol,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Geist',
                           fontSize: 16,
-                          color: _secondary,
+                          color: secondary,
                         ),
                       ),
                     ),
                     prefixIconConstraints: const BoxConstraints(),
                     hintText: '0',
+                    hintStyle: dark ? TextStyle(color: secondary) : null,
+                    filled: dark ? true : null,
+                    fillColor: dark ? colors.surfaceContainerHighest : null,
                     errorText: _fieldError,
                     errorMaxLines: 3,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 14),
                     constraints: const BoxConstraints(minHeight: 48),
-                    border: _outlineBorder,
-                    enabledBorder: _outlineBorder,
-                    focusedBorder: _outlineBorder.copyWith(
-                      borderSide: const BorderSide(color: _blue),
+                    border: outlineBorder,
+                    enabledBorder: outlineBorder,
+                    focusedBorder: outlineBorder.copyWith(
+                      borderSide: BorderSide(color: accent),
+                    ),
+                    errorBorder: outlineBorder.copyWith(
+                      borderSide: BorderSide(color: colors.error),
+                    ),
+                    focusedErrorBorder: outlineBorder.copyWith(
+                      borderSide: BorderSide(color: colors.error, width: 1.4),
                     ),
                   ),
                 ),
@@ -231,12 +246,7 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text(
-                      error,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
+                    child: Text(error, style: TextStyle(color: colors.error)),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -250,7 +260,7 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
                         ? null
                         : () => Navigator.of(context).pop(),
                     style: TextButton.styleFrom(
-                      foregroundColor: _secondary,
+                      foregroundColor: secondary,
                       minimumSize: const Size(0, 48),
                       textStyle: _labelStyle,
                     ),
@@ -259,8 +269,8 @@ class _ModalAwalUsahaDialogState extends State<ModalAwalUsahaDialog> {
                   FilledButton(
                     onPressed: _saving ? null : _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: _blue,
-                      foregroundColor: Colors.white,
+                      backgroundColor: accent,
+                      foregroundColor: dark ? colors.onPrimary : Colors.white,
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       shape: RoundedRectangleBorder(

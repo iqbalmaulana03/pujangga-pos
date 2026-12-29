@@ -605,14 +605,29 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      barrierColor: const Color(0x59051E2C),
-      builder: (_) => ModalAwalUsahaDialog(
-        initialAmount: profile.modalAwalUsaha,
-        currencyCode: settings.currencyCode,
-        currencySymbol: settings.currencySymbol,
-        onSave: (amount) => ref
-            .read(pengaturanProfilControllerProvider.notifier)
-            .save(profile.copyWith(modalAwalUsaha: amount)),
+      barrierColor: Colors.transparent,
+      useSafeArea: false,
+      builder: (context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: ColoredBox(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.black.withValues(alpha: 0.65)
+                  : const Color(0x59051E2C),
+            ),
+          ),
+          SafeArea(
+            child: ModalAwalUsahaDialog(
+              initialAmount: profile.modalAwalUsaha,
+              currencyCode: settings.currencyCode,
+              currencySymbol: settings.currencySymbol,
+              onSave: (amount) => ref
+                  .read(pengaturanProfilControllerProvider.notifier)
+                  .save(profile.copyWith(modalAwalUsaha: amount)),
+            ),
+          ),
+        ],
       ),
     );
     if (saved == true && mounted) {

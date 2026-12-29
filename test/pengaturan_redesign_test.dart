@@ -738,6 +738,79 @@ void main() {
     expect(find.text(r'$54.32'), findsOneWidget);
   });
 
+  testWidgets('Dialog modal mengikuti tema sistem dan menyimpan nol', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final repository = _BusinessProfileRepository(5000000);
+    await _openSettings(tester, profiles: repository, withSystemTheme: true);
+    await _openCapital(tester);
+
+    final dialog = find.byType(Dialog);
+    final editor = find.byType(EditableText);
+    final prefix = find.text('Rp');
+    final cancel = find.widgetWithText(TextButton, 'Batal');
+    final save = find.widgetWithText(FilledButton, 'Simpan');
+    final validation = find.text('Modal awal wajib diisi.');
+    InputDecoration decoration() =>
+        tester.widget<InputDecorator>(find.byType(InputDecorator)).decoration;
+    Finder scrim(Color color) => find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == color,
+    );
+
+    expect(tester.widget<Dialog>(dialog).backgroundColor, Colors.white);
+    expect(scrim(const Color(0x59051E2C)), findsOneWidget);
+    expect(tester.widget<EditableText>(editor).controller.text, '5.000.000');
+    await tester.enterText(editor, '');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(validation, findsOneWidget);
+    expect(repository.writes, 0);
+
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    final colors = AppTheme.darkScheme;
+    expect(tester.widget<Dialog>(dialog).backgroundColor, colors.surface);
+    expect(scrim(Colors.black.withValues(alpha: 0.65)), findsOneWidget);
+    expect(scrim(const Color(0x59051E2C)), findsNothing);
+    expect(tester.widget<EditableText>(editor).controller.text, isEmpty);
+    expect(tester.widget<EditableText>(editor).style.color, colors.onSurface);
+    expect(tester.widget<Text>(prefix).style!.color, colors.onSurfaceVariant);
+    expect(decoration().fillColor, colors.surfaceContainerHighest);
+    expect(decoration().hintStyle!.color, colors.onSurfaceVariant);
+    expect(decoration().focusedErrorBorder!.borderSide.color, colors.error);
+    expect(validation, findsOneWidget);
+    expect(
+      tester.widget<TextButton>(cancel).style!.foregroundColor!.resolve({}),
+      colors.onSurfaceVariant,
+    );
+    final saveStyle = tester.widget<FilledButton>(save).style!;
+    expect(saveStyle.backgroundColor!.resolve({}), colors.primary);
+    expect(saveStyle.foregroundColor!.resolve({}), colors.onPrimary);
+
+    await tester.enterText(editor, '0');
+    await tester.pumpAndSettle();
+    expect(validation, findsNothing);
+    platform.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(tester.widget<Dialog>(dialog).backgroundColor, Colors.white);
+    expect(tester.widget<EditableText>(editor).focusNode.hasFocus, isTrue);
+    expect(tester.widget<EditableText>(editor).controller.text, '0');
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repository.value.modalAwalUsaha, 0);
+    expect(repository.writes, 1);
+    expect(dialog, findsNothing);
+
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    await _openCapital(tester);
+    expect(tester.widget<Dialog>(dialog).backgroundColor, colors.surface);
+    expect(tester.widget<EditableText>(editor).controller.text, '0');
+  });
+
   testWidgets('Modal menunggu penyimpanan dan bisa dicoba ulang', (
     tester,
   ) async {
