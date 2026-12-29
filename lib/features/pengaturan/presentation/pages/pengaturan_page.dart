@@ -668,9 +668,25 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   Future<void> _showTaxDialog(AppSettings settings) async {
     final parsedTax = await showDialog<double>(
       context: context,
-      barrierColor: const Color(0x59051E2C),
-      builder: (context) =>
-          DefaultTaxDialog(initialValue: _taxText(settings.defaultTaxPercent)),
+      barrierColor: Colors.transparent,
+      useSafeArea: false,
+      builder: (context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: ColoredBox(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xB3070B10)
+                  : const Color(0x59051E2C),
+            ),
+          ),
+          SafeArea(
+            child: DefaultTaxDialog(
+              initialValue: _taxText(settings.defaultTaxPercent),
+            ),
+          ),
+        ],
+      ),
     );
     if (mounted && parsedTax != null) {
       await _handleSettingsSubmit(
