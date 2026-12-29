@@ -269,6 +269,11 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Fungsi: dialog untuk memperbarui nominal modal awal dari Administrasi Bisnis di Pengaturan dengan mata uang aktif.
   - Terkait issue: `#105`
 
+- [`Modal Awal Usaha — Mode Gelap`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=a5ceae161fc8456ea43b613a6ea91dcd)
+  - Screen ID: `a5ceae161fc8456ea43b613a6ea91dcd`
+  - Fungsi: dialog modal awal yang mengikuti tema sistem Android saat dibuka dan saat tema berubah.
+  - Terkait issue: `#179`
+
 - [`Pilih Mata Uang`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=b1d6b210a2424bc2a1fc46238a3e5c7f)
   - Screen ID: `b1d6b210a2424bc2a1fc46238a3e5c7f`
   - Fungsi: dialog IDR, USD, dan SGD dari Preferensi Operasional dengan pembatasan perubahan mata uang dari #73.
