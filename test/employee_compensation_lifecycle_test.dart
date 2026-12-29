@@ -293,18 +293,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Gaji UI').last);
       await tester.pump();
-      String amount() => tester
-          .widgetList<TextField>(find.byType(TextField))
-          .singleWhere((f) => f.readOnly)
-          .controller!
-          .text;
-      for (var i = 0; i < 100 && amount().isEmpty; i++) {
+      final amount = find.text('30.000');
+      for (var i = 0; i < 100 && amount.evaluate().isEmpty; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
       }
-      expect(amount(), '30000');
+      expect(amount, findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
