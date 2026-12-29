@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_recovery_provider.dart';
@@ -45,6 +46,8 @@ void main() {
     'card opens saved profile, cancel discards, and save refreshes it',
     (tester) async {
       final repository = _ProfileRepository();
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -59,7 +62,11 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(home: PengaturanPage()),
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            home: const PengaturanPage(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -116,6 +123,9 @@ void main() {
       expect(repository.profile, _initialProfile);
 
       repository.fail = false;
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(find.text('Profil usaha gagal diperbarui.'), findsOneWidget);
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(find.byType(EditProfilUsahaPage), findsNothing);
@@ -131,18 +141,23 @@ void main() {
 
   for (final size in [const Size(360, 640), const Size(390, 844)]) {
     testWidgets(
-      'form and actions fit at ${size.width.toInt()} dp with keyboard',
+      'theme changes preserve the form and keyboard layout at ${size.width.toInt()} dp',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
+        tester.platformDispatcher.platformBrightnessTestValue =
+            Brightness.light;
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetViewInsets);
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
 
         await tester.pumpWidget(
-          const ProviderScope(
+          ProviderScope(
             child: MaterialApp(
-              home: EditProfilUsahaPage(profile: _initialProfile),
+              theme: AppTheme.light(),
+              darkTheme: AppTheme.dark(),
+              home: const EditProfilUsahaPage(profile: _initialProfile),
             ),
           ),
         );
@@ -155,19 +170,84 @@ void main() {
           const Offset(0, -700),
         );
         await tester.pumpAndSettle();
-        expect(_field(4).hitTestable(), findsOneWidget);
+        final address = _field(4);
+        await tester.enterText(address, 'Alamat draf');
+        await tester.pumpAndSettle();
+        final editable = find.descendant(
+          of: address,
+          matching: find.byType(EditableText),
+        );
+        final scrollPosition = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(SingleChildScrollView).first,
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+        final offset = scrollPosition.pixels;
+        expect(offset, greaterThan(0));
+
+        void checkLayoutAndDraft() {
+          final input = tester.widget<EditableText>(editable);
+          expect(input.focusNode.hasFocus, isTrue);
+          expect(input.controller.text, 'Alamat draf');
+          expect(scrollPosition.pixels, offset);
+          expect(address.hitTestable(), findsOneWidget);
+          expect(find.text('Batal').hitTestable(), findsOneWidget);
+          expect(find.text('Simpan').hitTestable(), findsOneWidget);
+          expect(
+            tester.getBottomRight(find.text('Simpan')).dy,
+            lessThan(size.height - 300),
+          );
+        }
+
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+        checkLayoutAndDraft();
+        final dark = AppTheme.dark();
+        final colors = dark.colorScheme;
+        final theme = Theme.of(tester.element(address));
+        final decoration = theme.inputDecorationTheme;
+        expect(theme.brightness, Brightness.dark);
+        expect(theme.textTheme.bodyMedium!.color, colors.onSurface);
         expect(
-          find.widgetWithText(OutlinedButton, 'Batal').hitTestable(),
+          tester.widget<EditableText>(editable).style.color,
+          colors.onSurface,
+        );
+        expect(decoration.fillColor, colors.surfaceContainerHighest);
+        expect(decoration.hintStyle!.color, colors.onSurfaceVariant);
+        expect(decoration.focusedBorder!.borderSide.color, colors.primary);
+        expect(decoration.focusedErrorBorder!.borderSide.color, colors.error);
+        expect(decoration.errorStyle!.color, colors.error);
+        expect(
+          tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+          dark.scaffoldBackgroundColor,
+        );
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.storefront_outlined)).color,
+          const Color(0xFFBED1FF),
+        );
+
+        tester.platformDispatcher.platformBrightnessTestValue =
+            Brightness.light;
+        await tester.pumpAndSettle();
+        checkLayoutAndDraft();
+        expect(Theme.of(tester.element(address)).brightness, Brightness.light);
+
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(_field(0));
+        await tester.enterText(_field(0), '');
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Nama Usaha wajib diisi').hitTestable(),
           findsOneWidget,
         );
-        expect(
-          find.widgetWithText(FilledButton, 'Simpan').hitTestable(),
-          findsOneWidget,
-        );
-        expect(
-          tester.getBottomRight(find.text('Simpan')).dy,
-          lessThan(size.height - 300),
-        );
+        expect(find.text('Simpan').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
