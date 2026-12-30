@@ -398,6 +398,7 @@ void main() {
     final recovery = _Recovery(snapshotFiles: [file]);
     await _openSettings(
       tester,
+      size: const Size(360, 640),
       recovery: recovery,
       restore: _Restore(encrypted: true),
       withSystemTheme: true,
@@ -409,12 +410,30 @@ void main() {
     await tester.pumpAndSettle();
     final recoveryOption = find.text('Cadangan Pemulihan');
     expect(find.text('Pilih File Cadangan'), findsOneWidget);
-    await _expectLiveRestoreTheme(tester, recoveryOption);
+    void verifyDialogWidth() {
+      final options = find.byType(SimpleDialog);
+      final dialog = find
+          .descendant(of: options, matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(dialog).width, greaterThanOrEqualTo(280));
+      if (tester.platformDispatcher.platformBrightness == Brightness.dark) {
+        expect(
+          tester.widget<SimpleDialog>(options).constraints,
+          const BoxConstraints(minWidth: 280, maxWidth: 342),
+        );
+      }
+    }
+
+    await _expectLiveRestoreTheme(
+      tester,
+      recoveryOption,
+      verify: verifyDialogWidth,
+    );
     await tester.tap(recoveryOption);
     await tester.pumpAndSettle();
 
     final snapshot = find.text('12 Mei 2026, 14:30');
-    await _expectLiveRestoreTheme(tester, snapshot);
+    await _expectLiveRestoreTheme(tester, snapshot, verify: verifyDialogWidth);
     await tester.tap(snapshot);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

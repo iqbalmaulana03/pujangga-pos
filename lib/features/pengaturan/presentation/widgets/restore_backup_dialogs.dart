@@ -102,7 +102,9 @@ class _RestoreOptionsDialog extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     return SimpleDialog(
       title: Text(title),
-      constraints: dark ? const BoxConstraints(maxWidth: 342) : null,
+      constraints: dark
+          ? const BoxConstraints(minWidth: 280, maxWidth: 342)
+          : null,
       shape: dark
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radius),
