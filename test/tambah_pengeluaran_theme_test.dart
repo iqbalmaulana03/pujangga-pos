@@ -315,8 +315,10 @@ void main() {
     expect(find.text('3.500.000'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.calendar_today_outlined));
     await tester.pumpAndSettle();
-    final picker = find.byType(DatePickerDialog);
-    final initial = tester.widget<DatePickerDialog>(picker).initialDate!;
+    final picker = find.byType(Dialog);
+    final initial = tester
+        .widget<CalendarDatePicker>(find.byType(CalendarDatePicker))
+        .initialDate!;
     final selected = DateTime(initial.year, initial.month - 1, 15);
     final localizations = MaterialLocalizations.of(tester.element(picker));
 
@@ -372,28 +374,99 @@ void main() {
       final dateIcon = find.byIcon(Icons.calendar_today_outlined);
       await tester.tap(dateIcon);
       await tester.pumpAndSettle();
-      final picker = find.byType(DatePickerDialog);
-      final initial = tester.widget<DatePickerDialog>(picker).initialDate!;
+      final picker = find.byType(Dialog);
+      final calendar = find.byType(CalendarDatePicker);
+      final calendarWidget = tester.widget<CalendarDatePicker>(calendar);
+      final initial = calendarWidget.initialDate!;
       final selected = DateTime(initial.year, initial.month, initial.day - 1);
+      final last = calendarWidget.lastDate;
+      final future = DateTime(last.year, last.month, last.day + 1);
       final dateFormat = DateFormat('dd MMM yyyy');
       final localizations = MaterialLocalizations.of(tester.element(picker));
+      final input = find.descendant(
+        of: picker,
+        matching: find.byType(TextField),
+      );
+      final cancel = find.text(localizations.cancelButtonLabel);
+      final confirm = find.text(localizations.okButtonLabel);
+      final useInput = find.byTooltip(localizations.inputDateModeButtonLabel);
+      final colors = AppTheme.dark().colorScheme;
+      const selectedState = {WidgetState.selected};
+
+      expect(Theme.of(tester.element(picker)).brightness, Brightness.light);
+      expect(calendarWidget.firstDate, DateTime(2000));
+      expect(last, DateUtils.dateOnly(DateTime.now()));
+      await tester.tap(find.byTooltip(localizations.previousMonthTooltip));
+      await tester.pumpAndSettle();
+      final calendarSelection = DateTime(initial.year, initial.month - 1, 15);
+      await tester.tap(
+        find.descendant(
+          of: calendar,
+          matching: find.text(localizations.formatDecimal(15)),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       expect(Theme.of(tester.element(picker)).brightness, Brightness.dark);
-      await tester.tap(find.text(localizations.cancelButtonLabel));
+      expect(
+        find.text(localizations.formatMediumDate(calendarSelection)),
+        findsOneWidget,
+      );
+      final darkTheme = DatePickerTheme.of(tester.element(calendar));
+      expect(tester.widget<Dialog>(picker).backgroundColor, colors.surface);
+      expect(
+        darkTheme.dayBackgroundColor!.resolve(selectedState),
+        colors.primary,
+      );
+      expect(
+        darkTheme.dayForegroundColor!.resolve(selectedState),
+        colors.onPrimary,
+      );
+      expect(darkTheme.todayBorder!.color, colors.primary);
+      expect(darkTheme.todayBackgroundColor!.resolve({}), isNull);
+      expect(
+        darkTheme.todayBackgroundColor!.resolve(selectedState),
+        colors.primary,
+      );
+      expect(
+        darkTheme.dayForegroundColor!.resolve({WidgetState.disabled}),
+        colors.outline,
+      );
+
+      await tester.tap(useInput);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(input).decoration!.labelText,
+        localizations.dateInputLabel,
+      );
+      expect(
+        tester.widget<TextField>(input).decoration!.fillColor,
+        colors.surfaceContainerHighest,
+      );
+      await tester.enterText(input, localizations.formatCompactDate(future));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(find.text(localizations.dateOutOfRangeLabel), findsOneWidget);
+      expect(picker, findsOneWidget);
+      final draft = localizations.formatCompactDate(selected);
+      await tester.enterText(input, draft);
+      await tester.tap(cancel);
       await tester.pumpAndSettle();
       expect(find.text(dateFormat.format(initial)), findsOneWidget);
 
       await tester.tap(dateIcon);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip(localizations.inputDateModeButtonLabel));
+      await tester.tap(useInput);
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(of: picker, matching: find.byType(TextField)),
-        localizations.formatCompactDate(selected),
-      );
-      await tester.tap(find.text(localizations.okButtonLabel));
+      await tester.enterText(input, draft);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(picker)).brightness, Brightness.light);
+      expect(tester.widget<TextField>(input).controller!.text, draft);
+      expect(calendar, findsNothing);
+      await tester.tap(confirm);
       await tester.pumpAndSettle();
       expect(picker, findsNothing);
       expect(find.text(dateFormat.format(selected)), findsOneWidget);
