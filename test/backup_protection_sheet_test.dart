@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/app/theme/catalog_theme.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/widgets/backup_password_dialog.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/widgets/backup_protection_sheet.dart';
 
@@ -9,6 +11,9 @@ Future<void> _openSheet(
 ) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -29,6 +34,101 @@ void main() {
   final cancel = find.widgetWithText(OutlinedButton, 'Batal');
   final fields = find.byType(TextField);
   const password = 'kata sandi sintetis';
+
+  testWidgets('open sheet follows system theme and preserves form state', (
+    tester,
+  ) async {
+    final platform = tester.binding.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final results = <BackupProtection?>[];
+    await _openSheet(tester, results);
+
+    final title = find.text('Cadangkan Data');
+    final route = ModalRoute.of(tester.element(title));
+    final lightBarrier = CatalogTheme.ink.withValues(alpha: .35);
+    final darkBarrier = AppTheme.dark().bottomSheetTheme.modalBarrierColor;
+    Color? surface() => tester
+        .widget<Material>(
+          find.ancestor(of: title, matching: find.byType(Material)).first,
+        )
+        .color;
+    Color? barrier() => tester
+        .widget<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .color
+        .value;
+
+    expect(surface(), Colors.white);
+    expect(barrier(), lightBarrier);
+    await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+    await tester.enterText(fields.first, password);
+    await tester.enterText(fields.last, '$password!');
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    final error = find.text('Kata sandi tidak sama.');
+    expect(error, findsOneWidget);
+
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      final context = tester.element(title);
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      final dark = brightness == Brightness.dark;
+      expect(theme.brightness, brightness);
+      expect(ModalRoute.of(context), same(route));
+      expect(surface(), dark ? colors.surface : Colors.white);
+      expect(barrier(), dark ? darkBarrier : lightBarrier);
+      expect(error, findsOneWidget);
+      final inputs = find.byType(EditableText);
+      final first = tester.widget<EditableText>(inputs.first);
+      final last = tester.widget<EditableText>(inputs.last);
+      expect(first.controller.text, password);
+      expect(first.obscureText, isFalse);
+      expect(last.controller.text, '$password!');
+      expect(last.obscureText, isTrue);
+      expect(last.focusNode.hasFocus, isTrue);
+      if (dark) {
+        final radio = theme.radioTheme.fillColor!;
+        expect(radio.resolve({WidgetState.selected}), colors.primary);
+        expect(radio.resolve({}), colors.outline);
+        final decoration = tester.widget<TextField>(fields.last).decoration!;
+        expect(decoration.fillColor, colors.surfaceContainerHighest);
+        expect(decoration.suffixIconColor, colors.onSurfaceVariant);
+        expect(decoration.enabledBorder!.borderSide.color, colors.outline);
+        expect(decoration.focusedBorder!.borderSide.color, colors.primary);
+        expect(decoration.focusedErrorBorder!.borderSide.color, colors.error);
+        expect(first.style.color, colors.onSurface);
+        final primaryStyle = theme.filledButtonTheme.style!;
+        expect(primaryStyle.backgroundColor!.resolve({}), colors.primary);
+        expect(primaryStyle.foregroundColor!.resolve({}), colors.onPrimary);
+        final secondaryStyle = tester.widget<OutlinedButton>(cancel).style!;
+        expect(
+          secondaryStyle.backgroundColor!.resolve({}),
+          colors.surfaceContainerHighest,
+        );
+        expect(secondaryStyle.foregroundColor!.resolve({}), colors.onSurface);
+      }
+    }
+
+    await tester.tap(find.text('Tanpa kata sandi'));
+    await tester.pumpAndSettle();
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    final warning = find.textContaining('dapat membaca isinya');
+    expect(warning, findsOneWidget);
+    expect(
+      tester.widget<Text>(warning).style?.color,
+      AppTheme.darkScheme.onSurfaceVariant,
+    );
+    expect(fields, findsNothing);
+    expect(ModalRoute.of(tester.element(title)), same(route));
+    expect(results, isEmpty);
+
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(results, [null]);
+  });
 
   testWidgets('defaults to encryption and validates both passwords', (
     tester,

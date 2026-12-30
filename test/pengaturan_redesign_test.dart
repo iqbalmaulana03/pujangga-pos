@@ -387,11 +387,67 @@ void main() {
     expect(recovery.calls, 1);
   });
 
+  testWidgets('Dialog sumber dan daftar cadangan mengikuti perubahan tema', (
+    tester,
+  ) async {
+    _startRestoreThemeTest(tester);
+    final timestamp = DateTime(2026, 5, 12, 14, 30).microsecondsSinceEpoch;
+    final file = File(
+      'pujangga_pos_backup_20260512143000_${timestamp}_encrypted.json',
+    );
+    final recovery = _Recovery(snapshotFiles: [file]);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      recovery: recovery,
+      restore: _Restore(encrypted: true),
+      withSystemTheme: true,
+    );
+
+    final restore = find.text('Pulihkan Data');
+    await _showRow(tester, restore);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    final recoveryOption = find.text('Cadangan Pemulihan');
+    expect(find.text('Pilih File Cadangan'), findsOneWidget);
+    void verifyDialogWidth() {
+      final options = find.byType(SimpleDialog);
+      final dialog = find
+          .descendant(of: options, matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(dialog).width, greaterThanOrEqualTo(280));
+      if (tester.platformDispatcher.platformBrightness == Brightness.dark) {
+        expect(
+          tester.widget<SimpleDialog>(options).constraints,
+          const BoxConstraints(minWidth: 280, maxWidth: 342),
+        );
+      }
+    }
+
+    await _expectLiveRestoreTheme(
+      tester,
+      recoveryOption,
+      verify: verifyDialogWidth,
+    );
+    await tester.tap(recoveryOption);
+    await tester.pumpAndSettle();
+
+    final snapshot = find.text('12 Mei 2026, 14:30');
+    await _expectLiveRestoreTheme(tester, snapshot, verify: verifyDialogWidth);
+    await tester.tap(snapshot);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(path.basename(file.path)), findsOneWidget);
+    expect(recovery.restores, isEmpty);
+  });
+
   testWidgets('Kata sandi salah bisa dicoba lagi dengan keyboard pada 360 dp', (
     tester,
   ) async {
+    _startRestoreThemeTest(tester);
     final picker = _Picker(selected: 'cadangan-terenkripsi.json');
-    final restore = _Restore(encrypted: true);
+    final inspection = Completer<void>();
+    final restore = _Restore(encrypted: true, inspection: inspection.future);
     final recovery = _Recovery();
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -402,6 +458,7 @@ void main() {
       picker: picker,
       restore: restore,
       recovery: recovery,
+      withSystemTheme: true,
     );
     await _pickRestoreFile(tester);
     expect(find.text('cadangan-terenkripsi.json'), findsOneWidget);
@@ -417,6 +474,20 @@ void main() {
     await tester.enterText(field, 'salah');
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     await tester.pump();
+    final title = find.text('Buka Cadangan Terenkripsi');
+    final editable = find.byType(EditableText);
+    final state = tester.state<EditableTextState>(editable);
+    await _expectLiveRestoreTheme(
+      tester,
+      title,
+      sheet: true,
+      verify: () {
+        expect(tester.state<EditableTextState>(editable), same(state));
+        expect(state.widget.focusNode.hasFocus, isTrue);
+        expect(state.widget.controller.text, 'salah');
+        expect(state.widget.obscureText, isTrue);
+      },
+    );
     final open = find.widgetWithText(FilledButton, 'Buka Cadangan');
     final cancel = find.widgetWithText(OutlinedButton, 'Batal');
     expect(open.hitTestable(), findsOneWidget);
@@ -425,7 +496,19 @@ void main() {
     await tester.tap(open);
     await tester.pump();
     expect(find.text('Kata sandi tidak cocok. Coba lagi.'), findsOneWidget);
-    final title = find.text('Buka Cadangan Terenkripsi');
+    await _expectLiveRestoreTheme(
+      tester,
+      title,
+      sheet: true,
+      verify: () {
+        expect(find.text('Kata sandi tidak cocok. Coba lagi.'), findsOneWidget);
+        final context = tester.element(field);
+        if (Theme.of(context).brightness == Brightness.dark) {
+          final decoration = tester.widget<TextField>(field).decoration!;
+          expect(decoration.errorStyle?.color, AppTheme.darkScheme.error);
+        }
+      },
+    );
     expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(0));
     expect(tester.getBottomRight(title).dy, lessThan(340));
     expect(open.hitTestable(), findsOneWidget);
@@ -436,6 +519,18 @@ void main() {
     await tester.pump();
     expect(find.text('Kata sandi tidak cocok. Coba lagi.'), findsNothing);
     await tester.tap(open);
+    await tester.pump();
+    await _expectLiveRestoreTheme(
+      tester,
+      title,
+      sheet: true,
+      verify: () {
+        expect(find.bySemanticsLabel('Membuka cadangan'), findsOneWidget);
+        expect(tester.widget<OutlinedButton>(cancel).onPressed, isNull);
+        expect(state.widget.controller.text, _filePassword);
+      },
+    );
+    inspection.complete();
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(find.text('Pulihkan Data?'), findsOneWidget);
@@ -459,7 +554,7 @@ void main() {
     await _openSettings(tester, restore: restore, recovery: recovery);
     await _selectRestoreSource(tester, 'Cadangan Pemulihan');
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Sebelum restore:'));
+    await tester.tap(find.byType(SimpleDialogOption));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text(path.basename(file.path)), findsOneWidget);
@@ -497,18 +592,22 @@ void main() {
   testWidgets('JSON lama langsung diulas dan bisa dibatalkan pada dua tahap', (
     tester,
   ) async {
+    _startRestoreThemeTest(tester);
     final picker = _Picker(selected: 'cadangan-lama.json');
     final recovery = _Recovery();
     await _openSettings(
       tester,
+      size: const Size(360, 640),
       picker: picker,
       restore: _Restore(),
       recovery: recovery,
+      withSystemTheme: true,
     );
     await _pickRestoreFile(tester);
     expect(find.text('Buka Cadangan Terenkripsi'), findsNothing);
     expect(find.text('Pulihkan Data?'), findsOneWidget);
     expect(find.textContaining('akan ditimpa'), findsOneWidget);
+    await _expectLiveRestoreTheme(tester, find.text('Pulihkan Data?'));
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(recovery.restores, isEmpty);
@@ -516,6 +615,40 @@ void main() {
     await _pickRestoreFile(tester);
     await _confirmOverwrite(tester);
     expect(find.text('Lindungi Cadangan'), findsOneWidget);
+    final fields = find.byType(EditableText);
+    await tester.enterText(fields.first, 'sandi cadangan valid');
+    await tester.enterText(fields.last, 'tidak sama');
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Cadangkan Terenkripsi'),
+    );
+    await tester.pumpAndSettle();
+    final confirmation = tester.state<EditableTextState>(fields.last);
+    await _expectLiveRestoreTheme(
+      tester,
+      find.text('Lindungi Cadangan'),
+      verify: () {
+        expect(
+          tester.state<EditableTextState>(fields.last),
+          same(confirmation),
+        );
+        expect(confirmation.widget.focusNode.hasFocus, isTrue);
+        expect(confirmation.widget.controller.text, 'tidak sama');
+        expect(find.text('Kata sandi tidak sama.'), findsOneWidget);
+        expect(find.byType(SwitchListTile), findsNothing);
+        if (tester.platformDispatcher.platformBrightness == Brightness.dark) {
+          final cancel = find.widgetWithText(TextButton, 'Batal');
+          final submit = find.widgetWithText(
+            FilledButton,
+            'Cadangkan Terenkripsi',
+          );
+          expect(tester.getCenter(cancel).dy, tester.getCenter(submit).dy);
+          expect(
+            tester.getCenter(cancel).dx,
+            lessThan(tester.getCenter(submit).dx),
+          );
+        }
+      },
+    );
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(recovery.restores, isEmpty);
@@ -576,6 +709,101 @@ void main() {
     await tester.tap(tax);
     await tester.pumpAndSettle();
     expect(find.text('11.25'), findsOneWidget);
+  });
+
+  testWidgets('Pajak Default mengikuti tema sistem saat dialog terbuka', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final repository = _SettingsRepository();
+    await _openSettings(tester, repository: repository, withSystemTheme: true);
+    final tax = find.text('Pajak Default');
+    await _showRow(tester, tax);
+    await tester.tap(tax);
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(Dialog);
+    final editor = find.byType(EditableText);
+    final save = find.widgetWithText(FilledButton, 'Simpan');
+    final cancel = find.widgetWithText(TextButton, 'Batal');
+    final validation = find.text('Masukkan angka valid 0–100.');
+    final colors = AppTheme.darkScheme;
+    const lightScrim = Color(0x59051E2C);
+    const darkScrim = Color(0xB3070B10);
+    Finder scrim(Color color) => find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == color,
+    );
+    InputDecoration decoration() =>
+        tester.widget<TextField>(find.byType(TextField)).decoration!;
+
+    expect(tester.widget<EditableText>(editor).controller.text, '7.5');
+    expect(tester.widget<Dialog>(dialog).backgroundColor, Colors.white);
+    expect(scrim(lightScrim), findsOneWidget);
+    await tester.enterText(editor, '101');
+    await tester.pumpAndSettle();
+
+    for (final mode in [Brightness.dark, Brightness.light]) {
+      final dark = mode == Brightness.dark;
+      platform.platformBrightnessTestValue = mode;
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<EditableText>(editor);
+      final error = dark ? colors.error : const Color(0xFFBA1A1A);
+      expect(field.controller.text, '101');
+      expect(field.focusNode.hasFocus, isTrue);
+      expect(
+        field.style.color,
+        dark ? colors.onSurface : const Color(0xFF051E2C),
+      );
+      expect(
+        tester.widget<Dialog>(dialog).backgroundColor,
+        dark ? colors.surface : Colors.white,
+      );
+      expect(
+        decoration().fillColor,
+        dark ? colors.surfaceContainerHighest : Colors.white,
+      );
+      expect(decoration().focusedErrorBorder!.borderSide.color, error);
+      expect(decoration().errorStyle!.color, error);
+      expect(scrim(dark ? darkScrim : lightScrim), findsOneWidget);
+      expect(scrim(dark ? lightScrim : darkScrim), findsNothing);
+      expect(validation, findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    }
+
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    await tester.enterText(editor, '11,25');
+    await tester.pumpAndSettle();
+    expect(validation, findsNothing);
+    expect(decoration().focusedBorder!.borderSide.color, colors.primary);
+    expect(
+      tester.widget<Text>(find.text('%')).style!.color,
+      colors.onSurfaceVariant,
+    );
+    expect(decoration().helperStyle!.color, colors.onSurfaceVariant);
+    expect(
+      tester.widget<TextButton>(cancel).style!.foregroundColor!.resolve({}),
+      colors.onSurfaceVariant,
+    );
+    final saveStyle = tester.widget<FilledButton>(save).style!;
+    expect(saveStyle.backgroundColor!.resolve({}), colors.primary);
+    expect(saveStyle.foregroundColor!.resolve({}), colors.onPrimary);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repository.value.defaultTaxPercent, 11.25);
+    expect(repository.writes, 1);
+
+    await tester.tap(tax);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(editor).controller.text, '11.25');
+    await tester.enterText(editor, '12');
+    await tester.tapAt(const Offset(8, 120));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(repository.writes, 1);
   });
 
   testWidgets(
@@ -877,6 +1105,56 @@ Future<void> _confirmOverwrite(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+void _startRestoreThemeTest(WidgetTester tester) {
+  final platform = tester.platformDispatcher;
+  platform.platformBrightnessTestValue = Brightness.light;
+  addTearDown(platform.clearPlatformBrightnessTestValue);
+}
+
+Future<void> _expectLiveRestoreTheme(
+  WidgetTester tester,
+  Finder content, {
+  bool sheet = false,
+  VoidCallback? verify,
+}) async {
+  final route = ModalRoute.of(tester.element(content));
+  final lightBarrier = route!.barrierColor;
+  for (final brightness in [Brightness.dark, Brightness.light]) {
+    tester.platformDispatcher.platformBrightnessTestValue = brightness;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final context = tester.element(content);
+    expect(ModalRoute.of(context), same(route));
+    expect(Theme.of(context).brightness, brightness);
+    final dark = brightness == Brightness.dark;
+    final darkTheme = AppTheme.dark();
+    final barrier = tester
+        .widget<AnimatedModalBarrier>(find.byType(AnimatedModalBarrier))
+        .color
+        .value;
+    expect(
+      barrier,
+      !dark
+          ? lightBarrier
+          : sheet
+          ? darkTheme.bottomSheetTheme.modalBarrierColor
+          : darkTheme.dialogTheme.barrierColor,
+    );
+    if (dark) {
+      final material = find.ancestor(
+        of: content,
+        matching: find.byType(Material),
+      );
+      // A SimpleDialogOption can add its own transparent Material.
+      expect(
+        tester.widgetList<Material>(material).map((widget) => widget.color),
+        contains(AppTheme.darkScheme.surface),
+      );
+    }
+    verify?.call();
+  }
+}
+
 PackageInfo _packageInfo(String version, String buildNumber) => PackageInfo(
   appName: 'Pujangga-POS',
   packageName: 'com.pujanggapos.pujangga_pos.test',
@@ -1017,10 +1295,11 @@ class _Picker extends BackupFilePickerService {
 const _filePassword = 'kata sandi file';
 
 class _Restore extends Fake implements AppRestoreService {
-  _Restore({this.encrypted = false, this.validationError});
+  _Restore({this.encrypted = false, this.validationError, this.inspection});
 
   final bool encrypted;
   final AppException? validationError;
+  final Future<void>? inspection;
   final attempts = <(String, String?)>[];
 
   @override
@@ -1042,6 +1321,7 @@ class _Restore extends Fake implements AppRestoreService {
       );
     }
     if (validationError case final error?) throw error;
+    if (inspection case final pending?) await pending;
     return AppBackupRestoreCandidate(
       filePath: filePath,
       fileName: path.basename(filePath),

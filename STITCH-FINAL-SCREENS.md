@@ -288,6 +288,11 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
   - Fungsi: dialog IDR, USD, dan SGD dari Preferensi Operasional dengan pembatasan perubahan mata uang dari #73.
   - Terkait issue: `#106`
 
+- [`Pilih Mata Uang — Mode Gelap`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=026c94d975ce455498f914e3fc0e9235)
+  - Screen ID: `026c94d975ce455498f914e3fc0e9235`
+  - Fungsi: pemilih mata uang dan peredup mengikuti tema sistem Android, termasuk saat dialog terbuka. Penolakan perubahan mata uang disampaikan lewat pesan di Pengaturan.
+  - Terkait issue: `#180`
+
 - [`Tentang Pujangga-POS`](https://stitch.withgoogle.com/projects/17270849819780921036?screen=af2fe7d098e54781828280e61b7e8d89)
   - Screen ID: `af2fe7d098e54781828280e61b7e8d89`
   - Fungsi: dialog dari bagian Tentang Aplikasi yang menampilkan nama, versi aktual, dan hak cipta aplikasi.

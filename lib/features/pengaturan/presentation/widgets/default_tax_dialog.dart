@@ -32,6 +32,15 @@ class _DefaultTaxDialogState extends State<DefaultTaxDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final surface = dark ? colors.surface : Colors.white;
+    final ink = dark ? colors.onSurface : _ink;
+    final secondary = dark ? colors.onSurfaceVariant : _secondary;
+    final accent = dark ? colors.primary : _accent;
+    final error = dark ? colors.error : _error;
+
     const fieldShape = OutlineInputBorder(
       borderRadius: BorderRadius.all(Radius.circular(8)),
     );
@@ -40,19 +49,19 @@ class _DefaultTaxDialogState extends State<DefaultTaxDialog> {
     );
 
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       constraints: const BoxConstraints(maxWidth: 400),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-        side: BorderSide(color: _outline),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        side: BorderSide(color: dark ? colors.outlineVariant : _outline),
       ),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: DefaultTextStyle(
-          style: const TextStyle(fontFamily: 'Geist', color: _ink),
+          style: TextStyle(fontFamily: 'Geist', color: ink),
           child: Form(
             key: _formKey,
             autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -82,50 +91,54 @@ class _DefaultTaxDialogState extends State<DefaultTaxDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Geist',
                       fontSize: 16,
-                      color: _ink,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      color: ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     decoration: InputDecoration(
                       isDense: true,
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: dark
+                          ? colors.surfaceContainerHighest
+                          : surface,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 14,
                       ),
-                      suffixIcon: const Center(
+                      suffixIcon: Center(
                         widthFactor: 1,
                         heightFactor: 1,
                         child: Text(
                           '%',
-                          style: TextStyle(fontSize: 16, color: _secondary),
+                          style: TextStyle(fontSize: 16, color: secondary),
                         ),
                       ),
                       helperText: 'Masukkan angka 0–100.',
-                      helperStyle: const TextStyle(
+                      helperStyle: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 13,
-                        color: _secondary,
+                        color: secondary,
                       ),
-                      errorStyle: const TextStyle(
+                      errorStyle: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 13,
-                        color: _error,
+                        color: error,
                       ),
                       enabledBorder: fieldShape.copyWith(
-                        borderSide: const BorderSide(color: _outline),
+                        borderSide: BorderSide(
+                          color: dark ? colors.outline : _outline,
+                        ),
                       ),
                       focusedBorder: fieldShape.copyWith(
-                        borderSide: const BorderSide(color: _accent),
+                        borderSide: BorderSide(color: accent),
                       ),
                       errorBorder: fieldShape.copyWith(
-                        borderSide: const BorderSide(color: _error),
+                        borderSide: BorderSide(color: error),
                       ),
                       focusedErrorBorder: fieldShape.copyWith(
-                        borderSide: const BorderSide(color: _error),
+                        borderSide: BorderSide(color: error),
                       ),
                     ),
                     validator: (value) => _parseTax(value) == null
@@ -151,7 +164,7 @@ class _DefaultTaxDialogState extends State<DefaultTaxDialog> {
                     TextButton(
                       onPressed: () => Navigator.pop(context),
                       style: TextButton.styleFrom(
-                        foregroundColor: _secondary,
+                        foregroundColor: secondary,
                         minimumSize: const Size(0, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         shape: actionShape,
@@ -162,8 +175,8 @@ class _DefaultTaxDialogState extends State<DefaultTaxDialog> {
                     FilledButton(
                       onPressed: _canSave ? _save : null,
                       style: FilledButton.styleFrom(
-                        backgroundColor: _accent,
-                        foregroundColor: Colors.white,
+                        backgroundColor: accent,
+                        foregroundColor: dark ? colors.onPrimary : Colors.white,
                         minimumSize: const Size(0, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         shape: actionShape,
