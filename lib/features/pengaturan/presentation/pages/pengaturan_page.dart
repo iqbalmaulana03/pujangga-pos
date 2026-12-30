@@ -23,7 +23,6 @@ import '../controllers/pengaturan_restore_controller.dart';
 import '../controllers/pengaturan_sales_report_export_controller.dart';
 import '../controllers/pengaturan_settings_controller.dart';
 import '../widgets/about_app_dialog.dart';
-import '../widgets/backup_password_dialog.dart';
 import '../widgets/backup_protection_sheet.dart';
 import '../widgets/default_tax_dialog.dart';
 import '../widgets/modal_awal_usaha_dialog.dart';
@@ -37,8 +36,6 @@ const _secondary = Color(0xFF434654);
 const _outline = Color(0xFFC3C6D6);
 const _divider = Color(0xFFD8DAE4);
 const _resetInk = Color(0xFF93000A);
-
-enum _RestoreSource { file, recovery }
 
 enum _ResetAction { exportBackup, reset }
 
@@ -399,28 +396,12 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   }
 
   Future<void> _showRestoreOptions() async {
-    final source = await showDialog<_RestoreSource>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Pulihkan Data'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, _RestoreSource.file),
-            child: const Text('Pilih File Cadangan'),
-          ),
-          SimpleDialogOption(
-            onPressed: () =>
-                Navigator.pop(dialogContext, _RestoreSource.recovery),
-            child: const Text('Cadangan Pemulihan'),
-          ),
-        ],
-      ),
-    );
+    final source = await showRestoreSourceDialog(context);
     if (!mounted) return;
     switch (source) {
-      case _RestoreSource.file:
+      case RestoreSource.file:
         await _handlePickRestoreFile();
-      case _RestoreSource.recovery:
+      case RestoreSource.recovery:
         await _showRecoverySnapshots();
       case null:
         return;
@@ -431,28 +412,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     try {
       final files = await ref.read(appRecoveryServiceProvider).snapshots();
       if (!mounted) return;
-      final selected = await showDialog<String>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('Cadangan Pemulihan'),
-          children: files.isEmpty
-              ? [
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Belum ada cadangan sebelum restore.'),
-                  ),
-                ]
-              : [
-                  for (final file in files)
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, file.path),
-                      child: Text(
-                        'Sebelum restore: ${DateTime.fromMicrosecondsSinceEpoch(int.parse(file.uri.pathSegments.last.split('_').reversed.elementAt(1))).toLocal()}',
-                      ),
-                    ),
-                ],
-        ),
-      );
+      final selected = await showRecoverySnapshotsDialog(context, files);
       if (!mounted || selected == null) return;
       final candidate = await ref
           .read(pengaturanRestoreControllerProvider.notifier)
@@ -562,18 +522,15 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     final confirmed = await showRestoreBackupConfirmation(context, candidate);
     if (!mounted || confirmed != true) return;
 
-    final protection = await showDialog<BackupProtection>(
-      context: context,
-      builder: (_) =>
-          const BackupPasswordDialog(creating: true, requireEncryption: true),
-    );
-    if (!mounted || protection?.password == null) return;
+    final protection = await showRecoveryProtectionDialog(context);
+    final password = protection?.password;
+    if (!mounted || password == null) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     try {
       await ref
           .read(pengaturanRestoreControllerProvider.notifier)
-          .restoreBackup(candidate, recoveryPassword: protection!.password!);
+          .restoreBackup(candidate, recoveryPassword: password);
 
       if (!mounted) {
         return;
