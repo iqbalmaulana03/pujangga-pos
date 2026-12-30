@@ -1,0 +1,123 @@
+name: PR-Agent review
+
+# Branch protection also requires the App's PR-Agent approval check. The App
+# marks it in progress when /review starts, before publishing a new verdict.
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  agent-review:
+    name: Agent review
+    concurrency:
+      group: pr-agent-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      # Read review metadata only; never check out or execute code from the PR.
+      - name: Wait for the agent's verdict
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          REVIEWER_LOGIN: ${{ vars.PR_AGENT_BOT_LOGIN }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = context.payload.pull_request.number;
+            const login = process.env.REVIEWER_LOGIN;
+            const isBotLogin = value => typeof value === 'string' &&
+              value.endsWith('[bot]') && /^[a-zA-Z0-9-]+\[bot\]$/.test(value);
+            if (!isBotLogin(login)) {
+              core.setFailed('Set repository variable PR_AGENT_BOT_LOGIN to the installed reviewer App bot login, including [bot].');
+              return;
+            }
+            const marker = '<!-- pr-agent:formal-review:v1 -->';
+            const getPR = async () => (await github.rest.pulls.get({ owner, repo, pull_number })).data;
+            const initial = await getPR();
+            const sha = context.payload.pull_request?.head.sha ?? initial.head.sha;
+            let triggeredAt = 0;
+            let mismatchedLogins = [];
+            const warnedLogins = new Set();
+            const updateTrigger = async () => {
+              const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: pull_number, per_page: 100 });
+              for (const comment of comments) {
+                if (comment.user?.type !== 'Bot' && comment.body?.trim() === '/review') {
+                  triggeredAt = Math.max(triggeredAt, Date.parse(comment.created_at));
+                }
+              }
+            };
+            const latestVerdict = async () => {
+              const reviews = await github.paginate(github.rest.pulls.listReviews, { owner, repo, pull_number, per_page: 100 });
+              const current = reviews.filter(r => r.commit_id === sha &&
+                r.body?.includes(marker) && Date.parse(r.submitted_at) >= triggeredAt);
+              // Other bots are diagnostic candidates only, never trusted verdicts.
+              mismatchedLogins = [...new Set(current.filter(r => r.user?.type === 'Bot' &&
+                isBotLogin(r.user?.login) && r.user.login !== login &&
+                ['APPROVED', 'COMMENTED'].includes(r.state)).map(r => r.user.login))].sort();
+              for (const candidate of mismatchedLogins) {
+                if (warnedLogins.has(candidate)) continue;
+                warnedLogins.add(candidate);
+                core.warning(`Possible PR_AGENT_BOT_LOGIN mismatch: configured ${login}; observed formal review by ${candidate} for the current commit and trigger. Verify the installed reviewer App identity before changing the variable. This review is not accepted.`);
+              }
+              return current.filter(r => r.user?.login === login)
+                .sort((a, b) => b.id - a.id)[0];
+            };
+            const summarize = async (status, url, diagnose = false) => {
+              core.summary.addHeading('Hasil review agen')
+                .addTable([
+                  [{ data: 'Status', header: true }, { data: 'Commit', header: true }],
+                  [status, sha]
+                ])
+                .addLink('Buka hasil review', url ?? initial.html_url)
+                .addRaw('\n\nPersetujuan agen berlaku untuk commit di atas. CI aplikasi, konflik, dan syarat branch protection tetap harus terpenuhi.\n');
+              if (diagnose && mismatchedLogins.length) {
+                core.summary.addHeading('Periksa identitas App reviewer', 2)
+                  .addTable([
+                    [{ data: 'PR_AGENT_BOT_LOGIN', header: true }, { data: 'Bot lain dengan review formal terkini', header: true }],
+                    [login, mismatchedLogins.join(', ')]
+                  ])
+                  .addRaw('\nVerifikasi identitas App yang terpasang sebelum mengubah repository variable PR_AGENT_BOT_LOGIN. Review bot lain tidak diterima sebagai persetujuan.\n');
+              }
+              await core.summary.write();
+            };
+            for (let attempt = 0; attempt < 40; attempt++) {
+              // Reruns retain the event payload; refresh /review triggers each time.
+              await updateTrigger();
+              const current = await getPR();
+              if (current.state !== 'open' || current.draft || current.head.sha !== sha) {
+                core.setFailed('PR changed, closed, or became a draft. Wait for the review of the current commit.');
+                await summarize('Tidak berlaku: PR berubah');
+                return;
+              }
+              const latest = await latestVerdict();
+              if (latest && ['APPROVED', 'COMMENTED'].includes(latest.state)) {
+                const final = await getPR();
+                if (final.head.sha !== sha || final.state !== 'open' || final.draft) {
+                  core.setFailed('PR changed while reading the verdict.');
+                  await summarize('Tidak berlaku: PR berubah');
+                  return;
+                }
+                // A new trigger or dismissal invalidates a verdict read earlier.
+                await updateTrigger();
+                const confirmed = await latestVerdict();
+                if (!confirmed || confirmed.id !== latest.id || confirmed.state !== latest.state) continue;
+                if (latest.state === 'APPROVED') {
+                  await summarize('Disetujui: review lengkap tanpa temuan aktif', latest.html_url);
+                  core.info(`Agent approved commit ${sha}.`);
+                } else {
+                  await summarize('Perlu tindakan: review belum disetujui', latest.html_url);
+                  core.setFailed('The agent reported findings or an incomplete review. Read its review notes.');
+                }
+                return;
+              }
+              core.info(`Waiting for the agent verdict (${attempt + 1}/40).`);
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+            await summarize('Gagal: hasil review belum diterima', undefined, true);
+            core.setFailed(mismatchedLogins.length
+              ? 'No trusted current agent verdict arrived within 10 minutes. Possible PR_AGENT_BOT_LOGIN mismatch; verify the installed reviewer App identity and see the job summary.'
+              : 'No current agent verdict arrived within 10 minutes. Check the reviewer service and retry /review.');
