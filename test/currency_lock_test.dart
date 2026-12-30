@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/errors/app_exception.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
@@ -266,7 +267,12 @@ void main() {
             businessProfileProvider.overrideWith((ref) async => null),
             recoverySnapshotsProvider.overrideWith((ref) async => []),
           ],
-          child: const MaterialApp(home: PengaturanPage()),
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: ThemeMode.system,
+            home: const PengaturanPage(),
+          ),
         ),
       ),
     );
@@ -281,66 +287,153 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('360 dp currency picker shows the saved choice and can dismiss', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(360, 640));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.runAsync(() => save('SGD', tax: 11));
-    final writesBefore = await tester.runAsync(
-      () => db.rawQuery('SELECT total_changes() AS writes'),
-    );
-    final ref = container();
-    await pumpSettingsPage(tester, ref);
-    await openCurrencyDialog(tester);
-
-    expect(find.text('Pilih Mata Uang'), findsOneWidget);
-    for (final label in [
-      'Rupiah (IDR) - Rp',
-      r'US Dollar (USD) - $',
-      r'Singapore Dollar (SGD) - S$',
-    ]) {
-      expect(find.text(label).hitTestable(), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.text(label),
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Semantics &&
-                widget.properties.inMutuallyExclusiveGroup == true &&
-                widget.properties.checked == label.startsWith('Singapore'),
-          ),
-        ),
-        findsOneWidget,
-      );
-    }
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(find.text('Batal'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih Mata Uang'), findsNothing);
-
-    await openCurrencyDialog(tester);
-    await tester.tap(find.text(r'Singapore Dollar (SGD) - S$'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pilih Mata Uang'), findsNothing);
-    expect(
-      find.text('Preferensi operasional berhasil diperbarui.'),
-      findsNothing,
-    );
-    expect(
-      await tester.runAsync(
+  testWidgets(
+    '360 dp currency picker follows the system theme and can dismiss',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final platform = tester.platformDispatcher;
+      platform.platformBrightnessTestValue = Brightness.light;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      await tester.runAsync(() => save('SGD', tax: 11));
+      final writesBefore = await tester.runAsync(
         () => db.rawQuery('SELECT total_changes() AS writes'),
-      ),
-      writesBefore,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+      );
+      final ref = container();
+      await pumpSettingsPage(tester, ref);
+      await openCurrencyDialog(tester);
 
-  for (final hasData in [true, false]) {
+      final dialog = find.byType(Dialog);
+      final route = ModalRoute.of(tester.element(dialog));
+      final overlay = find.ancestor(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Stack && widget.children.firstOrNull is IgnorePointer,
+        ),
+      );
+      final cancel = find.widgetWithText(TextButton, 'Batal');
+      for (final brightness in [
+        Brightness.light,
+        Brightness.dark,
+        Brightness.light,
+      ]) {
+        platform.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+
+        final dark = brightness == Brightness.dark;
+        final ink = dark ? const Color(0xFFEDF3F9) : const Color(0xFF1B1C1A);
+        final outline = dark
+            ? const Color(0xFF6B8095)
+            : const Color(0xFFC3C6D6);
+        final accent = dark ? const Color(0xFF9BB9FF) : const Color(0xFF2157D5);
+        final dialogWidget = tester.widget<Dialog>(dialog);
+        expect(ModalRoute.of(tester.element(dialog)), same(route));
+        expect(
+          dialogWidget.backgroundColor,
+          dark ? const Color(0xFF19232E) : Colors.white,
+        );
+        expect(
+          (dialogWidget.shape! as RoundedRectangleBorder).side.color,
+          outline,
+        );
+        final scrim =
+            tester.widget<Stack>(overlay).children.first as IgnorePointer;
+        expect(
+          (scrim.child! as ColoredBox).color,
+          dark ? Colors.black.withValues(alpha: 0.65) : const Color(0x660D1D29),
+        );
+        expect(
+          tester.widget<Text>(find.text('Pilih Mata Uang')).style?.color,
+          ink,
+        );
+        expect(
+          tester.widget<TextButton>(cancel).style?.foregroundColor?.resolve({}),
+          accent,
+        );
+        expect(cancel.hitTestable(), findsOneWidget);
+
+        for (final divider in tester.widgetList<Divider>(
+          find.descendant(of: dialog, matching: find.byType(Divider)),
+        )) {
+          expect(divider.color, dark ? const Color(0xFF354454) : outline);
+        }
+        expect(
+          tester.widget<Icon>(find.byIcon(Icons.radio_button_checked)).color,
+          accent,
+        );
+        for (final icon in tester.widgetList<Icon>(
+          find.byIcon(Icons.radio_button_off),
+        )) {
+          expect(icon.color, dark ? outline : const Color(0xFF434654));
+        }
+        for (final label in [
+          'Rupiah (IDR) - Rp',
+          r'US Dollar (USD) - $',
+          r'Singapore Dollar (SGD) - S$',
+        ]) {
+          final option = find.text(label);
+          expect(option.hitTestable(), findsOneWidget);
+          expect(tester.widget<Text>(option).style?.color, ink);
+          expect(
+            find.ancestor(
+              of: option,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics &&
+                    widget.properties.inMutuallyExclusiveGroup == true &&
+                    widget.properties.checked == label.startsWith('Singapore'),
+              ),
+            ),
+            findsOneWidget,
+          );
+        }
+      }
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Mata Uang'), findsNothing);
+
+      await openCurrencyDialog(tester);
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+
+      await openCurrencyDialog(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+
+      await openCurrencyDialog(tester);
+      await tester.tap(find.text(r'Singapore Dollar (SGD) - S$'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih Mata Uang'), findsNothing);
+      expect(
+        find.text('Preferensi operasional berhasil diperbarui.'),
+        findsNothing,
+      );
+      expect(
+        await tester.runAsync(
+          () => db.rawQuery('SELECT total_changes() AS writes'),
+        ),
+        writesBefore,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  for (final (brightness, hasData) in [
+    (Brightness.light, true),
+    (Brightness.dark, true),
+    (Brightness.dark, false),
+  ]) {
     testWidgets(
-      'currency dialog reports ${hasData ? 'failure' : 'success'} honestly',
+      'currency dialog reports ${hasData ? 'failure' : 'success'} in ${brightness.name} mode',
       (tester) async {
+        final platform = tester.platformDispatcher;
+        platform.platformBrightnessTestValue = brightness;
+        addTearDown(platform.clearPlatformBrightnessTestValue);
         if (hasData) {
           // FFI runs outside the widget fake clock.
           await tester.runAsync(() => addSale());
@@ -364,6 +457,28 @@ void main() {
           hasData ? findsOneWidget : findsNothing,
         );
         expect(find.text(success), hasData ? findsNothing : findsOneWidget);
+        final message = find.text(hasData ? lockedMessage : success);
+        expect(message.hitTestable(), findsOneWidget);
+        if (hasData) {
+          final foreground = DefaultTextStyle.of(tester.element(message))
+              .style
+              .color!;
+          final background = tester
+              .widget<Material>(
+                find
+                    .ancestor(of: message, matching: find.byType(Material))
+                    .first,
+              )
+              .color!;
+          final luminances = [
+            foreground.computeLuminance(),
+            background.computeLuminance(),
+          ]..sort();
+          expect(
+            (luminances.last + 0.05) / (luminances.first + 0.05),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
         expect(
           (await tester.runAsync(source.getSettings))!.currencyCode,
           hasData ? 'IDR' : 'USD',

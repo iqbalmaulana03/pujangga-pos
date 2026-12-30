@@ -63,17 +63,19 @@ class _CurrencyDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = _SettingsColors(theme);
     return Theme(
-      data: CatalogTheme.of(context),
+      data: colors.dark ? theme : CatalogTheme.of(context),
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         constraints: const BoxConstraints(maxWidth: 358),
-        backgroundColor: Colors.white,
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: _outline),
+          side: BorderSide(color: colors.outline),
         ),
         clipBehavior: Clip.antiAlias,
         child: SingleChildScrollView(
@@ -85,27 +87,27 @@ class _CurrencyDialog extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                 child: Semantics(
                   header: true,
-                  child: const Text(
+                  child: Text(
                     'Pilih Mata Uang',
                     style: TextStyle(
                       fontFamily: 'Geist',
                       fontSize: 18,
                       height: 24 / 18,
                       fontWeight: FontWeight.w600,
-                      color: _ink,
+                      color: colors.ink,
                     ),
                   ),
                 ),
               ),
               for (final option in _CurrencyOption.values) ...[
                 if (option != _CurrencyOption.values.first)
-                  const Divider(
+                  Divider(
                     height: 1,
                     indent: 20,
                     endIndent: 20,
-                    color: _outline,
+                    color: colors.dark ? colors.divider : colors.outline,
                   ),
-                _optionRow(context, option),
+                _optionRow(context, option, colors),
               ],
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -116,7 +118,7 @@ class _CurrencyDialog extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(
                     style: TextButton.styleFrom(
-                      foregroundColor: CatalogTheme.accent,
+                      foregroundColor: colors.accent,
                       minimumSize: const Size(48, 48),
                       textStyle: const TextStyle(
                         fontFamily: 'Geist',
@@ -136,8 +138,13 @@ class _CurrencyDialog extends StatelessWidget {
     );
   }
 
-  Widget _optionRow(BuildContext context, _CurrencyOption option) {
+  Widget _optionRow(
+    BuildContext context,
+    _CurrencyOption option,
+    _SettingsColors colors,
+  ) {
     final selected = option.code == currentCode;
+    final unselectedColor = colors.dark ? colors.outline : colors.secondary;
     return MergeSemantics(
       child: Semantics(
         checked: selected,
@@ -160,7 +167,7 @@ class _CurrencyDialog extends StatelessWidget {
                         fontWeight: selected
                             ? FontWeight.w500
                             : FontWeight.w400,
-                        color: _ink,
+                        color: colors.ink,
                       ),
                     ),
                   ),
@@ -170,7 +177,7 @@ class _CurrencyDialog extends StatelessWidget {
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
                     size: 20,
-                    color: selected ? CatalogTheme.accent : _secondary,
+                    color: selected ? colors.accent : unselectedColor,
                   ),
                 ],
               ),
@@ -640,8 +647,27 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   Future<void> _showCurrencyDialog(AppSettings settings) async {
     final selected = await showDialog<_CurrencyOption>(
       context: context,
-      barrierColor: const Color(0x660D1D29),
-      builder: (context) => _CurrencyDialog(currentCode: settings.currencyCode),
+      barrierColor: Colors.transparent,
+      useSafeArea: false,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            // Paint from the live theme while the route handles dismissal.
+            IgnorePointer(
+              child: ColoredBox(
+                color: theme.brightness == Brightness.dark
+                    ? theme.colorScheme.scrim.withValues(alpha: 0.65)
+                    : const Color(0x660D1D29),
+              ),
+            ),
+            SafeArea(
+              child: _CurrencyDialog(currentCode: settings.currencyCode),
+            ),
+          ],
+        );
+      },
     );
     if (!mounted ||
         selected == null ||
