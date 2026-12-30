@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/theme/catalog_theme.dart';
+
 class BackupProtection {
   const BackupProtection(this.password);
 
@@ -37,13 +39,47 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final darkRecovery =
         widget.requireEncryption && theme.brightness == Brightness.dark;
-    return AlertDialog(
+    final colors = theme.colorScheme;
+    final cancel = TextButton(
+      onPressed: () => Navigator.pop(context),
+      child: const Text('Batal'),
+    );
+    final submit = FilledButton(
+      style: darkRecovery
+          ? FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            )
+          : null,
+      onPressed: () {
+        if (_form.currentState!.validate()) {
+          Navigator.pop(
+            context,
+            BackupProtection(_encrypted ? _password.text : null),
+          );
+        }
+      },
+      child: Text(
+        widget.creating
+            ? (_encrypted
+                  ? 'Cadangkan Terenkripsi'
+                  : 'Cadangkan Tanpa Enkripsi')
+            : 'Buka Cadangan',
+        textAlign: darkRecovery ? TextAlign.center : null,
+      ),
+    );
+    final dialog = AlertDialog(
+      insetPadding: darkRecovery ? const EdgeInsets.all(24) : null,
+      constraints: darkRecovery
+          ? const BoxConstraints.tightFor(width: 360)
+          : null,
+      actionsPadding: darkRecovery
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 24)
+          : null,
       shape: darkRecovery
           ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(24),
               side: BorderSide(color: colors.outlineVariant),
             )
           : null,
@@ -114,29 +150,22 @@ class _BackupPasswordDialogState extends State<BackupPasswordDialog> {
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (_form.currentState!.validate()) {
-              Navigator.pop(
-                context,
-                BackupProtection(_encrypted ? _password.text : null),
-              );
-            }
-          },
-          child: Text(
-            widget.creating
-                ? (_encrypted
-                      ? 'Cadangkan Terenkripsi'
-                      : 'Cadangkan Tanpa Enkripsi')
-                : 'Buka Cadangan',
-          ),
-        ),
-      ],
+      actions: darkRecovery
+          ? [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  cancel,
+                  const SizedBox(width: 8),
+                  Flexible(child: submit),
+                ],
+              ),
+            ]
+          : [cancel, submit],
+    );
+    return Theme(
+      data: darkRecovery ? CatalogTheme.listTheme(context) : theme,
+      child: dialog,
     );
   }
 }

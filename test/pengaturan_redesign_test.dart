@@ -578,6 +578,7 @@ void main() {
     final recovery = _Recovery();
     await _openSettings(
       tester,
+      size: const Size(360, 640),
       picker: picker,
       restore: _Restore(),
       recovery: recovery,
@@ -615,6 +616,18 @@ void main() {
         expect(confirmation.widget.controller.text, 'tidak sama');
         expect(find.text('Kata sandi tidak sama.'), findsOneWidget);
         expect(find.byType(SwitchListTile), findsNothing);
+        if (tester.platformDispatcher.platformBrightness == Brightness.dark) {
+          final cancel = find.widgetWithText(TextButton, 'Batal');
+          final submit = find.widgetWithText(
+            FilledButton,
+            'Cadangkan Terenkripsi',
+          );
+          expect(tester.getCenter(cancel).dy, tester.getCenter(submit).dy);
+          expect(
+            tester.getCenter(cancel).dx,
+            lessThan(tester.getCenter(submit).dx),
+          );
+        }
       },
     );
     await tester.tap(find.text('Batal'));
