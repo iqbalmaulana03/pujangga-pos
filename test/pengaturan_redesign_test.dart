@@ -291,48 +291,118 @@ void main() {
     );
   }
 
-  testWidgets('Dialog Tentang terbaca pada lebar 360 dp dan bisa ditutup', (
+  testWidgets('Dialog Tentang terbaca pada 360 dp dan mengikuti tema sistem', (
     tester,
   ) async {
-    await _openSettings(tester, size: const Size(360, 640));
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      withSystemTheme: true,
+    );
     final row = find.text('Tentang Pujangga-POS');
     await _showRow(tester, row);
     final rowPosition = tester.getTopLeft(row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
 
     final dialog = find.byType(Dialog);
-    for (final label in [
-      'Tentang Pujangga-POS',
-      'Pujangga-POS',
-      'v$_testVersion+$_testBuildNumber',
-      '© 2026 Advanced Agentic Coding Team.',
-      'Tutup',
-    ]) {
+    const version = 'v$_testVersion+$_testBuildNumber';
+    final close = find.widgetWithText(TextButton, 'Tutup');
+    Finder dialogText(String label) =>
+        find.descendant(of: dialog, matching: find.text(label));
+
+    void expectDialog(Brightness brightness) {
+      final dark = brightness == Brightness.dark;
+      final surface = tester.widget<Dialog>(dialog);
       expect(
-        find.descendant(of: dialog, matching: find.text(label)).hitTestable(),
+        surface.backgroundColor,
+        dark ? const Color(0xFF19232E) : Colors.white,
+      );
+      expect(
+        (surface.shape! as RoundedRectangleBorder).side.color,
+        dark ? const Color(0xFF354454) : const Color(0xFFC3C6D6),
+      );
+      final scrim = dark
+          ? const Color(0xFF05080C).withValues(alpha: 0.7)
+          : const Color(0x59051E2C);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == scrim,
+        ),
         findsOneWidget,
       );
+      for (final label in [
+        'Tentang Pujangga-POS',
+        'Pujangga-POS',
+        version,
+        '© 2026 Advanced Agentic Coding Team.',
+        'Tutup',
+      ]) {
+        expect(dialogText(label).hitTestable(), findsOneWidget);
+      }
+      expect(
+        tester.widget<Text>(dialogText('Pujangga-POS')).style?.color,
+        dark ? const Color(0xFFEDF3F9) : const Color(0xFF051E2C),
+      );
+      expect(
+        DefaultTextStyle.of(tester.element(dialogText(version))).style.color,
+        dark ? const Color(0xFFB4C2D1) : const Color(0xFF516778),
+      );
+      expect(
+        tester.widget<TextButton>(close).style?.foregroundColor?.resolve({}),
+        dark ? const Color(0xFF9BB9FF) : const Color(0xFF2157D5),
+      );
+      final dialogSurface = find.descendant(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.type == MaterialType.card,
+        ),
+      );
+      final bounds = tester.getRect(dialogSurface);
+      expect(bounds.left, greaterThanOrEqualTo(16));
+      expect(bounds.right, lessThanOrEqualTo(344));
+      expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
     }
-    final dialogSurface = find.descendant(
-      of: dialog,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Material && widget.type == MaterialType.card,
-      ),
-    );
-    final bounds = tester.getRect(dialogSurface);
-    expect(bounds.left, greaterThanOrEqualTo(16));
-    expect(bounds.right, lessThanOrEqualTo(344));
-    final close = find.widgetWithText(TextButton, 'Tutup');
-    expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
-    expect(tester.takeException(), isNull);
 
-    await tester.tap(close);
+    for (final brightness in Brightness.values) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expectDialog(brightness);
+
+      if (brightness == Brightness.light) {
+        final route = ModalRoute.of(tester.element(dialog));
+        for (final updated in [Brightness.dark, Brightness.light]) {
+          platform.platformBrightnessTestValue = updated;
+          await tester.pumpAndSettle();
+          expectDialog(updated);
+          expect(ModalRoute.of(tester.element(dialog)), same(route));
+        }
+      }
+
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(row.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(row), rowPosition);
+      expect(find.text('Pengaturan').hitTestable(), findsOneWidget);
+    }
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
-    expect(row.hitTestable(), findsOneWidget);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
     expect(tester.getTopLeft(row), rowPosition);
-    expect(find.text('Pengaturan').hitTestable(), findsOneWidget);
   });
 
   for (final (description, version, buildNumber, expected) in [
