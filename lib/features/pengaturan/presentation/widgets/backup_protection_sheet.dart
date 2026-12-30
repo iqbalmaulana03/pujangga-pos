@@ -4,21 +4,64 @@ import '../../../../app/theme/catalog_theme.dart';
 import 'backup_password_dialog.dart';
 
 Future<BackupProtection?> showBackupProtectionSheet(BuildContext context) {
-  return showModalBottomSheet<BackupProtection>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: Colors.white,
-    barrierColor: CatalogTheme.ink.withValues(alpha: .35),
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-    ),
-    builder: (context) => Theme(
-      data: CatalogTheme.of(context),
-      child: const _BackupProtectionSheet(),
-    ),
+  return Navigator.of(context).push(
+    _BackupProtectionRoute(localizations: MaterialLocalizations.of(context)),
   );
+}
+
+class _BackupProtectionRoute extends ModalBottomSheetRoute<BackupProtection> {
+  _BackupProtectionRoute({required MaterialLocalizations localizations})
+    : super(
+        builder: (_) => const _BackupProtectionSheet(),
+        isScrollControlled: true,
+        useSafeArea: true,
+        showDragHandle: true,
+        barrierLabel: localizations.scrimLabel,
+        barrierOnTapHint: localizations.scrimOnTapHint(
+          localizations.bottomSheetLabel,
+        ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+        ),
+      );
+
+  // The barrier and panel both follow theme changes on the open route.
+  @override
+  Color get barrierColor {
+    final theme = Theme.of(navigator!.context);
+    return theme.brightness == Brightness.dark
+        ? theme.bottomSheetTheme.modalBarrierColor ?? Colors.black54
+        : CatalogTheme.ink.withValues(alpha: .35);
+  }
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final theme = CatalogTheme.listTheme(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    return Theme(
+      data: theme.copyWith(
+        bottomSheetTheme: theme.bottomSheetTheme.copyWith(
+          modalBackgroundColor: colors.surface,
+          dragHandleSize: isDark ? const Size(36, 4) : null,
+        ),
+        radioTheme: isDark
+            ? theme.radioTheme.copyWith(
+                fillColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? colors.primary
+                      : colors.outline,
+                ),
+              )
+            : null,
+      ),
+      child: super.buildPage(context, animation, secondaryAnimation),
+    );
+  }
 }
 
 enum _Protection { encrypted, plaintext }
@@ -64,6 +107,14 @@ class _BackupProtectionSheetState extends State<_BackupProtectionSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final supportingStyle = isDark
+        ? theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)
+        : theme.textTheme.bodySmall;
+    final actionShape = isDark
+        ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))
+        : null;
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
     const actionSize = Size(0, 48);
     return Padding(
@@ -94,17 +145,18 @@ class _BackupProtectionSheetState extends State<_BackupProtectionSheet> {
                         RadioGroup<_Protection>(
                           groupValue: _protection,
                           onChanged: _select,
-                          child: const Column(
+                          child: Column(
                             children: [
                               RadioListTile<_Protection>(
                                 value: _Protection.encrypted,
-                                title: Text('Enkripsi dengan kata sandi'),
+                                title: const Text('Enkripsi dengan kata sandi'),
                                 subtitle: Text(
                                   'Kata sandi diperlukan saat memulihkan.',
+                                  style: isDark ? supportingStyle : null,
                                 ),
                                 contentPadding: EdgeInsets.zero,
                               ),
-                              RadioListTile<_Protection>(
+                              const RadioListTile<_Protection>(
                                 value: _Protection.plaintext,
                                 title: Text('Tanpa kata sandi'),
                                 contentPadding: EdgeInsets.zero,
@@ -149,12 +201,12 @@ class _BackupProtectionSheetState extends State<_BackupProtectionSheet> {
                           const SizedBox(height: 12),
                           Text(
                             'Simpan kata sandi ini. Kata sandi tidak dapat direset.',
-                            style: theme.textTheme.bodySmall,
+                            style: supportingStyle,
                           ),
                         ] else
                           Text(
                             'Siapa pun yang memiliki file ini dapat membaca isinya.',
-                            style: theme.textTheme.bodySmall,
+                            style: supportingStyle,
                           ),
                       ],
                     ),
@@ -170,6 +222,14 @@ class _BackupProtectionSheetState extends State<_BackupProtectionSheet> {
                           onPressed: () => Navigator.pop(context),
                           style: OutlinedButton.styleFrom(
                             minimumSize: actionSize,
+                            backgroundColor: isDark
+                                ? colors.surfaceContainerHighest
+                                : null,
+                            foregroundColor: isDark ? colors.onSurface : null,
+                            side: isDark
+                                ? BorderSide(color: colors.outline)
+                                : null,
+                            shape: actionShape,
                           ),
                           child: const Text('Batal'),
                         ),
@@ -180,6 +240,7 @@ class _BackupProtectionSheetState extends State<_BackupProtectionSheet> {
                           onPressed: _submit,
                           style: FilledButton.styleFrom(
                             minimumSize: actionSize,
+                            shape: actionShape,
                           ),
                           child: const Text('Buat Cadangan'),
                         ),
@@ -220,6 +281,12 @@ class _PasswordFieldState extends State<_PasswordField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(8)),
+    );
     return TextFormField(
       controller: widget.controller,
       obscureText: _obscure,
@@ -229,9 +296,24 @@ class _PasswordFieldState extends State<_PasswordField> {
       validator: widget.validator,
       decoration: InputDecoration(
         labelText: widget.label,
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(8)),
-        ),
+        border: border,
+        enabledBorder: isDark
+            ? border.copyWith(borderSide: BorderSide(color: colors.outline))
+            : null,
+        focusedBorder: isDark
+            ? border.copyWith(
+                borderSide: BorderSide(color: colors.primary, width: 1.4),
+              )
+            : null,
+        errorBorder: isDark
+            ? border.copyWith(borderSide: BorderSide(color: colors.error))
+            : null,
+        focusedErrorBorder: isDark
+            ? border.copyWith(
+                borderSide: BorderSide(color: colors.error, width: 1.4),
+              )
+            : null,
+        suffixIconColor: isDark ? colors.onSurfaceVariant : null,
         suffixIcon: IconButton(
           tooltip: _obscure
               ? 'Tampilkan ${widget.fieldDescription}'
