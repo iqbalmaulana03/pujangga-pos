@@ -20,10 +20,12 @@ import 'package:pujangga_pos/features/pengaturan/data/services/app_restore_servi
 import 'package:pujangga_pos/features/pengaturan/data/services/backup_file_picker_service.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_backup_restore_candidate.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
+import 'package:pujangga_pos/features/pengaturan/domain/entities/sales_report_export_file.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/repositories/settings_repository.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_recovery_provider.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_version_provider.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_restore_controller.dart';
+import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_sales_report_export_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/pages/pengaturan_page.dart';
 import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profile.dart';
@@ -290,6 +292,142 @@ void main() {
       },
     );
   }
+
+  testWidgets('Ekspor CSV dan pesan mengikuti perubahan tema sistem', (
+    tester,
+  ) async {
+    final pendingExport = Completer<SalesReportExportFile>();
+    final pendingShare = Completer<String>();
+    final export = _CsvExport(() => pendingExport.future);
+    final calls = <MethodCall>[];
+    _mockCsvShare((call) {
+      calls.add(call);
+      return pendingShare.future;
+    });
+    _startRestoreThemeTest(tester);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      withSystemTheme: true,
+      csvExport: export,
+    );
+    final row = find.text('Ekspor Laporan Penjualan (CSV)');
+    await _showRow(tester, row);
+    final scrollPosition = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    await tester.tap(row);
+    await tester.tap(row);
+    await tester.pump();
+    expect(export.calls, 1);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      tester.widget<Text>(row).style!.color,
+      AppTheme.darkScheme.onSurface,
+    );
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      scrollPosition,
+    );
+
+    pendingExport.complete(_csvFile);
+    await tester.pump();
+    expect(calls.single.method, 'share');
+    expect(calls.single.arguments['paths'], [_csvFile.filePath]);
+    expect(calls.single.arguments['mimeTypes'], ['text/csv']);
+    await tester.tap(row);
+    expect(export.calls, 1);
+    expect(calls, hasLength(1));
+
+    pendingShare.complete('target');
+    await tester.pumpAndSettle();
+    final message = find.text(
+      'CSV tersimpan: sales_report_test.csv (2 transaksi).',
+    );
+    final darkTheme = AppTheme.dark();
+    expect(
+      DefaultTextStyle.of(tester.element(message)).style.color,
+      darkTheme.snackBarTheme.contentTextStyle!.color,
+    );
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(message, findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(SnackBar))).brightness,
+      Brightness.light,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  for (final throwsOnShare in [false, true]) {
+    testWidgets('CSV tersimpan dan dapat dibagikan ulang saat '
+        '${throwsOnShare ? 'berbagi gagal' : 'berbagi tidak tersedia'}', (
+      tester,
+    ) async {
+      final export = _CsvExport(() async => _csvFile);
+      final paths = <Object?>[];
+      _mockCsvShare((call) async {
+        paths.add(call.arguments['paths']);
+        if (paths.length > 1) return '';
+        if (throwsOnShare) throw PlatformException(code: 'share_failed');
+        return null;
+      });
+      _startRestoreThemeTest(tester);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await _openSettings(
+        tester,
+        size: const Size(360, 640),
+        withSystemTheme: true,
+        csvExport: export,
+      );
+      final row = find.text('Ekspor Laporan Penjualan (CSV)');
+      await _showRow(tester, row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('File CSV tersimpan. Menu bagikan tidak dapat dibuka.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+      expect(paths, [
+        [_csvFile.filePath],
+        [_csvFile.filePath],
+      ]);
+      expect(export.calls, 1);
+      expect(find.text('File CSV tersimpan.'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsNothing);
+    });
+  }
+
+  testWidgets('Gagal mengekspor CSV tidak membuka menu bagikan', (
+    tester,
+  ) async {
+    final export = _CsvExport(() async => throw StateError('test error'));
+    final calls = <MethodCall>[];
+    _mockCsvShare((call) async {
+      calls.add(call);
+      return '';
+    });
+    await _openSettings(tester, withSystemTheme: true, csvExport: export);
+    final row = find.text('Ekspor Laporan Penjualan (CSV)');
+    await _showRow(tester, row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    expect(export.calls, 1);
+    expect(find.textContaining('test error'), findsNothing);
+    expect(
+      find.text('Gagal mengekspor laporan penjualan. Silakan coba lagi.'),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
 
   testWidgets('Dialog Tentang terbaca pada lebar 360 dp dan bisa ditutup', (
     tester,
@@ -1170,6 +1308,7 @@ Future<void> _openSettings(
   _Recovery? recovery,
   _SettingsRepository? repository,
   _BusinessProfileRepository? profiles,
+  _CsvExport? csvExport,
   bool withNavigation = false,
   bool withSystemTheme = false,
   Future<PackageInfo> Function()? readPackageInfo,
@@ -1210,6 +1349,10 @@ Future<void> _openSettings(
         settingsRepositoryProvider.overrideWithValue(
           repository ?? _SettingsRepository(),
         ),
+        if (csvExport != null)
+          pengaturanSalesReportExportControllerProvider.overrideWith(
+            () => csvExport,
+          ),
         backupFilePickerServiceProvider.overrideWithValue(picker ?? _Picker()),
         if (restore != null)
           appRestoreServiceProvider.overrideWithValue(restore),
@@ -1225,6 +1368,35 @@ Future<void> _openSettings(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+final _csvFile = SalesReportExportFile(
+  filePath:
+      '${Directory.systemTemp.path}${Platform.pathSeparator}sales_report_test.csv',
+  fileName: 'sales_report_test.csv',
+  generatedAt: DateTime(2026, 7, 12),
+  transactionCount: 2,
+);
+
+void _mockCsvShare(Future<String?> Function(MethodCall) handler) {
+  const channel = MethodChannel('dev.fluttercommunity.plus/share');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, handler);
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+}
+
+class _CsvExport extends PengaturanSalesReportExportController {
+  _CsvExport(this.export);
+
+  final Future<SalesReportExportFile> Function() export;
+  int calls = 0;
+
+  @override
+  Future<SalesReportExportFile> exportSalesReport() {
+    calls++;
+    return export();
+  }
 }
 
 class _BusinessProfileRepository implements BusinessProfileRepository {
