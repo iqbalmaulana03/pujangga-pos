@@ -578,6 +578,101 @@ void main() {
     expect(find.text('11.25'), findsOneWidget);
   });
 
+  testWidgets('Pajak Default mengikuti tema sistem saat dialog terbuka', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    final repository = _SettingsRepository();
+    await _openSettings(tester, repository: repository, withSystemTheme: true);
+    final tax = find.text('Pajak Default');
+    await _showRow(tester, tax);
+    await tester.tap(tax);
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(Dialog);
+    final editor = find.byType(EditableText);
+    final save = find.widgetWithText(FilledButton, 'Simpan');
+    final cancel = find.widgetWithText(TextButton, 'Batal');
+    final validation = find.text('Masukkan angka valid 0–100.');
+    final colors = AppTheme.darkScheme;
+    const lightScrim = Color(0x59051E2C);
+    const darkScrim = Color(0xB3070B10);
+    Finder scrim(Color color) => find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == color,
+    );
+    InputDecoration decoration() =>
+        tester.widget<TextField>(find.byType(TextField)).decoration!;
+
+    expect(tester.widget<EditableText>(editor).controller.text, '7.5');
+    expect(tester.widget<Dialog>(dialog).backgroundColor, Colors.white);
+    expect(scrim(lightScrim), findsOneWidget);
+    await tester.enterText(editor, '101');
+    await tester.pumpAndSettle();
+
+    for (final mode in [Brightness.dark, Brightness.light]) {
+      final dark = mode == Brightness.dark;
+      platform.platformBrightnessTestValue = mode;
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<EditableText>(editor);
+      final error = dark ? colors.error : const Color(0xFFBA1A1A);
+      expect(field.controller.text, '101');
+      expect(field.focusNode.hasFocus, isTrue);
+      expect(
+        field.style.color,
+        dark ? colors.onSurface : const Color(0xFF051E2C),
+      );
+      expect(
+        tester.widget<Dialog>(dialog).backgroundColor,
+        dark ? colors.surface : Colors.white,
+      );
+      expect(
+        decoration().fillColor,
+        dark ? colors.surfaceContainerHighest : Colors.white,
+      );
+      expect(decoration().focusedErrorBorder!.borderSide.color, error);
+      expect(decoration().errorStyle!.color, error);
+      expect(scrim(dark ? darkScrim : lightScrim), findsOneWidget);
+      expect(scrim(dark ? lightScrim : darkScrim), findsNothing);
+      expect(validation, findsOneWidget);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    }
+
+    platform.platformBrightnessTestValue = Brightness.dark;
+    await tester.pumpAndSettle();
+    await tester.enterText(editor, '11,25');
+    await tester.pumpAndSettle();
+    expect(validation, findsNothing);
+    expect(decoration().focusedBorder!.borderSide.color, colors.primary);
+    expect(
+      tester.widget<Text>(find.text('%')).style!.color,
+      colors.onSurfaceVariant,
+    );
+    expect(decoration().helperStyle!.color, colors.onSurfaceVariant);
+    expect(
+      tester.widget<TextButton>(cancel).style!.foregroundColor!.resolve({}),
+      colors.onSurfaceVariant,
+    );
+    final saveStyle = tester.widget<FilledButton>(save).style!;
+    expect(saveStyle.backgroundColor!.resolve({}), colors.primary);
+    expect(saveStyle.foregroundColor!.resolve({}), colors.onPrimary);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(repository.value.defaultTaxPercent, 11.25);
+    expect(repository.writes, 1);
+
+    await tester.tap(tax);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(editor).controller.text, '11.25');
+    await tester.enterText(editor, '12');
+    await tester.tapAt(const Offset(8, 120));
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(repository.writes, 1);
+  });
+
   testWidgets(
     'Pajak Default menolak input tidak valid dan Batal tidak menulis',
     (tester) async {
