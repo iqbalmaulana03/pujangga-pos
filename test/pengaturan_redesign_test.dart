@@ -205,9 +205,11 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     });
 
-    testWidgets('menawarkan salin alamat saat aplikasi email tidak tersedia', (
+    testWidgets('dialog salin alamat mengikuti perubahan tema sistem', (
       tester,
     ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (_) async => false);
       final copies = <Object?>[];
@@ -219,27 +221,84 @@ void main() {
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
 
-      await _openSettings(tester);
+      await _openSettings(
+        tester,
+        size: const Size(360, 640),
+        withSystemTheme: true,
+      );
       final help = find.text('Pusat Bantuan');
       await _showRow(tester, help);
       await tester.tap(help);
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(SelectableText, supportEmail), findsOneWidget);
+      final dialog = find.byType(AlertDialog);
+      final title = find.descendant(
+        of: dialog,
+        matching: find.text('Pusat Bantuan'),
+      );
+      final address = find.widgetWithText(SelectableText, supportEmail);
+      final copy = find.widgetWithText(FilledButton, 'Salin alamat email');
+      final element = tester.element(dialog);
+      final dark = AppTheme.dark().colorScheme;
+
+      for (final brightness in [
+        Brightness.light,
+        Brightness.dark,
+        Brightness.light,
+      ]) {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+
+        final isDark = brightness == Brightness.dark;
+        final accent = isDark ? dark.primary : const Color(0xFF2157D5);
+        expect(tester.element(dialog), same(element));
+        expect(
+          tester.widget<AlertDialog>(dialog).backgroundColor,
+          isDark ? dark.surface : Colors.white,
+        );
+        expect(
+          tester.widget<Text>(title).style?.color,
+          isDark ? dark.onSurface : const Color(0xFF1B1C1A),
+        );
+        expect(tester.widget<SelectableText>(address).style?.color, accent);
+        final buttonStyle = tester.widget<FilledButton>(copy).style;
+        expect(buttonStyle?.backgroundColor?.resolve({}), accent);
+        expect(
+          buttonStyle?.foregroundColor?.resolve({}),
+          isDark ? dark.onPrimary : Colors.white,
+        );
+      }
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Salin alamat email'));
       await tester.pumpAndSettle();
       expect(copies, [
         {'text': supportEmail},
       ]);
       expect(find.text('Alamat email disalin.'), findsOneWidget);
+      expect(
+        SnackBarTheme.of(tester.element(find.byType(SnackBar))).backgroundColor,
+        dark.surfaceContainerHighest,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('dialog bantuan dapat ditutup saat peluncuran gagal', (
       tester,
     ) async {
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
         channel,
         (_) async => throw PlatformException(code: 'launch_failed'),
+      );
+      var copies = 0;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copies++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
 
       await _openSettings(tester);
@@ -252,6 +311,35 @@ void main() {
       await tester.tap(find.text('Tutup'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
+      expect(copies, 0);
+    });
+
+    testWidgets('menampilkan pesan saat alamat gagal disalin', (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'clipboard_failed');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await _openSettings(tester);
+      final help = find.text('Pusat Bantuan');
+      await _showRow(tester, help);
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salin alamat email'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.text('Alamat email gagal disalin. Coba lagi.'),
+        findsOneWidget,
+      );
     });
   });
 
