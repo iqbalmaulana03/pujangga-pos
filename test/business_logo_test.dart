@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
+import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/errors/app_exception.dart';
 import 'package:pujangga_pos/core/services/business_logo_service.dart';
@@ -563,6 +565,166 @@ void main() {
       }
       expect(await tester.runAsync(() => File(selected!).exists()), isFalse);
       expect(await tester.runAsync(() => file.exists()), isTrue);
+    },
+  );
+
+  testWidgets(
+    'compact logo picker follows system theme and preserves unsaved edits',
+    (tester) async {
+      final file = (await tester.runAsync(() => source()))!;
+      final broken = File(p.join(temp.path, 'broken.png'));
+      await tester.runAsync(() => broken.writeAsString('invalid image'));
+      final repository = _FailingProfileRepository();
+      var picker = Completer<String?>();
+      final dispatcher = tester.platformDispatcher;
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(dispatcher.clearPlatformBrightnessTestValue);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            businessLogoServiceProvider.overrideWithValue(logos),
+            logoFilePickerProvider.overrideWithValue(() => picker.future),
+            businessProfileRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: ThemeMode.system,
+            home: EditProfilUsahaPage(
+              profile: profile.copyWith(logoPath: broken.path),
+            ),
+          ),
+        ),
+      );
+
+      final brokenIcon = find.byIcon(Icons.broken_image_outlined);
+      final logo = find.byType(BusinessLogo);
+      final remove = find.widgetWithText(TextButton, 'Hapus Logo');
+      final busy = find.widgetWithText(OutlinedButton, 'Memproses…');
+      final choose = find.widgetWithText(OutlinedButton, 'Pilih Logo');
+      final save = find.widgetWithText(FilledButton, 'Simpan');
+      final name = find.byType(TextFormField).first;
+      final error = find.text('Gambar tidak dapat dibaca. Pilih file lokal.');
+
+      Future<void> waitFor(bool Function() ready) async {
+        for (var i = 0; i < 30 && !ready(); i++) {
+          await tester.runAsync(
+            () async => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump();
+        }
+        expect(ready(), isTrue);
+        await tester.pumpAndSettle();
+      }
+
+      void checkBrokenPreview(ThemeData theme) {
+        final colors = theme.colorScheme;
+        expect(tester.widget<Icon>(brokenIcon).color, colors.onErrorContainer);
+        final tooltip = tester.widget<Tooltip>(
+          find.ancestor(of: brokenIcon, matching: find.byType(Tooltip)),
+        );
+        expect(tooltip.message, 'Logo tidak dapat dibaca. Pilih logo kembali.');
+        expect(
+          (tooltip.decoration! as BoxDecoration).color,
+          colors.errorContainer,
+        );
+        expect(tooltip.textStyle!.color, colors.onErrorContainer);
+        expect(
+          tester.widget<TextButton>(remove).style!.foregroundColor!.resolve({}),
+          colors.error,
+        );
+      }
+
+      await waitFor(() => brokenIcon.evaluate().isNotEmpty);
+      checkBrokenPreview(AppTheme.light());
+      await tester.enterText(name, 'Nama draf');
+      await tester.tap(choose);
+      await tester.pumpAndSettle();
+      expect(tester.widget<OutlinedButton>(busy).onPressed, isNull);
+      expect(tester.widget<TextButton>(remove).onPressed, isNull);
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      expect(
+        tester.widget<OutlinedButton>(busy).style!.foregroundColor!.resolve({
+          WidgetState.disabled,
+        }),
+        AppTheme.light().colorScheme.onSurfaceVariant,
+      );
+
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      final dark = AppTheme.dark();
+      checkBrokenPreview(dark);
+      expect(
+        tester.widget<OutlinedButton>(busy).style!.foregroundColor!.resolve({
+          WidgetState.disabled,
+        }),
+        dark.colorScheme.onSurfaceVariant,
+      );
+      expect(tester.widget<TextFormField>(name).controller!.text, 'Nama draf');
+
+      picker.complete(null);
+      await tester.pumpAndSettle();
+      expect(tester.widget<BusinessLogo>(logo).path, broken.path);
+      expect(tester.widget<OutlinedButton>(choose).onPressed, isNotNull);
+
+      picker = Completer<String?>();
+      await tester.tap(choose);
+      picker.completeError(
+        const AppException(
+          'logo_unreadable',
+          'Gambar tidak dapat dibaca. Pilih file lokal.',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(error).style!.color, dark.colorScheme.error);
+      expect(tester.widget<BusinessLogo>(logo).path, broken.path);
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(error).style!.color,
+        AppTheme.light().colorScheme.error,
+      );
+
+      picker = Completer<String?>();
+      await tester.tap(choose);
+      picker.complete(file.path);
+      await waitFor(
+        () => tester.widget<BusinessLogo>(logo).path != broken.path,
+      );
+      final draft = tester.widget<BusinessLogo>(logo).path!;
+      final image = find.descendant(of: logo, matching: find.byType(RawImage));
+      await waitFor(
+        () => image.evaluate().isNotEmpty &&
+            tester.widget<RawImage>(image).image != null,
+      );
+      expect(tester.widget<RawImage>(image).fit, BoxFit.contain);
+      expect(error, findsNothing);
+
+      dispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
+      expect(tester.widget<BusinessLogo>(logo).path, draft);
+      expect(tester.widget<TextFormField>(name).controller!.text, 'Nama draf');
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      final emptyIcon = find.byIcon(Icons.storefront_outlined);
+      expect(tester.widget<Icon>(emptyIcon).color, const Color(0xFFBED1FF));
+      expect(remove, findsNothing);
+      expect(repository.submitted, isNull);
+
+      dispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(tester.widget<Icon>(emptyIcon).color, const Color(0xFF2157D5));
+      await tester.pumpWidget(const SizedBox.shrink());
+      var draftExists = true;
+      for (var i = 0; i < 30 && draftExists; i++) {
+        draftExists = (await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+          return File(draft).exists();
+        }))!;
+      }
+      expect(draftExists, isFalse);
+      expect(tester.takeException(), isNull);
     },
   );
 
