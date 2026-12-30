@@ -1,5 +1,7 @@
 name: PR-Agent review
 
+# Branch protection also requires the App's PR-Agent approval check. The App
+# marks it in progress when /review starts, before publishing a new verdict.
 on:
   pull_request_review:
     types: [submitted, dismissed]
