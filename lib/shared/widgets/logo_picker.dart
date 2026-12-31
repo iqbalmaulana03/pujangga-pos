@@ -110,6 +110,30 @@ class _LogoPickerState extends ConsumerState<LogoPicker> {
     ),
   );
 
+  Widget _compactPreviewError(BuildContext context, Object _, StackTrace? _) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Tooltip(
+      message: 'Logo tidak dapat dibaca. Pilih logo kembali.',
+      decoration: BoxDecoration(
+        color: colors.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: theme.textTheme.bodySmall?.copyWith(
+        color: colors.onErrorContainer,
+      ),
+      child: ColoredBox(
+        color: colors.errorContainer,
+        child: Center(
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: colors.onErrorContainer,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget? _errorText(BuildContext context) {
     final error = _error;
     if (error == null) return null;
@@ -121,7 +145,9 @@ class _LogoPickerState extends ConsumerState<LogoPicker> {
 
   Widget _compactPicker(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final hasLogo = widget.path?.isNotEmpty ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -130,8 +156,8 @@ class _LogoPickerState extends ConsumerState<LogoPicker> {
             SizedBox.square(
               dimension: 48,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: widget.path == null
+                borderRadius: BorderRadius.circular(8),
+                child: !hasLogo
                     ? ColoredBox(
                         color: isDark
                             ? const Color(0xFF263C63)
@@ -143,34 +169,39 @@ class _LogoPickerState extends ConsumerState<LogoPicker> {
                               : const Color(0xFF2157D5),
                         ),
                       )
-                    : _preview(),
+                    : BusinessLogo(
+                        path: widget.path,
+                        onError: _compactPreviewError,
+                      ),
               ),
             ),
             const SizedBox(width: 12),
             const Expanded(child: Text('Logo Usaha (opsional)')),
             const SizedBox(width: 12),
             OutlinedButton(
+              style: _busy
+                  ? OutlinedButton.styleFrom(
+                      disabledForegroundColor: colors.onSurfaceVariant,
+                    )
+                  : null,
               onPressed: widget.enabled && !_busy ? _pick : null,
               child: Text(_busy ? 'Memproses…' : 'Pilih Logo'),
             ),
           ],
         ),
-        if (widget.path != null)
+        if (hasLogo)
           Align(
             alignment: Alignment.centerRight,
             child: TextButton(
-              style: isDark
-                  ? TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                    )
-                  : null,
+              style: TextButton.styleFrom(foregroundColor: colors.error),
               onPressed: widget.enabled && !_busy
                   ? () => widget.onChanged(null)
                   : null,
               child: const Text('Hapus Logo'),
             ),
           ),
-        ?_errorText(context),
+        if (_errorText(context) case final error?)
+          Semantics(liveRegion: true, child: error),
       ],
     );
   }
