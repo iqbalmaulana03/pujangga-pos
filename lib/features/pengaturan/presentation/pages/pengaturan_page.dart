@@ -13,6 +13,7 @@ import '../../../../core/services/app_startup_service.dart';
 import '../../../../shared/widgets/business_logo.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/app_backup_restore_candidate.dart';
+import '../../domain/entities/sales_report_export_file.dart';
 import '../../../setup_usaha/domain/entities/business_profile.dart';
 import '../controllers/pengaturan_backup_controller.dart';
 import '../controllers/app_recovery_provider.dart';
@@ -216,6 +217,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     'pujangga_pos/support_email',
   );
   bool _openingSupport = false;
+  bool _exportingCsv = false;
 
   Future<void> _openSupport() async {
     if (_openingSupport) return;
@@ -439,62 +441,71 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     }
   }
 
-  Future<void> _handleExportSalesReportCsv() async {
+  Future<void> _handleExportSalesReportCsv({
+    SalesReportExportFile? savedExport,
+  }) async {
+    if (!mounted || _exportingCsv) return;
+    setState(() => _exportingCsv = true);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
 
     try {
-      final export = await ref
-          .read(pengaturanSalesReportExportControllerProvider.notifier)
-          .exportSalesReport();
-
-      if (!mounted) {
-        return;
-      }
-
-      final messenger = ScaffoldMessenger.of(context);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Laporan penjualan berhasil diekspor: ${export.fileName} (${export.transactionCount} transaksi).',
-          ),
-        ),
-      );
-
-      try {
-        await SharePlus.instance.share(
-          ShareParams(
-            subject: 'Laporan Penjualan CSV',
-            text:
-                'File CSV laporan penjualan Pujangga POS dibuat pada ${export.generatedAt.toLocal().toIso8601String()}.',
-            files: [XFile(export.filePath)],
-          ),
-        );
-      } catch (error) {
-        if (!mounted) {
-          return;
-        }
-
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              'File CSV tersimpan di ${export.filePath}, tetapi menu bagikan gagal dibuka: $error',
-            ),
-          ),
-        );
-      }
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-
+      final export =
+          savedExport ??
+          await ref
+              .read(pengaturanSalesReportExportControllerProvider.notifier)
+              .exportSalesReport();
+      if (mounted) await _shareSalesReportCsv(export);
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text(
-            'Gagal mengekspor laporan penjualan: ${error.toString()}',
+            'Gagal mengekspor laporan penjualan. Silakan coba lagi.',
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _exportingCsv = false);
     }
+  }
+
+  Future<void> _shareSalesReportCsv(SalesReportExportFile export) async {
+    ShareResultStatus status;
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(
+          subject: 'Laporan Penjualan CSV',
+          text:
+              'File CSV laporan penjualan Pujangga POS dibuat pada ${export.generatedAt.toLocal().toIso8601String()}.',
+          files: [XFile(export.filePath, mimeType: 'text/csv')],
+        ),
+      );
+      status = result.status;
+    } catch (_) {
+      status = ShareResultStatus.unavailable;
+    }
+    if (!mounted) return;
+
+    final sharingFailed = status == ShareResultStatus.unavailable;
+    final message = switch (status) {
+      ShareResultStatus.success =>
+        'CSV tersimpan: ${export.fileName} (${export.transactionCount} transaksi).',
+      ShareResultStatus.dismissed => 'File CSV tersimpan.',
+      ShareResultStatus.unavailable =>
+        'File CSV tersimpan. Menu bagikan tidak dapat dibuka.',
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: sharingFailed
+            ? SnackBarAction(
+                label: 'Coba lagi',
+                onPressed: () =>
+                    _handleExportSalesReportCsv(savedExport: export),
+              )
+            : null,
+      ),
+    );
   }
 
   Future<void> _handlePickRestoreFile() async {
@@ -660,6 +671,26 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
 
   String _taxText(double percent) =>
       percent.toString().replaceFirst(RegExp(r'\.0$'), '');
+
+  Future<void> _showAboutDialog() => showDialog<void>(
+    context: context,
+    barrierColor: Colors.transparent,
+    useSafeArea: false,
+    builder: (context) => Stack(
+      fit: StackFit.expand,
+      children: [
+        // Paint from the live theme while the route handles dismissal.
+        IgnorePointer(
+          child: ColoredBox(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF05080C).withValues(alpha: 0.7)
+                : const Color(0x59051E2C),
+          ),
+        ),
+        const SafeArea(child: AboutAppDialog()),
+      ],
+    ),
+  );
 
   Future<void> _showTaxDialog(AppSettings settings) async {
     final parsedTax = await showDialog<double>(
@@ -842,9 +873,6 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
     final backingUp = ref.watch(pengaturanBackupControllerProvider).isLoading;
     final restoring = ref.watch(pengaturanRestoreControllerProvider).isLoading;
     final resetting = ref.watch(pengaturanResetControllerProvider).isLoading;
-    final exporting = ref
-        .watch(pengaturanSalesReportExportControllerProvider)
-        .isLoading;
     // Keep the app on this screen while its dataset is being replaced.
     final replacing = restoring || resetting;
 
@@ -974,8 +1002,10 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         _row(
                           Icons.description_outlined,
                           'Ekspor Laporan Penjualan (CSV)',
-                          busy: exporting,
-                          onTap: exporting ? null : _handleExportSalesReportCsv,
+                          busy: _exportingCsv,
+                          onTap: _exportingCsv
+                              ? null
+                              : _handleExportSalesReportCsv,
                         ),
                       ]),
                       const SizedBox(height: 16),
@@ -995,11 +1025,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         _row(
                           Icons.info_outline,
                           'Tentang Pujangga-POS',
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            barrierColor: const Color(0x59051E2C),
-                            builder: (_) => const AboutAppDialog(),
-                          ),
+                          onTap: _showAboutDialog,
                         ),
                         _row(
                           Icons.verified_outlined,
