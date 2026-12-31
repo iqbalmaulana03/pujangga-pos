@@ -9,6 +9,7 @@ import '../../../karyawan/presentation/controllers/employee_controller.dart';
 import '../../data/repositories/expense_repository.dart'
     show employeeSalaryForMonthProvider;
 import '../controllers/tambah_pengeluaran_controller.dart';
+import '../widgets/expense_date_picker.dart';
 
 class TambahPengeluaranPage extends ConsumerStatefulWidget {
   const TambahPengeluaranPage({super.key});
@@ -104,11 +105,9 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
 
   Future<void> _selectDate() async {
     FocusScope.of(context).unfocus();
-    final picked = await showDatePicker(
+    final picked = await showExpenseDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
     );
     if (mounted && picked != null) {
       setState(() {
