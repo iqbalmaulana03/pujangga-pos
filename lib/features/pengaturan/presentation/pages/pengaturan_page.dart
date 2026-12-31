@@ -227,20 +227,8 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
 
       final copy = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Pusat Bantuan'),
-          content: const SelectableText(_supportEmail),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Tutup'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Salin alamat email'),
-            ),
-          ],
-        ),
+        barrierColor: const Color(0x99000000),
+        builder: (context) => const _SupportEmailDialog(email: _supportEmail),
       );
       if (copy != true || !mounted) return;
 
@@ -1426,6 +1414,104 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
       ),
+    );
+  }
+}
+
+class _SupportEmailDialog extends StatelessWidget {
+  const _SupportEmailDialog({required this.email});
+
+  final String email;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final colors = _SettingsColors(theme);
+    final outline = colors.dark ? scheme.outlineVariant : colors.outline;
+    const buttonText = TextStyle(fontWeight: FontWeight.w600);
+
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(24),
+      constraints: const BoxConstraints(maxWidth: 342),
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: outline),
+      ),
+      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+      contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      actionsOverflowButtonSpacing: 8,
+      title: Text(
+        'Pusat Bantuan',
+        style: theme.textTheme.titleLarge?.copyWith(
+          color: colors.ink,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      content: SizedBox(
+        width: 294,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Tidak ada aplikasi email yang tersedia di perangkat ini. '
+              'Silakan hubungi kami melalui alamat email berikut:',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.secondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.dark
+                    ? scheme.surfaceContainerHighest
+                    : _background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: outline),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: SelectableText(
+                  email,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.accent,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          style: TextButton.styleFrom(
+            foregroundColor: colors.accent,
+            minimumSize: const Size(48, 48),
+          ),
+          child: const Text('Tutup'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.accent,
+            foregroundColor: colors.dark ? scheme.onPrimary : Colors.white,
+            minimumSize: const Size(48, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            textStyle: buttonText,
+          ),
+          child: const Text('Salin alamat email'),
+        ),
+      ],
     );
   }
 }
