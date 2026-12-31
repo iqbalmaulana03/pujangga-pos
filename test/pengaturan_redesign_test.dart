@@ -20,10 +20,12 @@ import 'package:pujangga_pos/features/pengaturan/data/services/app_restore_servi
 import 'package:pujangga_pos/features/pengaturan/data/services/backup_file_picker_service.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_backup_restore_candidate.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/entities/app_settings.dart';
+import 'package:pujangga_pos/features/pengaturan/domain/entities/sales_report_export_file.dart';
 import 'package:pujangga_pos/features/pengaturan/domain/repositories/settings_repository.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_recovery_provider.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/app_version_provider.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_restore_controller.dart';
+import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_sales_report_export_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/controllers/pengaturan_settings_controller.dart';
 import 'package:pujangga_pos/features/pengaturan/presentation/pages/pengaturan_page.dart';
 import 'package:pujangga_pos/features/setup_usaha/domain/entities/business_profile.dart';
@@ -205,9 +207,11 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
     });
 
-    testWidgets('menawarkan salin alamat saat aplikasi email tidak tersedia', (
+    testWidgets('dialog salin alamat mengikuti perubahan tema sistem', (
       tester,
     ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final messenger = tester.binding.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (_) async => false);
       final copies = <Object?>[];
@@ -219,27 +223,84 @@ void main() {
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
 
-      await _openSettings(tester);
+      await _openSettings(
+        tester,
+        size: const Size(360, 640),
+        withSystemTheme: true,
+      );
       final help = find.text('Pusat Bantuan');
       await _showRow(tester, help);
       await tester.tap(help);
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(SelectableText, supportEmail), findsOneWidget);
+      final dialog = find.byType(AlertDialog);
+      final title = find.descendant(
+        of: dialog,
+        matching: find.text('Pusat Bantuan'),
+      );
+      final address = find.widgetWithText(SelectableText, supportEmail);
+      final copy = find.widgetWithText(FilledButton, 'Salin alamat email');
+      final element = tester.element(dialog);
+      final dark = AppTheme.dark().colorScheme;
+
+      for (final brightness in [
+        Brightness.light,
+        Brightness.dark,
+        Brightness.light,
+      ]) {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        await tester.pumpAndSettle();
+
+        final isDark = brightness == Brightness.dark;
+        final accent = isDark ? dark.primary : const Color(0xFF2157D5);
+        expect(tester.element(dialog), same(element));
+        expect(
+          tester.widget<AlertDialog>(dialog).backgroundColor,
+          isDark ? dark.surface : Colors.white,
+        );
+        expect(
+          tester.widget<Text>(title).style?.color,
+          isDark ? dark.onSurface : const Color(0xFF1B1C1A),
+        );
+        expect(tester.widget<SelectableText>(address).style?.color, accent);
+        final buttonStyle = tester.widget<FilledButton>(copy).style;
+        expect(buttonStyle?.backgroundColor?.resolve({}), accent);
+        expect(
+          buttonStyle?.foregroundColor?.resolve({}),
+          isDark ? dark.onPrimary : Colors.white,
+        );
+      }
+
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Salin alamat email'));
       await tester.pumpAndSettle();
       expect(copies, [
         {'text': supportEmail},
       ]);
       expect(find.text('Alamat email disalin.'), findsOneWidget);
+      expect(
+        SnackBarTheme.of(tester.element(find.byType(SnackBar))).backgroundColor,
+        dark.surfaceContainerHighest,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('dialog bantuan dapat ditutup saat peluncuran gagal', (
       tester,
     ) async {
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(
         channel,
         (_) async => throw PlatformException(code: 'launch_failed'),
+      );
+      var copies = 0;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copies++;
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
 
       await _openSettings(tester);
@@ -252,6 +313,35 @@ void main() {
       await tester.tap(find.text('Tutup'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
+      expect(copies, 0);
+    });
+
+    testWidgets('menampilkan pesan saat alamat gagal disalin', (tester) async {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          throw PlatformException(code: 'clipboard_failed');
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await _openSettings(tester);
+      final help = find.text('Pusat Bantuan');
+      await _showRow(tester, help);
+      await tester.tap(help);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salin alamat email'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        find.text('Alamat email gagal disalin. Coba lagi.'),
+        findsOneWidget,
+      );
     });
   });
 
@@ -291,48 +381,254 @@ void main() {
     );
   }
 
-  testWidgets('Dialog Tentang terbaca pada lebar 360 dp dan bisa ditutup', (
+  testWidgets('Ekspor CSV dan pesan mengikuti perubahan tema sistem', (
     tester,
   ) async {
-    await _openSettings(tester, size: const Size(360, 640));
+    final pendingExport = Completer<SalesReportExportFile>();
+    final pendingShare = Completer<String>();
+    final export = _CsvExport(() => pendingExport.future);
+    final calls = <MethodCall>[];
+    _mockCsvShare((call) {
+      calls.add(call);
+      return pendingShare.future;
+    });
+    _startRestoreThemeTest(tester);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      withSystemTheme: true,
+      csvExport: export,
+    );
+    final row = find.text('Ekspor Laporan Penjualan (CSV)');
+    await _showRow(tester, row);
+    final scrollPosition = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .pixels;
+    await tester.tap(row);
+    await tester.tap(row);
+    await tester.pump();
+    expect(export.calls, 1);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      tester.widget<Text>(row).style!.color,
+      AppTheme.darkScheme.onSurface,
+    );
+    expect(
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
+      scrollPosition,
+    );
+
+    pendingExport.complete(_csvFile);
+    await tester.pump();
+    expect(calls.single.method, 'share');
+    expect(calls.single.arguments['paths'], [_csvFile.filePath]);
+    expect(calls.single.arguments['mimeTypes'], ['text/csv']);
+    await tester.tap(row);
+    expect(export.calls, 1);
+    expect(calls, hasLength(1));
+
+    pendingShare.complete('target');
+    await tester.pumpAndSettle();
+    final message = find.text(
+      'CSV tersimpan: sales_report_test.csv (2 transaksi).',
+    );
+    final darkTheme = AppTheme.dark();
+    expect(
+      DefaultTextStyle.of(tester.element(message)).style.color,
+      darkTheme.snackBarTheme.contentTextStyle!.color,
+    );
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(message, findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(SnackBar))).brightness,
+      Brightness.light,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  for (final throwsOnShare in [false, true]) {
+    testWidgets('CSV tersimpan dan dapat dibagikan ulang saat '
+        '${throwsOnShare ? 'berbagi gagal' : 'berbagi tidak tersedia'}', (
+      tester,
+    ) async {
+      final export = _CsvExport(() async => _csvFile);
+      final paths = <Object?>[];
+      _mockCsvShare((call) async {
+        paths.add(call.arguments['paths']);
+        if (paths.length > 1) return '';
+        if (throwsOnShare) throw PlatformException(code: 'share_failed');
+        return null;
+      });
+      _startRestoreThemeTest(tester);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await _openSettings(
+        tester,
+        size: const Size(360, 640),
+        withSystemTheme: true,
+        csvExport: export,
+      );
+      final row = find.text('Ekspor Laporan Penjualan (CSV)');
+      await _showRow(tester, row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('File CSV tersimpan. Menu bagikan tidak dapat dibuka.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pumpAndSettle();
+      expect(paths, [
+        [_csvFile.filePath],
+        [_csvFile.filePath],
+      ]);
+      expect(export.calls, 1);
+      expect(find.text('File CSV tersimpan.'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsNothing);
+    });
+  }
+
+  testWidgets('Gagal mengekspor CSV tidak membuka menu bagikan', (
+    tester,
+  ) async {
+    final export = _CsvExport(() async => throw StateError('test error'));
+    final calls = <MethodCall>[];
+    _mockCsvShare((call) async {
+      calls.add(call);
+      return '';
+    });
+    await _openSettings(tester, withSystemTheme: true, csvExport: export);
+    final row = find.text('Ekspor Laporan Penjualan (CSV)');
+    await _showRow(tester, row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    expect(export.calls, 1);
+    expect(find.textContaining('test error'), findsNothing);
+    expect(
+      find.text('Gagal mengekspor laporan penjualan. Silakan coba lagi.'),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('Dialog Tentang terbaca pada 360 dp dan mengikuti tema sistem', (
+    tester,
+  ) async {
+    final platform = tester.platformDispatcher;
+    platform.platformBrightnessTestValue = Brightness.light;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    await _openSettings(
+      tester,
+      size: const Size(360, 640),
+      withSystemTheme: true,
+    );
     final row = find.text('Tentang Pujangga-POS');
     await _showRow(tester, row);
     final rowPosition = tester.getTopLeft(row);
-    await tester.tap(row);
-    await tester.pumpAndSettle();
 
     final dialog = find.byType(Dialog);
-    for (final label in [
-      'Tentang Pujangga-POS',
-      'Pujangga-POS',
-      'v$_testVersion+$_testBuildNumber',
-      '© 2026 Advanced Agentic Coding Team.',
-      'Tutup',
-    ]) {
+    const version = 'v$_testVersion+$_testBuildNumber';
+    final close = find.widgetWithText(TextButton, 'Tutup');
+    Finder dialogText(String label) =>
+        find.descendant(of: dialog, matching: find.text(label));
+
+    void expectDialog(Brightness brightness) {
+      final dark = brightness == Brightness.dark;
+      final surface = tester.widget<Dialog>(dialog);
       expect(
-        find.descendant(of: dialog, matching: find.text(label)).hitTestable(),
+        surface.backgroundColor,
+        dark ? const Color(0xFF19232E) : Colors.white,
+      );
+      expect(
+        (surface.shape! as RoundedRectangleBorder).side.color,
+        dark ? const Color(0xFF354454) : const Color(0xFFC3C6D6),
+      );
+      final scrim = dark
+          ? const Color(0xFF05080C).withValues(alpha: 0.7)
+          : const Color(0x59051E2C);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.color == scrim,
+        ),
         findsOneWidget,
       );
+      for (final label in [
+        'Tentang Pujangga-POS',
+        'Pujangga-POS',
+        version,
+        '© 2026 Advanced Agentic Coding Team.',
+        'Tutup',
+      ]) {
+        expect(dialogText(label).hitTestable(), findsOneWidget);
+      }
+      expect(
+        tester.widget<Text>(dialogText('Pujangga-POS')).style?.color,
+        dark ? const Color(0xFFEDF3F9) : const Color(0xFF051E2C),
+      );
+      expect(
+        DefaultTextStyle.of(tester.element(dialogText(version))).style.color,
+        dark ? const Color(0xFFB4C2D1) : const Color(0xFF516778),
+      );
+      expect(
+        tester.widget<TextButton>(close).style?.foregroundColor?.resolve({}),
+        dark ? const Color(0xFF9BB9FF) : const Color(0xFF2157D5),
+      );
+      final dialogSurface = find.descendant(
+        of: dialog,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Material && widget.type == MaterialType.card,
+        ),
+      );
+      final bounds = tester.getRect(dialogSurface);
+      expect(bounds.left, greaterThanOrEqualTo(16));
+      expect(bounds.right, lessThanOrEqualTo(344));
+      expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
     }
-    final dialogSurface = find.descendant(
-      of: dialog,
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Material && widget.type == MaterialType.card,
-      ),
-    );
-    final bounds = tester.getRect(dialogSurface);
-    expect(bounds.left, greaterThanOrEqualTo(16));
-    expect(bounds.right, lessThanOrEqualTo(344));
-    final close = find.widgetWithText(TextButton, 'Tutup');
-    expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
-    expect(tester.takeException(), isNull);
 
-    await tester.tap(close);
+    for (final brightness in Brightness.values) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expectDialog(brightness);
+
+      if (brightness == Brightness.light) {
+        final route = ModalRoute.of(tester.element(dialog));
+        for (final updated in [Brightness.dark, Brightness.light]) {
+          platform.platformBrightnessTestValue = updated;
+          await tester.pumpAndSettle();
+          expectDialog(updated);
+          expect(ModalRoute.of(tester.element(dialog)), same(route));
+        }
+      }
+
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(row.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(row), rowPosition);
+      expect(find.text('Pengaturan').hitTestable(), findsOneWidget);
+    }
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(dialog, findsNothing);
-    expect(row.hitTestable(), findsOneWidget);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
     expect(tester.getTopLeft(row), rowPosition);
-    expect(find.text('Pengaturan').hitTestable(), findsOneWidget);
   });
 
   for (final (description, version, buildNumber, expected) in [
@@ -1170,6 +1466,7 @@ Future<void> _openSettings(
   _Recovery? recovery,
   _SettingsRepository? repository,
   _BusinessProfileRepository? profiles,
+  _CsvExport? csvExport,
   bool withNavigation = false,
   bool withSystemTheme = false,
   Future<PackageInfo> Function()? readPackageInfo,
@@ -1210,6 +1507,10 @@ Future<void> _openSettings(
         settingsRepositoryProvider.overrideWithValue(
           repository ?? _SettingsRepository(),
         ),
+        if (csvExport != null)
+          pengaturanSalesReportExportControllerProvider.overrideWith(
+            () => csvExport,
+          ),
         backupFilePickerServiceProvider.overrideWithValue(picker ?? _Picker()),
         if (restore != null)
           appRestoreServiceProvider.overrideWithValue(restore),
@@ -1225,6 +1526,35 @@ Future<void> _openSettings(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+final _csvFile = SalesReportExportFile(
+  filePath:
+      '${Directory.systemTemp.path}${Platform.pathSeparator}sales_report_test.csv',
+  fileName: 'sales_report_test.csv',
+  generatedAt: DateTime(2026, 7, 12),
+  transactionCount: 2,
+);
+
+void _mockCsvShare(Future<String?> Function(MethodCall) handler) {
+  const channel = MethodChannel('dev.fluttercommunity.plus/share');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, handler);
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+}
+
+class _CsvExport extends PengaturanSalesReportExportController {
+  _CsvExport(this.export);
+
+  final Future<SalesReportExportFile> Function() export;
+  int calls = 0;
+
+  @override
+  Future<SalesReportExportFile> exportSalesReport() {
+    calls++;
+    return export();
+  }
 }
 
 class _BusinessProfileRepository implements BusinessProfileRepository {
