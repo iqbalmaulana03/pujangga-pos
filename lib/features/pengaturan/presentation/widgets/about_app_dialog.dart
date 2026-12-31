@@ -14,25 +14,32 @@ class AboutAppDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final version = ref.watch(appVersionLabelProvider);
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final ink = dark ? colors.onSurface : _ink;
+
     return Dialog(
       semanticsRole: SemanticsRole.alertDialog,
-      backgroundColor: Colors.white,
+      backgroundColor: dark ? colors.surface : Colors.white,
       surfaceTintColor: Colors.transparent,
-      elevation: 0,
+      elevation: dark ? 8 : 0,
+      shadowColor: dark ? colors.shadow : null,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       constraints: const BoxConstraints(maxWidth: 358),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-        side: BorderSide(color: Color(0xFFC3C6D6)),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        side: BorderSide(
+          color: dark ? colors.outlineVariant : const Color(0xFFC3C6D6),
+        ),
       ),
       child: SizedBox(
         width: 358,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: DefaultTextStyle(
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Geist',
-              color: _secondary,
+              color: dark ? colors.onSurfaceVariant : _secondary,
               fontSize: 13,
               height: 18 / 13,
             ),
@@ -42,10 +49,10 @@ class AboutAppDialog extends ConsumerWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: const Text(
+                  child: Text(
                     'Tentang Pujangga-POS',
                     style: TextStyle(
-                      color: _ink,
+                      color: ink,
                       fontSize: 18,
                       height: 24 / 18,
                       fontWeight: FontWeight.w600,
@@ -53,10 +60,10 @@ class AboutAppDialog extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                Text(
                   'Pujangga-POS',
                   style: TextStyle(
-                    color: _ink,
+                    color: ink,
                     fontSize: 14,
                     height: 20 / 14,
                     fontWeight: FontWeight.w500,
@@ -71,7 +78,7 @@ class AboutAppDialog extends ConsumerWidget {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     style: TextButton.styleFrom(
-                      foregroundColor: _accent,
+                      foregroundColor: dark ? colors.primary : _accent,
                       minimumSize: const Size(48, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       shape: RoundedRectangleBorder(

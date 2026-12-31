@@ -684,6 +684,26 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
   String _taxText(double percent) =>
       percent.toString().replaceFirst(RegExp(r'\.0$'), '');
 
+  Future<void> _showAboutDialog() => showDialog<void>(
+    context: context,
+    barrierColor: Colors.transparent,
+    useSafeArea: false,
+    builder: (context) => Stack(
+      fit: StackFit.expand,
+      children: [
+        // Paint from the live theme while the route handles dismissal.
+        IgnorePointer(
+          child: ColoredBox(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? const Color(0xFF05080C).withValues(alpha: 0.7)
+                : const Color(0x59051E2C),
+          ),
+        ),
+        const SafeArea(child: AboutAppDialog()),
+      ],
+    ),
+  );
+
   Future<void> _showTaxDialog(AppSettings settings) async {
     final parsedTax = await showDialog<double>(
       context: context,
@@ -1017,11 +1037,7 @@ class _PengaturanPageState extends ConsumerState<PengaturanPage> {
                         _row(
                           Icons.info_outline,
                           'Tentang Pujangga-POS',
-                          onTap: () => showDialog<void>(
-                            context: context,
-                            barrierColor: const Color(0x59051E2C),
-                            builder: (_) => const AboutAppDialog(),
-                          ),
+                          onTap: _showAboutDialog,
                         ),
                         _row(
                           Icons.verified_outlined,
