@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
-import 'package:pujangga_pos/features/katalog/presentation/pages/item_form_page.dart';
+import 'package:pujangga_pos/features/katalog/presentation/controllers/katalog_controller.dart';
+import 'package:pujangga_pos/features/katalog/presentation/models/katalog_state.dart';
+import 'package:pujangga_pos/features/katalog/presentation/pages/create_catalog_item_page.dart';
 import 'package:pujangga_pos/features/karyawan/domain/entities/employee.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/pages/karyawan_page.dart';
@@ -11,13 +13,23 @@ import 'package:pujangga_pos/features/pengeluaran/presentation/pages/tambah_peng
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/shared/widgets/profit_breakdown.dart';
 
+class _EmptyCatalogController extends KatalogController {
+  @override
+  Future<KatalogState> build() async => const KatalogState();
+}
+
 void main() {
   // Providers are overridden; these UI checks never open an application database.
   testWidgets(
     'service zero cost requires explicit choice and disables cost field',
     (tester) async {
       await tester.pumpWidget(
-        const ProviderScope(child: MaterialApp(home: ItemFormPage())),
+        ProviderScope(
+          overrides: [
+            katalogControllerProvider.overrideWith(_EmptyCatalogController.new),
+          ],
+          child: const MaterialApp(home: CreateCatalogItemPage()),
+        ),
       );
       await tester.tap(find.text('Layanan'));
       await tester.pumpAndSettle();

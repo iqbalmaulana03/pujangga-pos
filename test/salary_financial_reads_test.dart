@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
-import 'package:pujangga_pos/features/katalog/presentation/pages/item_form_page.dart';
+import 'package:pujangga_pos/features/katalog/presentation/pages/create_catalog_item_page.dart';
 import 'package:pujangga_pos/features/karyawan/data/repositories/employee_repository.dart';
 import 'package:pujangga_pos/features/laporan/data/datasources/report_local_data_source.dart';
 import 'package:pujangga_pos/features/laporan/data/repositories/report_repository_impl.dart';
@@ -140,30 +140,25 @@ void main() {
               appDatabaseProvider.overrideWithValue(database),
               reportRepositoryProvider.overrideWithValue(reports),
             ],
-            child: const MaterialApp(home: ItemFormPage()),
+            child: const MaterialApp(home: CreateCatalogItemPage()),
           ),
         );
         await tester.pumpAndSettle();
-        Finder field(String hint) => find.byWidgetPredicate(
-          (w) => w is TextField && w.decoration?.hintText == hint,
-        );
-        await tester.enterText(field('e.g. Kopi Susu Aren'), 'Stok sintetis');
-        await tester.enterText(field('Pilih atau ketik kategori'), 'Uji');
-        final prices = field('0');
-        await tester.ensureVisible(prices.at(0));
-        await tester.enterText(prices.at(0), '8000');
-        await tester.ensureVisible(prices.at(1));
-        await tester.enterText(prices.at(1), '6000');
-        final stock = find.byWidgetPredicate(
-          (w) => w is TextField && w.textAlign == TextAlign.center,
-        );
-        await tester.ensureVisible(stock);
-        await tester.enterText(stock, '1');
-        await tester.tap(find.text('Simpan Barang'));
+        for (final (label, value) in [
+          ('Nama Item', 'Stok sintetis'),
+          ('Kategori', 'Uji'),
+          ('Harga Jual', '8000'),
+          ('Harga Modal', '6000'),
+          ('Stok Awal', '1'),
+        ]) {
+          final field = find.byKey(ValueKey(label));
+          await tester.ensureVisible(field);
+          await tester.enterText(field, value);
+        }
+        await tester.tap(find.text('Simpan Item'));
         for (
           var i = 0;
-          i < 100 &&
-              find.textContaining('Stok gagal disimpan.').evaluate().isEmpty;
+          i < 100 && find.textContaining('Kas tidak cukup').evaluate().isEmpty;
           i++
         ) {
           await tester.runAsync(
@@ -171,7 +166,7 @@ void main() {
           );
           await tester.pump();
         }
-        expect(find.textContaining('Stok gagal disimpan.'), findsOneWidget);
+        expect(find.textContaining('Kas tidak cukup'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(() async {
