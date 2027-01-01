@@ -66,7 +66,7 @@ class _EmployeeFixture extends EmployeeRepository {
   _EmployeeFixture({required this.empty}) : super(database: AppDatabase());
 
   final bool empty;
-  final statusChanges = <bool>[];
+  final statusChanges = <int, bool>{};
 
   @override
   Future<List<Employee>> getEmployees({bool activeOnly = false}) async {
@@ -74,7 +74,7 @@ class _EmployeeFixture extends EmployeeRepository {
     final raka = Employee(
       id: 0,
       name: 'Raka Putra',
-      isActive: statusChanges.lastOrNull ?? true,
+      isActive: true,
       compensationType: 'commission',
       commissionPercent: 8,
       effectiveFrom: DateTime(2026),
@@ -82,7 +82,7 @@ class _EmployeeFixture extends EmployeeRepository {
     final ayu = Employee(
       id: 1,
       name: 'Ayu Pratiwi',
-      isActive: true,
+      isActive: statusChanges[1] ?? true,
       compensationType: 'monthly_salary',
       monthlySalary: 2600000,
       effectiveFrom: DateTime(2026),
@@ -90,24 +90,24 @@ class _EmployeeFixture extends EmployeeRepository {
     final dini = Employee(
       id: 2,
       name: 'Dini Laras',
-      isActive: false,
+      isActive: statusChanges[2] ?? false,
       compensationType: 'commission',
       commissionPercent: 5,
       commissionScope: 'service',
       effectiveFrom: DateTime(2026),
     );
     return [
-      ayu,
-      if (raka.isActive) raka,
-      if (!activeOnly) dini,
-      if (!activeOnly && !raka.isActive) raka,
+      if (ayu.isActive) ayu,
+      if (dini.isActive) dini,
+      raka,
+      if (!activeOnly && !ayu.isActive) ayu,
+      if (!activeOnly && !dini.isActive) dini,
     ];
   }
 
   @override
   Future<void> setActive(int id, bool isActive) async {
-    expect(id, 0);
-    statusChanges.add(isActive);
+    statusChanges[id] = isActive;
   }
 }
 
@@ -385,25 +385,20 @@ void main() {
       await _exportFrame(tester, boundary, 'list-$suffix');
 
       await tap('Tambah Karyawan');
-      await tester.enterText(find.byType(TextFormField).first, 'Rina Putri');
-      await tester.enterText(find.byType(TextFormField).last, '7,5');
+      await tester.enterText(find.byType(TextFormField).last, '5');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await _exportFrame(tester, boundary, 'add-commission-$suffix');
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tap('Ayu Pratiwi');
+      expect(find.text('Rp2.600.000'), findsOneWidget);
+      await _exportFrame(tester, boundary, 'detail-$suffix');
       await tap('Edit Karyawan');
+      expect(find.text('2.600.000'), findsOneWidget);
       await _exportFrame(tester, boundary, 'edit-salary-$suffix');
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-
-      await tap('Raka Putra');
-      expect(find.text('Komisi transaksi'), findsOneWidget);
-      expect(find.text('8.0%'), findsOneWidget);
-      await _exportFrame(tester, boundary, 'detail-$suffix');
       Future<void> statusAction(String label) async {
         await tester.tap(find.byTooltip('Aksi karyawan'));
         await tester.pumpAndSettle();
@@ -416,7 +411,7 @@ void main() {
           brightness == Brightness.light ? Brightness.dark : Brightness.light;
       await tester.pumpAndSettle();
       final dialog = find.byType(BottomSheet);
-      expect(find.textContaining('Raka Putra tidak akan'), findsOneWidget);
+      expect(find.textContaining('Ayu Pratiwi tidak akan'), findsOneWidget);
       expect(Theme.of(tester.element(dialog)).brightness, isNot(brightness));
       await tap('Batal');
       expect(repository.statusChanges, isEmpty);
@@ -424,11 +419,14 @@ void main() {
       await tester.pumpAndSettle();
       await statusAction('Nonaktifkan karyawan');
       await tap('Nonaktifkan');
-      expect(repository.statusChanges, [false]);
+      expect(repository.statusChanges, {1: false});
       expect(find.text('Nonaktif'), findsOneWidget);
       expect(find.text('Karyawan dinonaktifkan.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap('Dini Laras');
 
       await statusAction('Aktifkan kembali');
       await _exportFrame(tester, boundary, 'reactivate-$suffix');
@@ -438,7 +436,7 @@ void main() {
       );
       await tester.tap(confirm);
       await tester.pumpAndSettle();
-      expect(repository.statusChanges, [false, true]);
+      expect(repository.statusChanges, {1: false, 2: true});
       expect(find.text('Aktif'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

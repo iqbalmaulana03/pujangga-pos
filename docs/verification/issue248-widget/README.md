@@ -12,4 +12,4 @@ Render widget Flutter menggunakan viewport 360 × 800 dp dan data sintetis yang 
 | Konfirmasi penonaktifan | [Terang](deactivate-light.png) | [Gelap](deactivate-dark.png) |
 | Konfirmasi pengaktifan kembali | [Terang](reactivate-light.png) | [Gelap](reactivate-dark.png) |
 
-Pengujian widget menyimulasikan inset keyboard dan pergantian tema saat form atau panel konfirmasi terbuka. Render daftar menggunakan data contoh yang sama dengan Stitch. Pada mode terang, tipografi, warna, dan dimensi komponen mengikuti HTML frame yang diekspor dari Stitch. Verifikasi pada perangkat Android masih tertunda. [Frame daftar Karyawan](https://stitch.withgoogle.com/projects/3855424189443229582?screen=843f3d8878784290b69a3515d5f01fa7)
+Pengujian widget menyimulasikan inset keyboard dan pergantian tema saat form atau panel konfirmasi terbuka. Ketujuh keadaan terang dibandingkan dengan PNG dan HTML yang diekspor melalui CLI Stitch. Render memakai data contoh yang sama dengan referensi. Widget Flutter menggunakan perilaku fokus, input, dan pengguliran native. Verifikasi pada perangkat Android masih tertunda. [Pemetaan frame Stitch](../../../STITCH-FINAL-SCREENS.md#alur-karyawan)

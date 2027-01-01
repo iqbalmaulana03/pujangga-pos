@@ -114,7 +114,12 @@ void main() {
         Theme.of(tester.element(find.text('Tambah Karyawan'))).brightness,
         theme.brightness,
       );
-      expect(input.decoration.fillColor, theme.inputDecorationTheme.fillColor);
+      expect(
+        input.decoration.fillColor,
+        theme.brightness == Brightness.light
+            ? Colors.white
+            : theme.inputDecorationTheme.fillColor,
+      );
       expect(_saveButton.hitTestable(), findsOneWidget);
       expect(find.text('Andi'), findsOneWidget);
       expect(find.text('101'), findsOneWidget);
@@ -206,7 +211,7 @@ void main() {
     await _tapAndSettle(tester, find.text('Siti'));
     await _tapAndSettle(tester, find.text('Edit Karyawan'));
     expect(find.text('Edit Karyawan'), findsOneWidget);
-    expect(find.text('3500000.0'), findsOneWidget);
+    expect(find.text('3.500.000'), findsOneWidget);
     expect(find.text('Rp'), findsOneWidget);
     expect(find.text('Cakupan komisi'), findsNothing);
 
@@ -225,7 +230,7 @@ void main() {
     );
     await _tapAndSettle(tester, salaryOption);
     expect(find.text('Cakupan komisi'), findsNothing);
-    expect(find.text('3500000.0'), findsOneWidget);
+    expect(find.text('3.500.000'), findsOneWidget);
     for (final invalidSalary in ['0', '-2000']) {
       await tester.enterText(find.byType(TextFormField).last, invalidSalary);
       await _tapAndSettle(tester, _saveButton);
@@ -233,13 +238,13 @@ void main() {
     }
     expect(controller.saves, isEmpty);
 
-    await tester.enterText(find.byType(TextFormField).last, '4000000');
+    await tester.enterText(find.byType(TextFormField).last, '4.000.000');
     await _tapAndSettle(tester, find.byType(SwitchListTile));
     await _tapAndSettle(tester, _saveButton);
     expect(find.text('Nonaktifkan karyawan?'), findsOneWidget);
     expect(controller.saves, isEmpty);
     await _tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Batal'));
-    expect(find.text('4000000'), findsOneWidget);
+    expect(find.text('4.000.000'), findsOneWidget);
     expect(controller.saves, isEmpty);
     await _tapAndSettle(tester, _saveButton);
     await _tapAndSettle(tester, find.text('Nonaktifkan'));
@@ -289,9 +294,10 @@ void main() {
       await _tapAndSettle(tester, find.text('Edit Karyawan'));
       expect(find.text(symbol), findsOneWidget);
       expect(find.text('Rp'), findsNothing);
-      expect(find.text('1234.56'), findsOneWidget);
+      expect(find.text('1,234.56'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).last, '2,345.67');
       await _tapAndSettle(tester, _saveButton);
-      expect(controller.saves.single['salary'], 1234.56);
+      expect(controller.saves.single['salary'], 2345.67);
     });
   }
 

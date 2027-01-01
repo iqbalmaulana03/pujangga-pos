@@ -84,7 +84,9 @@ class KaryawanPage extends ConsumerWidget {
                   employee: items[index],
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => _EmployeeDetailPage(id: items[index].id),
+                      builder: (_) => _EmployeeDesign(
+                        child: _EmployeeDetailPage(id: items[index].id),
+                      ),
                     ),
                   ),
                 ),
@@ -206,10 +208,93 @@ class _EmployeeListRow extends StatelessWidget {
   }
 }
 
+const _employeeBorder = Color(0xFFC3C6D6);
+const _employeePaper = Color(0xFFFAF9F5);
+const _employeeInk = Color(0xFF051E2C);
+
+class _EmployeeDesign extends StatelessWidget {
+  const _EmployeeDesign({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final colors = light
+        ? theme.colorScheme.copyWith(
+            primary: CatalogTheme.accent,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            surfaceContainerLow: const Color(0xFFF5F4F0),
+            surfaceContainerHighest: const Color(0xFFEFEEEA),
+            onSurface: _employeeInk,
+            onSurfaceVariant: const Color(0xFF434654),
+            outline: _employeeBorder,
+            outlineVariant: _employeeBorder,
+            error: const Color(0xFFBA1A1A),
+            onError: Colors.white,
+          )
+        : theme.colorScheme;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: colors.outlineVariant),
+    );
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: colors,
+        scaffoldBackgroundColor: light
+            ? _employeePaper
+            : theme.scaffoldBackgroundColor,
+        textTheme: theme.textTheme.apply(
+          fontFamily: 'Geist',
+          bodyColor: colors.onSurface,
+          displayColor: colors.onSurface,
+        ),
+        appBarTheme: theme.appBarTheme.copyWith(
+          backgroundColor: light ? _employeePaper : colors.surface,
+          foregroundColor: colors.onSurface,
+          titleSpacing: 0,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          titleTextStyle: TextStyle(
+            color: colors.onSurface,
+            fontFamily: 'Geist',
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        cardTheme: theme.cardTheme.copyWith(
+          color: colors.surface,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: colors.outlineVariant),
+          ),
+        ),
+        inputDecorationTheme: light
+            ? theme.inputDecorationTheme.copyWith(
+                filled: true,
+                fillColor: colors.surface,
+                hintStyle: const TextStyle(color: Color(0xFF516778)),
+                border: border,
+                enabledBorder: border,
+                focusedBorder: border.copyWith(
+                  borderSide: BorderSide(color: colors.primary, width: 1.4),
+                ),
+              )
+            : theme.inputDecorationTheme,
+      ),
+      child: child,
+    );
+  }
+}
+
 Future<void> _showForm(BuildContext context, [Employee? employee]) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _EmployeeFormPage(employee: employee),
+        builder: (_) =>
+            _EmployeeDesign(child: _EmployeeFormPage(employee: employee)),
       ),
     );
 
@@ -222,63 +307,113 @@ Future<bool> _confirmStatus(
 }) async {
   final active = !employee.isActive;
   final confirmed = await showModalBottomSheet<bool>(
-    context: context,
+    context: Navigator.of(context).context,
     useSafeArea: true,
     isScrollControlled: true,
-    showDragHandle: true,
-    builder: (context) {
-      final theme = Theme.of(context);
-      final colors = theme.colorScheme;
-      return SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                active ? 'Aktifkan kembali karyawan?' : 'Nonaktifkan karyawan?',
-                style: theme.textTheme.titleLarge,
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _EmployeeDesign(
+      child: Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          final colors = theme.colorScheme;
+          final buttonShape = RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          );
+          return Material(
+            color: colors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(8),
               ),
-              const SizedBox(height: 12),
-              _EmployeeTile(employee: employee),
-              const SizedBox(height: 12),
-              Text(
-                active
-                    ? '${employee.name} akan kembali tersedia untuk transaksi baru.'
-                    : '${employee.name} tidak akan tersedia untuk transaksi baru. Riwayat transaksi dan kompensasi tetap tersimpan.',
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: const Text('Batal'),
+              side: BorderSide(color: colors.outlineVariant),
+            ),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      style: active
-                          ? null
-                          : FilledButton.styleFrom(
-                              backgroundColor: colors.error,
-                              foregroundColor: colors.onError,
+                    const SizedBox(height: 16),
+                    Text(
+                      active
+                          ? 'Aktifkan kembali karyawan?'
+                          : 'Nonaktifkan karyawan?',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _EmployeeTile(employee: employee, showAvatar: !active),
+                    const SizedBox(height: 12),
+                    Text(
+                      active
+                          ? '${employee.name} akan kembali tersedia untuk transaksi baru.'
+                          : '${employee.name} tidak akan tersedia untuk transaksi baru. Riwayat transaksi dan kompensasi tetap tersimpan.',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              foregroundColor: colors.onSurface,
+                              side: BorderSide(color: colors.outlineVariant),
+                              shape: buttonShape,
                             ),
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: Text(active ? 'Aktifkan kembali' : 'Nonaktifkan'),
+                            onPressed: () => Navigator.of(context).pop(false),
+                            child: const Text('Batal'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              backgroundColor: active
+                                  ? colors.primary
+                                  : colors.error,
+                              foregroundColor: active
+                                  ? colors.onPrimary
+                                  : colors.onError,
+                              shape: buttonShape,
+                            ),
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: Text(
+                              active ? 'Aktifkan kembali' : 'Nonaktifkan',
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          ),
-        ),
-      );
-    },
+            ),
+          );
+        },
+      ),
+    ),
   );
   return confirmed ?? false;
 }
@@ -503,10 +638,23 @@ class _EmployeeFormPageState extends ConsumerState<_EmployeeFormPage> {
     _commission = TextEditingController(
       text: employee?.commissionPercent?.toString(),
     );
-    _salary = TextEditingController(text: employee?.monthlySalary?.toString());
+    final salary = employee?.monthlySalary;
+    _salary = TextEditingController(
+      text: salary == null ? null : CurrencyFormatter.formatNoSymbol(salary),
+    );
     _type = employee?.compensationType ?? 'commission';
     _scope = employee?.commissionScope ?? 'all';
     _active = employee?.isActive ?? true;
+  }
+
+  double? _parseAmount(String text) {
+    if (_isCommission) return double.tryParse(text.replaceAll(',', '.'));
+    final saved = widget.employee?.monthlySalary;
+    if (saved != null &&
+        text.trim() == CurrencyFormatter.formatNoSymbol(saved)) {
+      return saved;
+    }
+    return CurrencyFormatter.tryParseInput(text);
   }
 
   @override
@@ -520,7 +668,7 @@ class _EmployeeFormPageState extends ConsumerState<_EmployeeFormPage> {
   Future<void> _save() async {
     if (_busy || !_formKey.currentState!.validate()) return;
     final employee = widget.employee;
-    final amount = double.parse(_value.text.replaceAll(',', '.'));
+    final amount = _parseAmount(_value.text)!;
     final effectiveFrom = employee?.effectiveFrom ?? DateTime.now();
     FocusScope.of(context).unfocus();
     if (_active != (employee?.isActive ?? true)) {
@@ -711,9 +859,7 @@ class _EmployeeFormPageState extends ConsumerState<_EmployeeFormPage> {
                           suffixIconConstraints: const BoxConstraints(),
                         ),
                         validator: (value) {
-                          final amount = double.tryParse(
-                            value!.replaceAll(',', '.'),
-                          );
+                          final amount = _parseAmount(value!);
                           if (amount == null ||
                               !amount.isFinite ||
                               (isCommission
@@ -827,7 +973,7 @@ class _EmployeeFooter extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -838,7 +984,7 @@ class _EmployeeFooter extends StatelessWidget {
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
               onPressed: onPressed,
@@ -873,7 +1019,8 @@ class _EmployeeListMessage extends StatelessWidget {
         children: [
           if (icon != null) ...[
             Container(
-              padding: const EdgeInsets.all(12),
+              width: 60,
+              height: 60,
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerLow,
                 border: Border.all(
@@ -883,16 +1030,21 @@ class _EmployeeListMessage extends StatelessWidget {
               ),
               child: Icon(
                 icon,
+                size: 28,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
           ],
           Text(
             message,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontFamily: 'Geist',
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           if (description != null) ...[
             const SizedBox(height: 4),
@@ -901,6 +1053,9 @@ class _EmployeeListMessage extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontFamily: 'Geist',
+                fontSize: 14,
+                height: 20 / 14,
               ),
             ),
           ],
@@ -913,8 +1068,9 @@ class _EmployeeListMessage extends StatelessWidget {
 }
 
 class _EmployeeTile extends StatelessWidget {
-  const _EmployeeTile({required this.employee});
+  const _EmployeeTile({required this.employee, required this.showAvatar});
   final Employee employee;
+  final bool showAvatar;
 
   @override
   Widget build(BuildContext context) {
@@ -928,8 +1084,8 @@ class _EmployeeTile extends StatelessWidget {
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        leading: _EmployeeAvatar(name: employee.name),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: showAvatar ? _EmployeeAvatar(name: employee.name) : null,
         title: Text(
           employee.name,
           style: theme.textTheme.titleMedium?.copyWith(
@@ -938,7 +1094,9 @@ class _EmployeeTile extends StatelessWidget {
           ),
         ),
         subtitle: Text(
-          _compensationSummary(employee),
+          employee.isCommission
+              ? _compensationSummary(employee)
+              : 'Gaji bulanan',
           style: theme.textTheme.bodySmall?.copyWith(
             color: colors.onSurfaceVariant,
           ),
@@ -975,23 +1133,19 @@ class _EmployeeAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     return ExcludeSemantics(
-      child: Container(
-        alignment: Alignment.center,
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF263C63) : colors.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
+      child: CircleAvatar(
+        radius: 22,
+        backgroundColor: isDark
+            ? const Color(0xFF263C63)
+            : const Color(0xFFDBE1FF),
         child: Text(
           _initials(name),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelLarge?.copyWith(
-            color: isDark ? const Color(0xFFBED1FF) : colors.onPrimaryContainer,
+            color: isDark ? const Color(0xFFBED1FF) : const Color(0xFF003DAB),
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -1013,17 +1167,24 @@ class _EmployeeStatusBadge extends StatelessWidget {
         (theme.brightness == Brightness.dark
             ? AppSemanticColors.dark
             : AppSemanticColors.light);
-    final status = active ? statusColors.success : statusColors.neutral;
+    final dark = theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
+    final background = active
+        ? (dark ? const Color(0xFF263C63) : const Color(0xFFDBE1FF))
+        : statusColors.neutral.background;
+    final foreground = active
+        ? (dark ? const Color(0xFFBED1FF) : colors.primary)
+        : statusColors.neutral.foreground;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: status.background,
-        borderRadius: BorderRadius.circular(24),
+        color: background,
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Text(
           active ? 'Aktif' : 'Nonaktif',
-          style: theme.textTheme.labelSmall?.copyWith(color: status.foreground),
+          style: theme.textTheme.labelSmall?.copyWith(color: foreground),
         ),
       ),
     );
