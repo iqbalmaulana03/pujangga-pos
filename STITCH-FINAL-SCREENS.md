@@ -313,10 +313,24 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 
 ### Alur Karyawan
 
+Ketujuh pasangan frame berikut menjadi acuan issue [#248](https://github.com/iqbalmaulana03/pujangga-pos/issues/248) di proyek Stitch `3855424189443229582`.
+
+| Keadaan | ID Stitch terang | ID Stitch gelap |
+| --- | --- | --- |
+| Daftar | `843f3d8878784290b69a3515d5f01fa7` | `a9bd470252df450c8f07991cd2263a23` |
+| Daftar kosong | `dc02699d491443f8943763be165c884c` | `b42dbae87a4546e0a0ac42a6d7d0f99e` |
+| Rincian | `f81dc393e1a34f2993b9be1a5d5e035a` | `f2cdfcae932643f0a88a846b6c7f077d` |
+| Tambah dengan komisi | `d0227f2d33de48b5aa848b4c397bc8ca` | `5ca387e14fed4a6888f7490f6d14f4ae` |
+| Edit dengan gaji | `96617d3a4e214bb98ac4342947c324e3` | `555fb6af9ea94b4197c570e64d9ac6b2` |
+| Konfirmasi penonaktifan | `8ae333024b6c4bc786e856b707a00f2b` | `0df25130cf034257a5178d246da21be5` |
+| Konfirmasi pengaktifan kembali | `08ca2287d24840e4be66bdb1d66ede39` | `2b89911f106a4e2e9c13e3c1d06b8e05` |
+
+Gunakan tipografi Geist, palet terang dengan aksen `#2157D5`, dan palet gelap aplikasi. Daftar memakai avatar bulat dan status berupa teks. Daftar, rincian, dan form menggunakan satu aksi utama di bagian bawah. Konfirmasi perubahan status menggunakan panel bawah dengan nama karyawan dan dua aksi.
+
 - [Karyawan — Daftar — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=727ce48a332d460786204b620d857820)
 - [Karyawan — Kosong — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=0fa3754da84146018912a4f0cf36c177)
 
-Kedua layar menjadi acuan issue `#175` untuk subalur Pengaturan → Karyawan. Daftar tetap menyertakan nominal gaji bulanan agar informasi kompensasi tersedia di kedua tema. Gunakan latar yang sama untuk app bar pada semua keadaan daftar.
+Kedua frame sebelumnya menjadi referensi historis issue `#175` untuk subalur Pengaturan → Karyawan. Daftar tetap menyertakan nominal gaji bulanan agar informasi kompensasi tersedia di kedua tema.
 
 ## 2. Aturan Navigasi Final
 

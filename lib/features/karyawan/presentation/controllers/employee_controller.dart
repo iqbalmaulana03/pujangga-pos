@@ -35,37 +35,32 @@ class EmployeeController extends AsyncNotifier<void> {
     double? monthlySalary,
     required DateTime effectiveFrom,
     String? notes,
-  }) async {
+  }) => _commit(
+    (repository) => repository.save(
+      id: id,
+      name: name,
+      isActive: isActive,
+      compensationType: compensationType,
+      commissionPercent: commissionPercent,
+      commissionScope: commissionScope,
+      monthlySalary: monthlySalary,
+      effectiveFrom: effectiveFrom,
+      notes: notes,
+    ),
+  );
+
+  Future<void> setActive(int id, bool isActive) =>
+      _commit((repository) => repository.setActive(id, isActive));
+
+  Future<void> _commit(
+    Future<void> Function(EmployeeRepository repository) write,
+  ) async {
     state = const AsyncLoading();
     try {
-      if (name.trim().isEmpty) {
-        throw ArgumentError('Nama karyawan wajib diisi.');
-      }
-      if (compensationType == 'commission' &&
-          (commissionPercent == null ||
-              commissionPercent < 0 ||
-              commissionPercent > 100)) {
-        throw ArgumentError('Persentase komisi harus 0 sampai 100.');
-      }
-      if (compensationType == 'monthly_salary' &&
-          (monthlySalary == null || monthlySalary <= 0)) {
-        throw ArgumentError('Gaji bulanan harus lebih besar dari nol.');
-      }
       final repository = ref.read(employeeRepositoryProvider);
-      await ref.read(mutationRevisionProvider.notifier).commit(
-        {MutationDomain.financial},
-        () => repository.save(
-          id: id,
-          name: name,
-          isActive: isActive,
-          compensationType: compensationType,
-          commissionPercent: commissionPercent,
-          commissionScope: commissionScope,
-          monthlySalary: monthlySalary,
-          effectiveFrom: effectiveFrom,
-          notes: notes,
-        ),
-      );
+      await ref.read(mutationRevisionProvider.notifier).commit({
+        MutationDomain.financial,
+      }, () => write(repository));
       state = const AsyncData(null);
     } catch (error, stack) {
       state = AsyncError(error, stack);
