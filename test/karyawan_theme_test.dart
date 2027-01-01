@@ -8,7 +8,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/features/karyawan/data/repositories/employee_repository.dart';
@@ -72,19 +71,36 @@ class _EmployeeFixture extends EmployeeRepository {
   @override
   Future<List<Employee>> getEmployees({bool activeOnly = false}) async {
     if (empty) return [];
-    final employee = _employee(0);
-    final commission = Employee(
-      id: employee.id,
-      name: employee.name,
-      isActive: statusChanges.lastOrNull ?? employee.isActive,
-      compensationType: employee.compensationType,
-      commissionPercent: employee.commissionPercent,
-      effectiveFrom: employee.effectiveFrom,
+    final raka = Employee(
+      id: 0,
+      name: 'Raka Putra',
+      isActive: statusChanges.lastOrNull ?? true,
+      compensationType: 'commission',
+      commissionPercent: 8,
+      effectiveFrom: DateTime(2026),
     );
-    final salary = _employee(1);
+    final ayu = Employee(
+      id: 1,
+      name: 'Ayu Pratiwi',
+      isActive: true,
+      compensationType: 'monthly_salary',
+      monthlySalary: 2600000,
+      effectiveFrom: DateTime(2026),
+    );
+    final dini = Employee(
+      id: 2,
+      name: 'Dini Laras',
+      isActive: false,
+      compensationType: 'commission',
+      commissionPercent: 5,
+      commissionScope: 'service',
+      effectiveFrom: DateTime(2026),
+    );
     return [
-      if (commission.isActive || !activeOnly) commission,
-      if (!activeOnly) salary,
+      ayu,
+      if (raka.isActive) raka,
+      if (!activeOnly) dini,
+      if (!activeOnly && !raka.isActive) raka,
     ];
   }
 
@@ -126,45 +142,53 @@ void main() {
       final name = find.text('Andi Pratama');
       final theme = Theme.of(tester.element(name));
       final colors = theme.colorScheme;
-      final status = theme.extension<AppSemanticColors>()!;
+      final dark = brightness == Brightness.dark;
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      final background = theme.scaffoldBackgroundColor;
-      final card = tester.widget<Card>(find.byType(Card).first);
-      final cardBackground = card.color ?? theme.cardTheme.color!;
+      final background = dark
+          ? theme.scaffoldBackgroundColor
+          : const Color(0xFFFAF9F5);
+      final row = tester
+          .element(name)
+          .findAncestorWidgetOfExactType<Material>()!;
+      final rowBackground = row.color!;
+      final rowShape = row.shape! as RoundedRectangleBorder;
       final add = find.widgetWithText(FilledButton, 'Tambah Karyawan');
-      final style = tester
-          .widget<FilledButton>(add)
-          .defaultStyleOf(tester.element(add));
+      final style = tester.widget<FilledButton>(add).style!;
 
       expect(theme.brightness, brightness);
       expect(scaffold.backgroundColor, background);
       expect(find.text('AP'), findsOneWidget);
+      expect(
+        tester.widget<CircleAvatar>(find.byType(CircleAvatar).first).radius,
+        20,
+      );
+      expect(rowShape.borderRadius, BorderRadius.circular(12));
+      expect(rowBackground, dark ? colors.surface : Colors.white);
       expect(find.text('Dewi Lestari Putri Saraswati'), findsOneWidget);
       expect(find.text('Gaji bulanan Rp2.500.000'), findsOneWidget);
       expect(find.text('Tambah Karyawan').hitTestable(), findsOneWidget);
-      expect(style.backgroundColor!.resolve({}), colors.primary);
-      expect(style.foregroundColor!.resolve({}), colors.onPrimary);
-      _expectContrast(colors.onPrimary, colors.primary);
-      _expectContrast(tester.widget<Text>(name).style!.color!, cardBackground);
-      final commission = find.text('Komisi 5.0% · Barang dan jasa');
+      final actionBackground = style.backgroundColor!.resolve({})!;
+      final actionForeground = style.foregroundColor!.resolve({})!;
+      expect(actionBackground, dark ? colors.primary : const Color(0xFF2157D5));
+      expect(actionForeground, dark ? colors.onPrimary : Colors.white);
+      _expectContrast(actionForeground, actionBackground);
+      final nameStyle = tester.widget<Text>(name).style!;
+      expect(nameStyle.fontFamily, 'Geist');
+      _expectContrast(nameStyle.color!, rowBackground);
+      final commission = find.text('Komisi 5% · Barang dan jasa');
       _expectContrast(
         tester.widget<Text>(commission).style!.color!,
-        cardBackground,
+        rowBackground,
       );
 
-      for (final (label, palette) in [
-        ('Aktif', status.success),
-        ('Nonaktif', status.neutral),
+      for (final (label, color) in [
+        ('Aktif', dark ? colors.primary : const Color(0xFF003FB0)),
+        ('Nonaktif', dark ? colors.onSurfaceVariant : const Color(0xFF4B6172)),
       ]) {
-        final badge = find.text(label);
-        final box = tester
-            .element(badge)
-            .findAncestorWidgetOfExactType<DecoratedBox>()!;
-        final badgeBackground = (box.decoration as BoxDecoration).color!;
-        expect(badgeBackground, palette.background);
-        final foreground = tester.widget<Text>(badge).style!.color!;
-        expect(foreground, palette.foreground);
-        _expectContrast(foreground, badgeBackground);
+        final status = find.text(label);
+        final foreground = tester.widget<Text>(status).style!.color!;
+        expect(foreground, color);
+        _expectContrast(foreground, rowBackground);
       }
       expect(tester.takeException(), isNull);
     }
@@ -309,6 +333,9 @@ void main() {
             font.addFont(Future.value(ByteData.sublistView(bytes)));
           }
           await font.load();
+          await (FontLoader(
+            'Geist',
+          )..addFont(rootBundle.load('assets/fonts/Geist.ttf'))).load();
           await (FontLoader('MaterialIcons')
                 ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
               .load();
@@ -365,7 +392,7 @@ void main() {
       await _exportFrame(tester, boundary, 'add-commission-$suffix');
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tap(_employee(1).name);
+      await tap('Ayu Pratiwi');
       await tap('Edit Karyawan');
       await _exportFrame(tester, boundary, 'edit-salary-$suffix');
       await tester.pageBack();
@@ -373,9 +400,9 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      await tap(_employee(0).name);
+      await tap('Raka Putra');
       expect(find.text('Komisi transaksi'), findsOneWidget);
-      expect(find.text('5.0%'), findsOneWidget);
+      expect(find.text('8.0%'), findsOneWidget);
       await _exportFrame(tester, boundary, 'detail-$suffix');
       Future<void> statusAction(String label) async {
         await tester.tap(find.byTooltip('Aksi karyawan'));
@@ -389,7 +416,7 @@ void main() {
           brightness == Brightness.light ? Brightness.dark : Brightness.light;
       await tester.pumpAndSettle();
       final dialog = find.byType(BottomSheet);
-      expect(find.textContaining('Andi Pratama tidak akan'), findsOneWidget);
+      expect(find.textContaining('Raka Putra tidak akan'), findsOneWidget);
       expect(Theme.of(tester.element(dialog)).brightness, isNot(brightness));
       await tap('Batal');
       expect(repository.statusChanges, isEmpty);

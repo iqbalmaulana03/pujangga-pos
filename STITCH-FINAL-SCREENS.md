@@ -313,10 +313,15 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 
 ### Alur Karyawan
 
+- [Karyawan — Daftar · Desain Ulang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=843f3d8878784290b69a3515d5f01fa7)
+- [Karyawan — Daftar · Mode Gelap (Desain Ulang)](https://stitch.withgoogle.com/projects/3855424189443229582?screen=a9bd470252df450c8f07991cd2263a23)
+
+Kedua frame di atas adalah acuan daftar Karyawan untuk issue `#248`. Gunakan tipografi Geist, avatar bulat, status berupa teks di sisi kanan, dan tombol `Tambah Karyawan` di bagian bawah. Mode terang mengikuti palet frame, termasuk aksen `#2157D5`. Mode gelap mengikuti palet aplikasi.
+
 - [Karyawan — Daftar — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=727ce48a332d460786204b620d857820)
 - [Karyawan — Kosong — Mode Gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=0fa3754da84146018912a4f0cf36c177)
 
-Kedua layar menjadi acuan issue `#175` untuk subalur Pengaturan → Karyawan. Daftar tetap menyertakan nominal gaji bulanan agar informasi kompensasi tersedia di kedua tema. Gunakan latar yang sama untuk app bar pada semua keadaan daftar.
+Kedua frame sebelumnya menjadi referensi historis issue `#175` untuk subalur Pengaturan → Karyawan. Daftar tetap menyertakan nominal gaji bulanan agar informasi kompensasi tersedia di kedua tema.
 
 ## 2. Aturan Navigasi Final
 

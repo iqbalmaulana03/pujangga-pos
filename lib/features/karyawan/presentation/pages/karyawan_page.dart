@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_semantic_colors.dart';
+import '../../../../app/theme/catalog_theme.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../domain/entities/employee.dart';
@@ -14,20 +15,54 @@ class KaryawanPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final background = theme.scaffoldBackgroundColor;
+    final dark = theme.brightness == Brightness.dark;
+    final background = dark
+        ? theme.scaffoldBackgroundColor
+        : const Color(0xFFFAF9F5);
+    final ink = dark ? colors.onSurface : const Color(0xFF051E2C);
+    final accent = dark ? colors.primary : CatalogTheme.accent;
     final employees = ref.watch(employeesProvider);
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
         title: const Text('Karyawan'),
-        backgroundColor: background,
-        foregroundColor: colors.onSurface,
+        titleTextStyle: TextStyle(
+          color: ink,
+          fontFamily: 'Geist',
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          height: 26 / 20,
+        ),
+        titleSpacing: 0,
+        backgroundColor: dark ? colors.surface : background,
+        foregroundColor: ink,
+        elevation: 0,
         scrolledUnderElevation: 0,
-        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
       ),
-      bottomNavigationBar: _EmployeeFooter(
-        label: 'Tambah Karyawan',
-        onPressed: () => _showForm(context),
+      bottomNavigationBar: ColoredBox(
+        color: dark ? colors.surface : background,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.all(16),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: dark ? colors.onPrimary : Colors.white,
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              textStyle: const TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 15,
+                height: 20 / 15,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            onPressed: () => _showForm(context),
+            child: const Text('Tambah Karyawan'),
+          ),
+        ),
       ),
       body: employees.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -42,10 +77,10 @@ class KaryawanPage extends ConsumerWidget {
                 description: 'Tambahkan karyawan untuk mencatat penjualan dan kompensasi.',
               )
             : ListView.separated(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) => _EmployeeTile(
+                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                itemBuilder: (context, index) => _EmployeeListRow(
                   employee: items[index],
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -54,6 +89,118 @@ class KaryawanPage extends ConsumerWidget {
                   ),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+class _EmployeeListRow extends StatelessWidget {
+  const _EmployeeListRow({required this.employee, required this.onTap});
+
+  final Employee employee;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final active = employee.isActive;
+    final primary = dark ? colors.primary : const Color(0xFF003FB0);
+    final ink = dark ? colors.onSurface : const Color(0xFF051E2C);
+    final secondary = dark ? colors.onSurfaceVariant : const Color(0xFF4B6172);
+    final avatarBackground = active
+        ? dark
+              ? const Color(0xFF263C63)
+              : const Color(0xFFDBE1FF)
+        : dark
+        ? colors.surfaceContainerHighest
+        : const Color(0xFFEFEEEA);
+    final avatarInk = active
+        ? dark
+              ? const Color(0xFFBED1FF)
+              : const Color(0xFF003DAB)
+        : secondary;
+    final rate = employee.commissionPercent;
+    final summary = employee.isCommission && rate != null
+        ? 'Komisi ${rate.toString().replaceFirst(RegExp(r'\.0$'), '')}% · ${employee.commissionScopeLabel}'
+        : _compensationSummary(employee);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: BorderSide(color: dark ? colors.outline : const Color(0xFFC3C6D6)),
+    );
+    return Material(
+      color: dark ? colors.surface : Colors.white,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              ExcludeSemantics(
+                child: CircleAvatar(
+                  radius: 20,
+                  backgroundColor: avatarBackground,
+                  foregroundColor: avatarInk,
+                  child: Text(
+                    _initials(employee.name),
+                    style: const TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Tooltip(
+                      message: employee.name,
+                      excludeFromSemantics: true,
+                      child: Text(
+                        employee.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: ink,
+                          fontFamily: 'Geist',
+                          fontSize: 15,
+                          height: 20 / 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      summary,
+                      style: TextStyle(
+                        color: secondary,
+                        fontFamily: 'Geist',
+                        fontSize: 14,
+                        height: 20 / 14,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                active ? 'Aktif' : 'Nonaktif',
+                style: TextStyle(
+                  color: active ? primary : secondary,
+                  fontFamily: 'Geist',
+                  fontSize: 13,
+                  height: 16 / 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -766,9 +913,8 @@ class _EmployeeListMessage extends StatelessWidget {
 }
 
 class _EmployeeTile extends StatelessWidget {
-  const _EmployeeTile({required this.employee, this.onTap});
+  const _EmployeeTile({required this.employee});
   final Employee employee;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -782,8 +928,6 @@ class _EmployeeTile extends StatelessWidget {
         side: BorderSide(color: colors.outlineVariant),
       ),
       child: ListTile(
-        onTap: onTap,
-        internalAddSemanticForOnTap: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         leading: _EmployeeAvatar(name: employee.name),
         title: Text(
@@ -794,9 +938,7 @@ class _EmployeeTile extends StatelessWidget {
           ),
         ),
         subtitle: Text(
-          employee.isCommission
-              ? 'Komisi ${_compensationAmount(employee)} · ${employee.commissionScopeLabel}'
-              : 'Gaji bulanan ${_compensationAmount(employee)}',
+          _compensationSummary(employee),
           style: theme.textTheme.bodySmall?.copyWith(
             color: colors.onSurfaceVariant,
           ),
@@ -807,11 +949,22 @@ class _EmployeeTile extends StatelessWidget {
   }
 }
 
+String _compensationSummary(Employee employee) => employee.isCommission
+    ? 'Komisi ${_compensationAmount(employee)} · ${employee.commissionScopeLabel}'
+    : 'Gaji bulanan ${_compensationAmount(employee)}';
+
 String _compensationAmount(Employee employee) {
   final rate = employee.commissionPercent;
   final salary = employee.monthlySalary;
   if (employee.isCommission) return rate == null ? '—' : '$rate%';
   return salary == null ? '—' : CurrencyFormatter.format(salary);
+}
+
+String _initials(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  return words.first.isEmpty
+      ? '?'
+      : words.take(2).map((word) => word.characters.first).join().toUpperCase();
 }
 
 class _EmployeeAvatar extends StatelessWidget {
@@ -824,14 +977,6 @@ class _EmployeeAvatar extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final words = name.trim().split(RegExp(r'\s+'));
-    final initials = words.first.isEmpty
-        ? '?'
-        : words
-              .take(2)
-              .map((word) => word.characters.first)
-              .join()
-              .toUpperCase();
     return ExcludeSemantics(
       child: Container(
         alignment: Alignment.center,
@@ -842,7 +987,7 @@ class _EmployeeAvatar extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
-          initials,
+          _initials(name),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.labelLarge?.copyWith(
