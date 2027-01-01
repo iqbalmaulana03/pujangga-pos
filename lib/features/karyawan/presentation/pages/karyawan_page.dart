@@ -269,7 +269,9 @@ class _EmployeeDesign extends StatelessWidget {
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: colors.outlineVariant),
+            side: BorderSide(
+              color: light ? colors.outlineVariant : colors.outline,
+            ),
           ),
         ),
         inputDecorationTheme: light
@@ -317,6 +319,8 @@ Future<bool> _confirmStatus(
         builder: (context) {
           final theme = Theme.of(context);
           final colors = theme.colorScheme;
+          final dark = theme.brightness == Brightness.dark;
+          final outline = dark ? colors.outline : colors.outlineVariant;
           final buttonShape = RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
           );
@@ -326,7 +330,7 @@ Future<bool> _confirmStatus(
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(8),
               ),
-              side: BorderSide(color: colors.outlineVariant),
+              side: BorderSide(color: outline),
             ),
             child: SafeArea(
               top: false,
@@ -341,7 +345,7 @@ Future<bool> _confirmStatus(
                         width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: colors.outlineVariant,
+                          color: outline,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -375,7 +379,7 @@ Future<bool> _confirmStatus(
                                 horizontal: 12,
                               ),
                               foregroundColor: colors.onSurface,
-                              side: BorderSide(color: colors.outlineVariant),
+                              side: BorderSide(color: outline),
                               shape: buttonShape,
                             ),
                             onPressed: () => Navigator.of(context).pop(false),
@@ -797,49 +801,11 @@ class _EmployeeFormPageState extends ConsumerState<_EmployeeFormPage> {
                     const SizedBox(height: 16),
                     _field(
                       'Skema kompensasi',
-                      SegmentedButton<String>(
-                        expandedInsets: EdgeInsets.zero,
-                        showSelectedIcon: false,
-                        style: ButtonStyle(
-                          shape: WidgetStatePropertyAll(
-                            RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          padding: const WidgetStatePropertyAll(
-                            EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          backgroundColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? colors.primary
-                                : colors.surfaceContainerLow,
-                          ),
-                          foregroundColor: WidgetStateProperty.resolveWith(
-                            (states) => states.contains(WidgetState.selected)
-                                ? colors.onPrimary
-                                : colors.onSurface,
-                          ),
-                        ),
-                        segments: const [
-                          ButtonSegment(
-                            value: 'monthly_salary',
-                            label: Text(
-                              'Gaji bulanan',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          ButtonSegment(
-                            value: 'commission',
-                            label: Text(
-                              'Komisi transaksi',
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
-                        selected: {_type},
-                        onSelectionChanged: _busy
+                      _CompensationSchemeSelector(
+                        selected: _type,
+                        onChanged: _busy
                             ? null
-                            : (values) => setState(() => _type = values.single),
+                            : (value) => setState(() => _type = value),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -957,6 +923,74 @@ class _EmployeeFormPageState extends ConsumerState<_EmployeeFormPage> {
   }
 }
 
+class _CompensationSchemeSelector extends StatelessWidget {
+  const _CompensationSchemeSelector({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String selected;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(8);
+    final selectedColor = dark ? context.catalogSelection : colors.primary;
+    final selectedText = dark ? context.catalogSelectedText : colors.onPrimary;
+    return DecoratedBox(
+      key: const ValueKey('employee-compensation-scheme'),
+      decoration: BoxDecoration(
+        color: dark
+            ? colors.surfaceContainerHighest
+            : colors.surfaceContainerLow,
+        borderRadius: radius,
+        border: Border.all(
+          color: dark ? colors.outline : colors.outlineVariant,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            for (final (value, label) in [
+              ('monthly_salary', 'Gaji bulanan'),
+              ('commission', 'Komisi transaksi'),
+            ])
+              Expanded(
+                child: Semantics(
+                  selected: value == selected,
+                  inMutuallyExclusiveGroup: true,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: value == selected
+                          ? selectedColor
+                          : Colors.transparent,
+                      foregroundColor: value == selected
+                          ? selectedText
+                          : colors.onSurfaceVariant,
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    onPressed: onChanged == null
+                        ? null
+                        : () => onChanged!(value),
+                    child: Text(label, textAlign: TextAlign.center),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmployeeFooter extends StatelessWidget {
   const _EmployeeFooter({required this.label, required this.onPressed});
 
@@ -969,7 +1003,13 @@ class _EmployeeFooter extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
+        border: Border(
+          top: BorderSide(
+            color: colors.brightness == Brightness.dark
+                ? colors.outline
+                : colors.outlineVariant,
+          ),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -1011,60 +1051,64 @@ class _EmployeeListMessage extends StatelessWidget {
   final String? description;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final dark = colors.brightness == Brightness.dark;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: dark ? colors.surface : colors.surfaceContainerLow,
+                  border: Border.all(
+                    color: dark ? colors.outline : colors.outlineVariant,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                borderRadius: BorderRadius.circular(12),
+                child: Icon(
+                  icon,
+                  size: 28,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-              child: Icon(
-                icon,
-                size: 28,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-              fontFamily: 'Geist',
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (description != null) ...[
-            const SizedBox(height: 4),
+              const SizedBox(height: 20),
+            ],
             Text(
-              description!,
+              message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontFamily: 'Geist',
-                fontSize: 14,
-                height: 20 / 14,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
               ),
             ),
+            if (description != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                description!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontFamily: 'Geist',
+                  fontSize: 14,
+                  height: 20 / 14,
+                ),
+              ),
+            ],
+            if (onRetry != null)
+              TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
           ],
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _EmployeeTile extends StatelessWidget {
@@ -1081,7 +1125,11 @@ class _EmployeeTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: colors.outlineVariant),
+        side: BorderSide(
+          color: colors.brightness == Brightness.dark
+              ? colors.outline
+              : colors.outlineVariant,
+        ),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

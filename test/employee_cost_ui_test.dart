@@ -215,7 +215,7 @@ void main() {
     expect(find.text('Rp'), findsOneWidget);
     expect(find.text('Cakupan komisi'), findsNothing);
 
-    final scheme = find.byType(SegmentedButton<String>);
+    final scheme = find.byKey(const ValueKey('employee-compensation-scheme'));
     await _tapAndSettle(
       tester,
       find.descendant(of: scheme, matching: find.text('Komisi transaksi')),

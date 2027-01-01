@@ -388,6 +388,21 @@ void main() {
       await tester.enterText(find.byType(TextFormField).last, '5');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
+      final commissionButton = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Komisi transaksi'),
+      );
+      expect(
+        commissionButton.style!.backgroundColor!.resolve({}),
+        brightness == Brightness.dark
+            ? const Color(0xFF263C63)
+            : const Color(0xFF2157D5),
+      );
+      if (brightness == Brightness.dark) {
+        expect(
+          commissionButton.style!.foregroundColor!.resolve({}),
+          const Color(0xFFBED1FF),
+        );
+      }
       await _exportFrame(tester, boundary, 'add-commission-$suffix');
       await tester.pageBack();
       await tester.pumpAndSettle();
