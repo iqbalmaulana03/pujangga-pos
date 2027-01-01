@@ -21,10 +21,20 @@ Future<DateTimeRange?> showPujanggaDateRangePicker({
     cancelText: 'Batal',
     builder: (context, child) {
       final theme = Theme.of(context);
+      final pickerTheme = theme.datePickerTheme.copyWith(
+        // Both dates can include a year, and Flutter only flexes the end date.
+        rangePickerHeaderHeadlineStyle: MediaQuery.widthOf(context) < 400
+            ? theme.textTheme.bodyMedium?.copyWith(
+                fontFamily: 'Geist',
+                fontWeight: FontWeight.w600,
+              )
+            : null,
+      );
       if (theme.brightness == Brightness.light) {
         return Theme(
           data: theme.copyWith(
             colorScheme: theme.colorScheme.copyWith(primary: lightAccent),
+            datePickerTheme: pickerTheme,
           ),
           child: child!,
         );
@@ -35,7 +45,7 @@ Future<DateTimeRange?> showPujanggaDateRangePicker({
       return Theme(
         data: theme.copyWith(
           textTheme: theme.textTheme.apply(fontFamily: 'Geist'),
-          datePickerTheme: theme.datePickerTheme.copyWith(
+          datePickerTheme: pickerTheme.copyWith(
             backgroundColor: colors.surface,
             rangePickerBackgroundColor: theme.scaffoldBackgroundColor,
             rangePickerHeaderBackgroundColor: colors.surface,

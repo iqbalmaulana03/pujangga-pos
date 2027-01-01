@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,7 @@ import 'package:pujangga_pos/features/laporan/presentation/widgets/sales_trend_c
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/features/pengeluaran/presentation/pages/pengeluaran_page.dart';
 import 'package:pujangga_pos/shared/widgets/main_navigation_shell.dart';
+import 'package:pujangga_pos/shared/widgets/pujangga_date_range_picker.dart';
 
 final _today = DateTime(2026, 12, 6);
 
@@ -1065,6 +1067,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kustom  ·  1 Des–6 Des 2026'), findsOneWidget);
   });
+
+  testWidgets(
+    'judul kalender menampilkan kedua tanggal lintas tahun di 360 dp',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 640);
+      addTearDown(tester.view.reset);
+      final platform = tester.binding.platformDispatcher;
+      addTearDown(platform.clearPlatformBrightnessTestValue);
+      final start = DateTime(2026, 12, 25);
+      final end = DateTime(2027, 1, 1);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showPujanggaDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2026),
+                  lastDate: DateTime(2027, 2),
+                  initialDateRange: DateTimeRange(start: start, end: end),
+                ),
+                child: const Text('Buka kalender'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _tap(tester, 'Buka kalender');
+      final picker = find.byType(DateRangePickerDialog);
+      final localizations = MaterialLocalizations.of(tester.element(picker));
+      for (final mode in [Brightness.light, Brightness.dark]) {
+        platform.platformBrightnessTestValue = mode;
+        await tester.pumpAndSettle();
+        for (final date in [start, end]) {
+          final text = find.text(localizations.formatShortDate(date));
+          final paragraph = tester.renderObject<RenderParagraph>(text);
+          expect(paragraph.didExceedMaxLines, isFalse);
+        }
+        expect(tester.takeException(), isNull);
+      }
+      await _tap(tester, 'Simpan');
+      expect(picker, findsNothing);
+    },
+  );
 
   testWidgets('mode gelap membedakan gagal, kosong, dan laba negatif', (
     tester,
