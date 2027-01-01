@@ -98,6 +98,12 @@ void main() {
     await _tapAndSettle(tester, find.byType(SwitchListTile));
     await _tapAndSettle(tester, _saveButton);
     expect(find.text('Masukkan komisi 0 sampai 100%.'), findsOneWidget);
+    await tester.showKeyboard(find.byType(TextFormField).first);
+    final save = find.ancestor(
+      of: _saveButton,
+      matching: find.byType(FilledButton),
+    );
+    final bottomWithoutKeyboard = tester.getBottomLeft(save).dy;
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     addTearDown(tester.view.resetViewInsets);
 
@@ -121,6 +127,10 @@ void main() {
             : theme.inputDecorationTheme.fillColor,
       );
       expect(_saveButton.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomLeft(save).dy,
+        closeTo(bottomWithoutKeyboard - 280, 1),
+      );
       expect(find.text('Andi'), findsOneWidget);
       expect(find.text('101'), findsOneWidget);
       expect(find.text('Jasa saja'), findsOneWidget);
@@ -130,6 +140,17 @@ void main() {
         isFalse,
       );
     }
+
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    final form = find.byType(SingleChildScrollView);
+    final keyboardTop =
+        tester.view.physicalSize.height - tester.view.viewInsets.bottom;
+    expect(tester.getBottomLeft(save).dy, closeTo(keyboardTop - 12, 1));
+    expect(tester.getSize(form).height, greaterThan(200));
+    await tester.ensureVisible(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    expect(find.byType(SwitchListTile).hitTestable(), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();

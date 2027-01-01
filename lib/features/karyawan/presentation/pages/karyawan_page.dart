@@ -1015,6 +1015,8 @@ class _EmployeeFooter extends StatelessWidget {
         top: false,
         minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Padding(
+          // Scaffold anchors bottomNavigationBar to the screen edge.
+          // Lift the save button above the keyboard inside that slot.
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(context).bottom,
           ),
