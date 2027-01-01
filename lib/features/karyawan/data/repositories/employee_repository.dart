@@ -35,6 +35,36 @@ class EmployeeRepository {
     return rows.isEmpty ? null : _fromRow(rows.first);
   }
 
+  Future<void> setActive(int id, bool isActive) => database.runWrite(() async {
+    final db = await database.database();
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'employees',
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw StateError('Karyawan tidak ditemukan.');
+
+      final previous = rows.single;
+      final active = isActive ? 1 : 0;
+      if (previous['is_active'] == active) return;
+
+      final changedAt = now();
+      await EmployeeCompensationHistory.seedMissing(txn);
+      await EmployeeCompensationHistory.recordChange(txn, {
+        ...previous,
+        'is_active': active,
+      }, changedAt);
+      await txn.update(
+        'employees',
+        {'is_active': active, 'updated_at': changedAt.toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+  });
+
   Future<void> save({
     int? id,
     required String name,

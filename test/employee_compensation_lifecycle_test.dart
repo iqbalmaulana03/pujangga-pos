@@ -8,6 +8,7 @@ import 'package:pujangga_pos/core/services/app_startup_service.dart';
 import 'package:logging/logging.dart';
 import 'package:pujangga_pos/core/database/app_database.dart';
 import 'package:pujangga_pos/features/karyawan/data/repositories/employee_repository.dart';
+import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
 import 'package:pujangga_pos/features/laporan/data/datasources/report_local_data_source.dart';
 import 'package:pujangga_pos/features/laporan/domain/entities/report_period.dart';
 import 'package:pujangga_pos/features/pengaturan/data/services/app_backup_payload_builder.dart';
@@ -78,6 +79,62 @@ void main() {
       orderBy: 'period_key',
     );
   }
+
+  test(
+    'status-only actions update checkout and preserve reconciled periods',
+    () async {
+      await employees.save(
+        name: 'Karyawan sintetis',
+        isActive: true,
+        compensationType: 'monthly_salary',
+        monthlySalary: 3000000,
+        effectiveFrom: clock,
+        notes: 'Catatan awal',
+      );
+      final original = (await employees.getEmployees()).single;
+      final container = ProviderContainer(
+        overrides: [employeeRepositoryProvider.overrideWithValue(employees)],
+      );
+      addTearDown(container.dispose);
+      final controller = container.read(employeeControllerProvider.notifier);
+      final checkout = container.listen(activeEmployeesProvider, (_, _) {});
+      addTearDown(checkout.close);
+      expect(
+        (await container.read(activeEmployeesProvider.future)).single.id,
+        original.id,
+      );
+
+      await salaries.reconcile();
+      clock = DateTime(2026, 2, 10);
+      await controller.setActive(original.id, false);
+      expect(container.read(employeeControllerProvider).hasError, isFalse);
+      expect(await container.read(activeEmployeesProvider.future), isEmpty);
+      expect((await employees.getEmployees()).single.isActive, isFalse);
+
+      final db = await database.database();
+      const periods = 'employee_compensation_periods';
+      final afterDeactivation = await db.query(periods, orderBy: 'valid_from');
+      expect(afterDeactivation, hasLength(2));
+      clock = DateTime(2026, 3, 10);
+      await controller.setActive(original.id, false);
+      expect(await db.query(periods, orderBy: 'valid_from'), afterDeactivation);
+      clock = DateTime(2026, 4, 10);
+      await controller.setActive(original.id, true);
+      final active = (await container.read(activeEmployeesProvider.future))
+          .single;
+      expect(active.id, original.id);
+      expect(active.monthlySalary, original.monthlySalary);
+      expect(active.notes, original.notes);
+      expect(active.effectiveFrom, original.effectiveFrom);
+
+      await salaries.reconcile();
+      final expenses = await db.query('expenses', orderBy: 'period_key');
+      expect(
+        {for (final row in expenses) row['period_key']: row['amount']},
+        {'2026-01': 3000000.0, '2026-02': 3000000.0, '2026-04': 3000000.0},
+      );
+    },
+  );
 
   for (final readBeforeEdit in [false, true]) {
     test(

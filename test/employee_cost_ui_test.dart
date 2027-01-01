@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,11 @@ import 'package:pujangga_pos/features/karyawan/presentation/pages/karyawan_page.
 import 'package:pujangga_pos/features/pengeluaran/presentation/pages/tambah_pengeluaran_page.dart';
 import 'package:pujangga_pos/features/pengeluaran/data/repositories/expense_repository.dart';
 import 'package:pujangga_pos/shared/widgets/profit_breakdown.dart';
+
+Finder get _saveButton => find.descendant(
+  of: find.byType(FilledButton),
+  matching: find.textContaining(RegExp(r'^Simpan (Karyawan|Perubahan)$')),
+);
 
 class _EmptyCatalogController extends KatalogController {
   @override
@@ -61,7 +68,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tambah'));
+    await tester.tap(find.text('Tambah Karyawan'));
     await tester.pumpAndSettle();
     expect(find.text('Cakupan komisi'), findsOneWidget);
     await tester.tap(find.text('Barang dan jasa'));
@@ -78,52 +85,50 @@ void main() {
   ) async {
     final controller = _RecordingEmployeeController();
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(360, 640);
+    tester.view.physicalSize = const Size(360, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await _pumpEmployeePage(tester, controller, Brightness.light);
-    await _tapAndSettle(tester, find.text('Tambah'));
+    await _tapAndSettle(tester, find.text('Tambah Karyawan'));
     expect(find.text('Tambah Karyawan'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).first, 'Andi');
     await tester.enterText(find.byType(TextFormField).last, '101');
     await _tapAndSettle(tester, find.text('Barang dan jasa'));
     await _tapAndSettle(tester, find.text('Jasa saja').last);
     await _tapAndSettle(tester, find.byType(SwitchListTile));
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.text('Nilai tidak valid'), findsOneWidget);
+    await _tapAndSettle(tester, _saveButton);
+    expect(find.text('Masukkan komisi 0 sampai 100%.'), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    addTearDown(tester.view.resetViewInsets);
 
     for (final theme in [AppTheme.light(), AppTheme.dark(), AppTheme.light()]) {
       tester.platformDispatcher.platformBrightnessTestValue = theme.brightness;
       await tester.pumpAndSettle();
-      final dialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
       final input = tester.widget<InputDecorator>(
         find.descendant(
           of: find.byType(TextFormField).first,
           matching: find.byType(InputDecorator),
         ),
       );
-      final save = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Simpan'),
-      );
-      expect(dialog.backgroundColor, theme.colorScheme.surface);
-      expect(dialog.titleTextStyle?.color, theme.colorScheme.onSurface);
-      expect(input.decoration.fillColor, theme.inputDecorationTheme.fillColor);
       expect(
-        save.style?.backgroundColor?.resolve({}),
-        theme.colorScheme.primary,
+        Theme.of(tester.element(find.text('Tambah Karyawan'))).brightness,
+        theme.brightness,
       );
+      expect(input.decoration.fillColor, theme.inputDecorationTheme.fillColor);
+      expect(_saveButton.hitTestable(), findsOneWidget);
       expect(find.text('Andi'), findsOneWidget);
       expect(find.text('101'), findsOneWidget);
       expect(find.text('Jasa saja'), findsOneWidget);
-      expect(find.text('Nilai tidak valid'), findsOneWidget);
+      expect(find.text('Masukkan komisi 0 sampai 100%.'), findsOneWidget);
       expect(
         tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
         isFalse,
       );
     }
 
-    await _tapAndSettle(tester, find.text('Batal'));
-    expect(find.byType(AlertDialog), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNothing);
     expect(controller.saves, isEmpty);
     expect(tester.takeException(), isNull);
   });
@@ -131,18 +136,18 @@ void main() {
   testWidgets('adds a commission employee in dark mode', (tester) async {
     final controller = _RecordingEmployeeController();
     await _pumpEmployeePage(tester, controller, Brightness.dark);
-    await _tapAndSettle(tester, find.text('Tambah'));
-    await _tapAndSettle(tester, find.text('Simpan'));
+    await _tapAndSettle(tester, find.text('Tambah Karyawan'));
+    await _tapAndSettle(tester, _saveButton);
     expect(find.text('Wajib diisi'), findsOneWidget);
-    expect(find.text('Nilai tidak valid'), findsOneWidget);
+    expect(find.text('Masukkan komisi 0 sampai 100%.'), findsOneWidget);
     expect(controller.saves, isEmpty);
 
     await tester.enterText(find.byType(TextFormField).first, 'Andi');
     await tester.enterText(find.byType(TextFormField).last, '7,5');
     await _tapAndSettle(tester, find.text('Barang dan jasa'));
     await _tapAndSettle(tester, find.text('Barang saja').last);
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.byType(AlertDialog), findsNothing);
+    await _tapAndSettle(tester, _saveButton);
+    expect(find.byType(TextFormField), findsNothing);
     expect(controller.saves.single, {
       'id': null,
       'name': 'Andi',
@@ -153,6 +158,29 @@ void main() {
       'salary': null,
       'effectiveFrom': isA<DateTime>(),
     });
+  });
+
+  testWidgets('accepts commission boundaries and blocks duplicate saves', (
+    tester,
+  ) async {
+    final controller = _RecordingEmployeeController();
+    await _pumpEmployeePage(tester, controller, Brightness.light);
+    for (final commission in ['0', '100']) {
+      await _tapAndSettle(tester, find.text('Tambah Karyawan'));
+      await tester.enterText(find.byType(TextFormField).first, 'Andi');
+      await tester.enterText(find.byType(TextFormField).last, commission);
+      final pending = Completer<void>();
+      controller.pendingSave = pending.future;
+      final save = _saveButton;
+      await tester.tap(save);
+      await tester.tap(save);
+      await tester.pump();
+      expect(find.text('Menyimpan…'), findsOneWidget);
+      expect(controller.saves.last['commission'], double.parse(commission));
+      pending.complete();
+      await tester.pumpAndSettle();
+    }
+    expect(controller.saves, hasLength(2));
   });
 
   testWidgets('edits a salary employee and validates the selected scheme', (
@@ -176,34 +204,47 @@ void main() {
       ],
     );
     await _tapAndSettle(tester, find.text('Siti'));
+    await _tapAndSettle(tester, find.text('Edit Karyawan'));
     expect(find.text('Edit Karyawan'), findsOneWidget);
     expect(find.text('3500000.0'), findsOneWidget);
     expect(find.text('Rp'), findsOneWidget);
     expect(find.text('Cakupan komisi'), findsNothing);
 
-    final scheme = find.byType(DropdownButtonFormField<String>);
-    await _tapAndSettle(tester, scheme);
-    await _tapAndSettle(tester, find.text('Komisi transaksi').last);
+    final scheme = find.byType(SegmentedButton<String>);
+    await _tapAndSettle(
+      tester,
+      find.descendant(of: scheme, matching: find.text('Komisi transaksi')),
+    );
     expect(find.text('Cakupan komisi'), findsOneWidget);
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.text('Nilai tidak valid'), findsOneWidget);
+    await _tapAndSettle(tester, _saveButton);
+    expect(find.text('Masukkan komisi 0 sampai 100%.'), findsOneWidget);
 
-    await _tapAndSettle(tester, scheme.first);
     final salaryOption = find.descendant(
-      of: find.byType(DropdownMenuItem<String>, skipOffstage: false),
+      of: scheme,
       matching: find.text('Gaji bulanan'),
     );
-    await _tapAndSettle(tester, salaryOption.last);
+    await _tapAndSettle(tester, salaryOption);
     expect(find.text('Cakupan komisi'), findsNothing);
-    await tester.enterText(find.byType(TextFormField).last, '0');
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.text('Nilai tidak valid'), findsOneWidget);
+    expect(find.text('3500000.0'), findsOneWidget);
+    for (final invalidSalary in ['0', '-2000']) {
+      await tester.enterText(find.byType(TextFormField).last, invalidSalary);
+      await _tapAndSettle(tester, _saveButton);
+      expect(find.text('Masukkan gaji lebih besar dari nol.'), findsOneWidget);
+    }
     expect(controller.saves, isEmpty);
 
     await tester.enterText(find.byType(TextFormField).last, '4000000');
     await _tapAndSettle(tester, find.byType(SwitchListTile));
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.byType(AlertDialog), findsNothing);
+    await _tapAndSettle(tester, _saveButton);
+    expect(find.text('Nonaktifkan karyawan?'), findsOneWidget);
+    expect(controller.saves, isEmpty);
+    await _tapAndSettle(tester, find.widgetWithText(OutlinedButton, 'Batal'));
+    expect(find.text('4000000'), findsOneWidget);
+    expect(controller.saves, isEmpty);
+    await _tapAndSettle(tester, _saveButton);
+    await _tapAndSettle(tester, find.text('Nonaktifkan'));
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Rincian Karyawan'), findsOneWidget);
     expect(controller.saves.single, {
       'id': 8,
       'name': 'Siti',
@@ -245,10 +286,11 @@ void main() {
       );
       expect(find.text('Gaji bulanan $formattedSalary'), findsOneWidget);
       await _tapAndSettle(tester, find.text('Siti'));
+      await _tapAndSettle(tester, find.text('Edit Karyawan'));
       expect(find.text(symbol), findsOneWidget);
       expect(find.text('Rp'), findsNothing);
       expect(find.text('1234.56'), findsOneWidget);
-      await _tapAndSettle(tester, find.text('Simpan'));
+      await _tapAndSettle(tester, _saveButton);
       expect(controller.saves.single['salary'], 1234.56);
     });
   }
@@ -258,17 +300,17 @@ void main() {
   ) async {
     final controller = _RecordingEmployeeController()..failNextSave = true;
     await _pumpEmployeePage(tester, controller, Brightness.dark);
-    await _tapAndSettle(tester, find.text('Tambah'));
+    await _tapAndSettle(tester, find.text('Tambah Karyawan'));
     await tester.enterText(find.byType(TextFormField).first, 'Andi');
     await tester.enterText(find.byType(TextFormField).last, '20');
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.byType(AlertDialog), findsOneWidget);
+    await _tapAndSettle(tester, _saveButton);
+    expect(find.text('Tambah Karyawan'), findsOneWidget);
     expect(find.text('Andi'), findsOneWidget);
     expect(find.text('20'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
 
-    await _tapAndSettle(tester, find.text('Simpan'));
-    expect(find.byType(AlertDialog), findsNothing);
+    await _tapAndSettle(tester, _saveButton);
+    expect(find.byType(TextFormField), findsNothing);
     expect(controller.saves, hasLength(2));
     expect(controller.saves.last['commission'], 20.0);
   });
@@ -381,6 +423,7 @@ Future<void> _tapAndSettle(WidgetTester tester, Finder finder) async {
 class _RecordingEmployeeController extends EmployeeController {
   final saves = <Map<String, Object?>>[];
   bool failNextSave = false;
+  Future<void>? pendingSave;
 
   @override
   Future<void> save({
@@ -404,7 +447,7 @@ class _RecordingEmployeeController extends EmployeeController {
       'salary': monthlySalary,
       'effectiveFrom': effectiveFrom,
     });
-    await Future<void>.value();
+    await pendingSave;
     if (failNextSave) {
       failNextSave = false;
       state = AsyncError(StateError('Save failed'), StackTrace.current);

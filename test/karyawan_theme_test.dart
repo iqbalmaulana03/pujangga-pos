@@ -1,11 +1,17 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pujangga_pos/app/theme/app_semantic_colors.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
+import 'package:pujangga_pos/core/database/app_database.dart';
+import 'package:pujangga_pos/features/karyawan/data/repositories/employee_repository.dart';
 import 'package:pujangga_pos/features/karyawan/domain/entities/employee.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/controllers/employee_controller.dart';
 import 'package:pujangga_pos/features/karyawan/presentation/pages/karyawan_page.dart';
@@ -29,7 +35,7 @@ Future<void> _openList(
   Future<List<Employee>> Function() load,
 ) {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(320, 640);
+  tester.view.physicalSize = const Size(360, 800);
   tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
@@ -57,6 +63,58 @@ void _expectContrast(Color foreground, Color background) {
   );
 }
 
+class _EmployeeFixture extends EmployeeRepository {
+  _EmployeeFixture({required this.empty}) : super(database: AppDatabase());
+
+  final bool empty;
+  final statusChanges = <bool>[];
+
+  @override
+  Future<List<Employee>> getEmployees({bool activeOnly = false}) async {
+    if (empty) return [];
+    final employee = _employee(0);
+    final commission = Employee(
+      id: employee.id,
+      name: employee.name,
+      isActive: statusChanges.lastOrNull ?? employee.isActive,
+      compensationType: employee.compensationType,
+      commissionPercent: employee.commissionPercent,
+      effectiveFrom: employee.effectiveFrom,
+    );
+    final salary = _employee(1);
+    return [
+      if (commission.isActive || !activeOnly) commission,
+      if (!activeOnly) salary,
+    ];
+  }
+
+  @override
+  Future<void> setActive(int id, bool isActive) async {
+    expect(id, 0);
+    statusChanges.add(isActive);
+  }
+}
+
+Future<void> _exportFrame(
+  WidgetTester tester,
+  GlobalKey boundary,
+  String name,
+) async {
+  final output = Platform.environment['KARYAWAN_RENDER_DIR'];
+  if (output == null) return;
+  await tester.runAsync(() async {
+    final box =
+        boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await box.toImage(pixelRatio: 2);
+    try {
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      await File('$output/$name.png').writeAsBytes(png.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
 void main() {
   testWidgets('daftar dan aksi tetap terbaca di kedua tema', (tester) async {
     await _openList(tester, () async => [_employee(0), _employee(1)]);
@@ -70,24 +128,23 @@ void main() {
       final colors = theme.colorScheme;
       final status = theme.extension<AppSemanticColors>()!;
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      final background = brightness == Brightness.dark
-          ? theme.scaffoldBackgroundColor
-          : colors.surface;
+      final background = theme.scaffoldBackgroundColor;
       final card = tester.widget<Card>(find.byType(Card).first);
       final cardBackground = card.color ?? theme.cardTheme.color!;
-      final fab = tester.widget<FloatingActionButton>(
-        find.byType(FloatingActionButton),
-      );
+      final add = find.widgetWithText(FilledButton, 'Tambah Karyawan');
+      final style = tester
+          .widget<FilledButton>(add)
+          .defaultStyleOf(tester.element(add));
 
       expect(theme.brightness, brightness);
       expect(scaffold.backgroundColor, background);
       expect(find.text('AP'), findsOneWidget);
       expect(find.text('Dewi Lestari Putri Saraswati'), findsOneWidget);
       expect(find.text('Gaji bulanan Rp2.500.000'), findsOneWidget);
-      expect(find.text('Tambah').hitTestable(), findsOneWidget);
-      expect(fab.backgroundColor, colors.primary);
-      expect(fab.foregroundColor, colors.onPrimary);
-      _expectContrast(fab.foregroundColor!, fab.backgroundColor!);
+      expect(find.text('Tambah Karyawan').hitTestable(), findsOneWidget);
+      expect(style.backgroundColor!.resolve({}), colors.primary);
+      expect(style.foregroundColor!.resolve({}), colors.onPrimary);
+      _expectContrast(colors.onPrimary, colors.primary);
       _expectContrast(tester.widget<Text>(name).style!.color!, cardBackground);
       final commission = find.text('Komisi 5.0% · Barang dan jasa');
       _expectContrast(
@@ -133,7 +190,7 @@ void main() {
       }
 
       final message = find.text(
-        fails ? 'Gagal memuat data karyawan.' : 'Belum ada data karyawan.',
+        fails ? 'Gagal memuat data karyawan.' : 'Belum ada karyawan',
       );
       for (final brightness in Brightness.values) {
         tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -145,7 +202,7 @@ void main() {
         expect(Theme.of(tester.element(message)).brightness, brightness);
         _expectContrast(text.style!.color!, background);
         expect(find.textContaining('detail internal'), findsNothing);
-        expect(find.text('Tambah').hitTestable(), findsOneWidget);
+        expect(find.text('Tambah Karyawan').hitTestable(), findsOneWidget);
       }
       await tester.pumpWidget(const SizedBox.shrink());
     }
@@ -194,30 +251,28 @@ void main() {
     }
   });
 
-  testWidgets('Tambah dan ketukan baris membuka form yang sesuai', (
-    tester,
-  ) async {
+  testWidgets('Tambah dan rincian membuka form yang sesuai', (tester) async {
     await _openList(tester, () async => [_employee(0), _employee(1)]);
-    final dialog = find.byType(AlertDialog);
-    final name = find
-        .descendant(of: dialog, matching: find.byType(TextFormField))
-        .first;
+    final name = find.byType(TextFormField).first;
 
     for (final brightness in Brightness.values) {
       tester.platformDispatcher.platformBrightnessTestValue = brightness;
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tambah'));
+      await tester.tap(find.text('Tambah Karyawan'));
       await tester.pumpAndSettle();
       expect(find.text('Tambah Karyawan'), findsOneWidget);
       expect(tester.widget<TextFormField>(name).controller!.text, isEmpty);
-      expect(Theme.of(tester.element(dialog)).brightness, brightness);
+      expect(Theme.of(tester.element(name)).brightness, brightness);
       await tester.enterText(name, 'Draf karyawan');
-      await tester.tap(find.text('Batal'));
+      await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(dialog, findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('Dewi Lestari Putri Saraswati'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rincian Karyawan'), findsOneWidget);
+      await tester.tap(find.text('Edit Karyawan'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Karyawan'), findsOneWidget);
       expect(
@@ -227,9 +282,138 @@ void main() {
       await tester.enterText(name, 'Perubahan belum disimpan');
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(dialog, findsNothing);
+      expect(find.byType(TextFormField), findsNothing);
+      expect(find.text('Rincian Karyawan'), findsOneWidget);
       expect(find.text(_employee(1).name), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
   });
+
+  for (final (brightness, suffix) in [
+    (Brightness.light, 'light'),
+    (Brightness.dark, 'dark'),
+  ]) {
+    testWidgets('rincian dan konfirmasi perubahan status dalam tema $suffix', (
+      tester,
+    ) async {
+      if (Platform.environment['KARYAWAN_RENDER_DIR'] != null) {
+        await tester.runAsync(() async {
+          final sdk = Platform.environment['FLUTTER_ROOT']!;
+          final font = FontLoader('Roboto');
+          for (final weight in ['regular', 'medium', 'bold']) {
+            final bytes = await File(
+              '$sdk/bin/cache/artifacts/material_fonts/roboto-$weight.ttf',
+            ).readAsBytes();
+            font.addFont(Future.value(ByteData.sublistView(bytes)));
+          }
+          await font.load();
+          await (FontLoader('MaterialIcons')
+                ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
+              .load();
+        });
+      }
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 800);
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      final boundary = GlobalKey();
+      Future<void> open(_EmployeeFixture repository) async {
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: boundary,
+            child: ProviderScope(
+              key: ObjectKey(repository),
+              overrides: [
+                employeeRepositoryProvider.overrideWithValue(repository),
+              ],
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: AppTheme.light(),
+                darkTheme: AppTheme.dark(),
+                themeMode: ThemeMode.system,
+                initialRoute: '/karyawan',
+                home: const Scaffold(),
+                routes: {'/karyawan': (_) => const KaryawanPage()},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await open(_EmployeeFixture(empty: true));
+      await _exportFrame(tester, boundary, 'empty-$suffix');
+      final repository = _EmployeeFixture(empty: false);
+      await open(repository);
+      await _exportFrame(tester, boundary, 'list-$suffix');
+
+      await tap('Tambah Karyawan');
+      await tester.enterText(find.byType(TextFormField).first, 'Rina Putri');
+      await tester.enterText(find.byType(TextFormField).last, '7,5');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await _exportFrame(tester, boundary, 'add-commission-$suffix');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap(_employee(1).name);
+      await tap('Edit Karyawan');
+      await _exportFrame(tester, boundary, 'edit-salary-$suffix');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tap(_employee(0).name);
+      expect(find.text('Komisi transaksi'), findsOneWidget);
+      expect(find.text('5.0%'), findsOneWidget);
+      await _exportFrame(tester, boundary, 'detail-$suffix');
+      Future<void> statusAction(String label) async {
+        await tester.tap(find.byTooltip('Aksi karyawan'));
+        await tester.pumpAndSettle();
+        await tap(label);
+      }
+
+      await statusAction('Nonaktifkan karyawan');
+      await _exportFrame(tester, boundary, 'deactivate-$suffix');
+      tester.platformDispatcher.platformBrightnessTestValue =
+          brightness == Brightness.light ? Brightness.dark : Brightness.light;
+      await tester.pumpAndSettle();
+      final dialog = find.byType(BottomSheet);
+      expect(find.textContaining('Andi Pratama tidak akan'), findsOneWidget);
+      expect(Theme.of(tester.element(dialog)).brightness, isNot(brightness));
+      await tap('Batal');
+      expect(repository.statusChanges, isEmpty);
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      await statusAction('Nonaktifkan karyawan');
+      await tap('Nonaktifkan');
+      expect(repository.statusChanges, [false]);
+      expect(find.text('Nonaktif'), findsOneWidget);
+      expect(find.text('Karyawan dinonaktifkan.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      await statusAction('Aktifkan kembali');
+      await _exportFrame(tester, boundary, 'reactivate-$suffix');
+      final confirm = find.descendant(
+        of: dialog,
+        matching: find.text('Aktifkan kembali'),
+      );
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repository.statusChanges, [false, true]);
+      expect(find.text('Aktif'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
