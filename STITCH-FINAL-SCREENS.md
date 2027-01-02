@@ -242,6 +242,23 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 
 ### Alur Pengeluaran Operasional
 
+- Desain ulang Pengeluaran (#247) memakai pasangan frame berikut untuk alur daftar, tambah, rincian, edit, dan hapus.
+
+| Keadaan | Mode terang | Mode gelap |
+| --- | --- | --- |
+| Daftar | [Referensi Flutter](https://stitch.withgoogle.com/projects/3855424189443229582?screen=db13f88377d2478a8e0e0bcfb3362a30) dan [Desain Ulang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=1d97602e15b740b08eed8294a2621471) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=b01bec5e99254ce99903b3b154eb236b) |
+| Periode kosong | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=dd80bfb83f774597886a697bd7cee50e) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=7736fddc5de1490e8fd42f16dffe49d8) |
+| Tambah manual | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=df89c4cb22d440b8aa5ee2c9aab93035) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=1baf1cd3361a422c879baeb1ee8ef93f) |
+| Tambah gaji bulanan | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=2f8393e97ecf4f4a80441a7f294e2e5f) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=4b644b1680c9429891d209c664a7f135) |
+| Rincian manual | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=74fa48157ab64cdda4261951bd8660e3) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=76616706ba254b629c7cd4a8a503191b) |
+| Rincian gaji bulanan | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=a6728c7765c9493a93f32c589a68ab35) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=e9d3cc539de94cc7adfa3ba83de10c4e) |
+| Edit dan validasi | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=8022cc94c6184701baf8a475912dd60d) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=6c85e608af4b4f86a778fbbe258a4fcf) |
+| Konfirmasi hapus | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=d13e0ff5435a42a4ba79cb87517c95a3) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=9ce4c6452e384f01a43cb9cc8227828d) |
+
+Kedua frame daftar terang memakai tata letak yang sama dengan contoh data berbeda. Pengeluaran mengikuti palet masing-masing tema dan tipografi Geist dari Stitch. Mode gelap memakai filter aktif `#263C63`, permukaan hanya baca `#303B48`, serta peredup hitam 60% pada konfirmasi hapus. Rincian komisi tertaut memakai pola hanya baca dari rincian gaji, dengan transaksi penjualan sebagai sumber. Form memakai kategori dan mata uang aktif yang didukung Flutter.
+
+Frame sebelumnya merujuk implementasi sebelum #247.
+
 - `Tambah Pengeluaran`
   - Screen ID: `ba07a54505bf424ba01b0adb920cead6`
   - Fungsi: form pencatatan biaya operasional harian

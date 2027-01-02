@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/features/karyawan/domain/entities/employee.dart';
@@ -143,6 +144,7 @@ Future<void> _chooseEmployee(
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('id_ID'));
   testWidgets('tema sistem mempertahankan gaji dan data yang dikirim', (
     tester,
   ) async {
@@ -183,11 +185,13 @@ void main() {
             .fillColor,
         brightness == Brightness.dark
             ? AppTheme.dark().colorScheme.surfaceContainerHighest
-            : AppTheme.light().colorScheme.surfaceContainerLow,
+            : Colors.white,
       );
       expect(
         tester.widget<Text>(amount).style!.color,
-        theme.colorScheme.onSurface,
+        brightness == Brightness.dark
+            ? const Color(0xFFCFD9E5)
+            : theme.colorScheme.onSurface,
       );
       expect(
         tester.getSemantics(readOnlyAmount).getSemanticsData().value,
@@ -354,11 +358,9 @@ void main() {
       expect(theme.brightness, brightness);
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
-        brightness == Brightness.dark
-            ? AppTheme.dark().scaffoldBackgroundColor
-            : AppTheme.light().colorScheme.surface,
+        theme.scaffoldBackgroundColor,
       );
-      expect(tester.widget<TextFormField>(_amount).controller!.text, '25000');
+      expect(tester.widget<TextFormField>(_amount).controller!.text, '25.000');
       expect(
         tester.widget<TextFormField>(_notes).controller!.text,
         'Beli kemasan',
@@ -381,7 +383,7 @@ void main() {
       final selected = DateTime(initial.year, initial.month, initial.day - 1);
       final last = calendarWidget.lastDate;
       final future = DateTime(last.year, last.month, last.day + 1);
-      final dateFormat = DateFormat('dd MMM yyyy');
+      final dateFormat = DateFormat('dd MMM yyyy', 'id_ID');
       final localizations = MaterialLocalizations.of(tester.element(picker));
       final input = find.descendant(
         of: picker,
@@ -489,7 +491,11 @@ void main() {
         await tester.ensureVisible(_amount);
         await tester.enterText(_amount, value);
         await tester.pumpAndSettle();
-        final error = find.text('Nominal tidak valid');
+        final error = find.text(
+          value == '0' || value == '-1'
+              ? 'Nominal harus lebih besar dari nol'
+              : 'Nominal tidak valid',
+        );
         await tester.ensureVisible(error);
         await tester.pumpAndSettle();
         expect(error.hitTestable(), findsOneWidget);
@@ -509,7 +515,7 @@ void main() {
       await _openForm(tester, repository);
       tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
-      await tester.enterText(_amount, '12500,50');
+      await tester.enterText(_amount, '12500');
       await tester.enterText(_notes, '  Beli kemasan  ');
       final save = find.text(_saveLabel);
       await tester.tap(save);
@@ -525,10 +531,7 @@ void main() {
       repository.response.completeError(StateError('Penyimpanan gagal'));
       await tester.pumpAndSettle();
       expect(find.text('Penyimpanan gagal'), findsOneWidget);
-      expect(
-        tester.widget<TextFormField>(_amount).controller!.text,
-        '12500,50',
-      );
+      expect(tester.widget<TextFormField>(_amount).controller!.text, '12.500');
       expect(
         tester.widget<TextFormField>(_notes).controller!.text,
         '  Beli kemasan  ',
@@ -539,7 +542,7 @@ void main() {
       await tester.pump();
       expect(repository.submissions, hasLength(2));
       expect(repository.submissions.last, repository.submissions.first);
-      expect(repository.submissions.last.amount, 12500.50);
+      expect(repository.submissions.last.amount, 12500);
       expect(repository.submissions.last.notes, 'Beli kemasan');
       repository.response.complete();
       await tester.pumpAndSettle();

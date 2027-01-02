@@ -7,6 +7,34 @@ import '../../../../core/services/dataset_generation.dart';
 import '../../../../core/services/mutation_revision.dart';
 import '../services/employee_expense_service.dart';
 
+const salaryExpenseCategory = 'Gaji Karyawan';
+const manualExpenseCategories = ['Operasional', 'Bahan Baku', 'Lain-lain'];
+
+bool isManualExpense(Map<String, Object?> row) => row['source_type'] == null;
+
+({String? employee, DateTime? month, String? note}) expenseSalarySnapshot(
+  Map<String, Object?> row,
+) {
+  final period = row['period_key'] as String?;
+  final month = period == null ? null : DateTime.tryParse('$period-01');
+  final note = row['notes'] as String?;
+  if (row['source_type'] == 'monthly_salary' &&
+      period != null &&
+      note != null &&
+      note.startsWith('Gaji ')) {
+    final lines = note.split('\n');
+    final suffix = ' - $period';
+    if (lines.first.endsWith(suffix)) {
+      return (
+        employee: lines.first.substring(5, lines.first.length - suffix.length),
+        month: month,
+        note: lines.skip(1).join('\n'),
+      );
+    }
+  }
+  return (employee: null, month: month, note: note);
+}
+
 final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
   return ExpenseRepository(database: ref.watch(appDatabaseProvider));
 });
@@ -40,7 +68,7 @@ class ExpenseRepository {
   }) => database.runWrite(() async {
     final db = await database.database();
     final timestamp = DateTime.now().toIso8601String();
-    if (category == 'Gaji Karyawan') {
+    if (category == salaryExpenseCategory) {
       if (employeeId == null) {
         throw ArgumentError('Pilih karyawan untuk pengeluaran gaji.');
       }
@@ -113,10 +141,7 @@ class ExpenseRepository {
     DateTime start,
     DateTime end,
   ) async {
-    await EmployeeExpenseService(
-      database: database,
-      now: now,
-    ).reconcile();
+    await EmployeeExpenseService(database: database, now: now).reconcile();
     final db = await database.database();
     return db.query(
       'expenses',
@@ -125,7 +150,65 @@ class ExpenseRepository {
       orderBy: 'expense_date DESC, id DESC',
     );
   }
+
+  Future<Map<String, Object?>?> getExpense(int id) async {
+    final db = await database.database();
+    final rows = await db.query('expenses', where: 'id = ?', whereArgs: [id]);
+    return rows.singleOrNull;
+  }
+
+  Future<void> updateManualExpense({
+    required int id,
+    required double amount,
+    required String category,
+    required DateTime date,
+    String? notes,
+  }) => database.runWrite(() async {
+    if (!amount.isFinite || amount <= 0) {
+      throw ArgumentError('Nominal tidak valid.');
+    }
+    final db = await database.database();
+    final changed = await db.update(
+      'expenses',
+      {
+        'amount': amount,
+        'category': category,
+        'notes': notes,
+        'expense_date': date.toIso8601String(),
+        'updated_at': now().toIso8601String(),
+      },
+      where: '''
+        id = ? AND source_type IS NULL
+        AND (category = ? OR ? IN (?, ?, ?))
+      ''',
+      whereArgs: [id, category, category, ...manualExpenseCategories],
+    );
+    _requireManualChange(changed);
+  });
+
+  Future<void> deleteManualExpense(int id) => database.runWrite(() async {
+    final db = await database.database();
+    final changed = await db.delete(
+      'expenses',
+      where: 'id = ? AND source_type IS NULL',
+      whereArgs: [id],
+    );
+    _requireManualChange(changed);
+  });
+
+  void _requireManualChange(int changed) {
+    if (changed != 1) {
+      throw StateError('Pengeluaran manual sudah tidak tersedia.');
+    }
+  }
 }
+
+final expenseDetailProvider = FutureProvider.autoDispose
+    .family<Map<String, Object?>?, int>((ref, id) {
+      ref.watch(datasetGenerationProvider);
+      ref.watch(mutationRevisionProvider.select((r) => r.financial));
+      return ref.watch(expenseRepositoryProvider).getExpense(id);
+    }, retry: (_, _) => null);
 
 // Tampilkan kegagalan segera agar pengguna dapat memilih Coba lagi.
 final expenseEntriesProvider = FutureProvider.autoDispose

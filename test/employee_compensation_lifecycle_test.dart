@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pujangga_pos/core/services/app_startup_service.dart';
@@ -19,6 +20,7 @@ import 'package:pujangga_pos/features/pengeluaran/presentation/pages/tambah_peng
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  setUpAll(initializeAppDateFormatting);
   late Directory temporary;
   late AppDatabase database;
   late DateTime clock;

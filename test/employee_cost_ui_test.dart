@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pujangga_pos/core/utils/app_date_formatting.dart';
 import 'package:pujangga_pos/app/theme/app_theme.dart';
 import 'package:pujangga_pos/core/utils/currency_formatter.dart';
 import 'package:pujangga_pos/features/katalog/presentation/controllers/katalog_controller.dart';
@@ -19,6 +20,7 @@ class _EmptyCatalogController extends KatalogController {
 }
 
 void main() {
+  setUpAll(initializeAppDateFormatting);
   // Providers are overridden; these UI checks never open an application database.
   testWidgets(
     'service zero cost requires explicit choice and disables cost field',

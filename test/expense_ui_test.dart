@@ -156,7 +156,7 @@ void main() {
           .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, text))
           .selected;
 
-      expect(textColor('Rp3.010.000'), const Color(0xFFBA1A1A));
+      expect(textColor('Rp3.010.000'), const Color(0xFF1B1C1A));
       expect(isSelected('Bulan ini'), isTrue);
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
@@ -165,7 +165,7 @@ void main() {
         tester.getTopLeft(find.widgetWithText(ChoiceChip, 'Hari ini')).dx,
         16,
       );
-      expect(textColor('Rp3.010.000'), AppTheme.darkScheme.error);
+      expect(textColor('Rp3.010.000'), AppTheme.darkScheme.onSurface);
       expect(textColor('Rp3.000.000'), AppTheme.darkScheme.onSurface);
       expect(
         textColor('Komisi karyawan'),
@@ -205,7 +205,9 @@ void main() {
       expect(requestedRanges.last, (customStart, tomorrow));
       expect(
         textColor(
-          '${dateFormat.format(customStart)} – ${dateFormat.format(today)}',
+          DateUtils.isSameMonth(customStart, today)
+              ? '${customStart.day}–${dateFormat.format(today)}'
+              : '${dateFormat.format(customStart)} – ${dateFormat.format(today)}',
         ),
         AppTheme.darkScheme.onSurfaceVariant,
       );
@@ -215,7 +217,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(isSelected('Pilih tanggal'), isTrue);
       expect(requestedRanges.last, (customStart, tomorrow));
-      expect(textColor('Rp3.010.000'), const Color(0xFFBA1A1A));
+      expect(textColor('Rp3.010.000'), const Color(0xFF1B1C1A));
 
       await tester.tap(find.text('Bulan ini'));
       await tester.pumpAndSettle();
@@ -230,11 +232,15 @@ void main() {
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
       final add = find.widgetWithText(
-        FloatingActionButton,
+        FilledButton,
         'Tambah Pengeluaran',
       );
       expect(
-        tester.widget<FloatingActionButton>(add).backgroundColor,
+        tester
+            .widget<FilledButton>(add)
+            .defaultStyleOf(tester.element(add))
+            .backgroundColor
+            ?.resolve({}),
         AppTheme.darkScheme.primary,
       );
       await tester.tap(find.text('Tambah Pengeluaran'));
