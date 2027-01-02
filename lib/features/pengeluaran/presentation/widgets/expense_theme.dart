@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Light palette and type scale from the Pengeluaran Stitch frames.
+/// Palette and type scale scoped to the Pengeluaran Stitch frames.
 class ExpenseTheme extends StatelessWidget {
   const ExpenseTheme({required this.builder, super.key});
 
@@ -11,43 +11,46 @@ class ExpenseTheme extends StatelessWidget {
   static const _secondaryInk = Color(0xFF434654);
   static const _border = Color(0xFFC3C6D6);
   static const _blue = Color(0xFF2157D5);
+  static const darkReadOnlyText = Color(0xFFCFD9E5);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Theme(
-      data: theme.brightness == Brightness.dark ? theme : _lightTheme(theme),
-      child: Builder(builder: builder),
-    );
-  }
-
-  ThemeData _lightTheme(ThemeData theme) {
-    final colors = theme.colorScheme.copyWith(
-      primary: _blue,
-      onPrimary: Colors.white,
-      primaryContainer: const Color(0xFFDBE1FF),
-      onPrimaryContainer: const Color(0xFF00174A),
-      surface: Colors.white,
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFF5F4F0),
-      surfaceContainerHighest: const Color(0xFFF5F4F0),
-      onSurface: _ink,
-      onSurfaceVariant: _secondaryInk,
-      outline: _border,
-      outlineVariant: _border,
-      secondaryContainer: const Color(0xFFCEE5FA),
-      onSecondaryContainer: const Color(0xFF334959),
-      error: const Color(0xFFBA1A1A),
-      onError: Colors.white,
-    );
+    final dark = theme.brightness == Brightness.dark;
+    final colors = dark
+        ? theme.colorScheme.copyWith(
+            primaryContainer: const Color(0xFF263C63),
+            onPrimaryContainer: const Color(0xFFBED1FF),
+            surfaceContainerHigh: const Color(0xFF303B48),
+          )
+        : theme.colorScheme.copyWith(
+            primary: _blue,
+            onPrimary: Colors.white,
+            primaryContainer: const Color(0xFFDBE1FF),
+            onPrimaryContainer: const Color(0xFF00174A),
+            surface: Colors.white,
+            surfaceContainerLowest: Colors.white,
+            surfaceContainerLow: const Color(0xFFF5F4F0),
+            surfaceContainerHighest: const Color(0xFFF5F4F0),
+            onSurface: _ink,
+            onSurfaceVariant: _secondaryInk,
+            outline: _border,
+            outlineVariant: _border,
+            secondaryContainer: const Color(0xFFCEE5FA),
+            onSecondaryContainer: const Color(0xFF334959),
+            error: const Color(0xFFBA1A1A),
+            onError: Colors.white,
+          );
     final text = theme.textTheme.apply(
       fontFamily: 'Geist',
-      bodyColor: _ink,
-      displayColor: _ink,
+      bodyColor: colors.onSurface,
+      displayColor: colors.onSurface,
     );
-    return theme.copyWith(
+    final expenseTheme = theme.copyWith(
       colorScheme: colors,
-      scaffoldBackgroundColor: _background,
+      scaffoldBackgroundColor: dark
+          ? theme.scaffoldBackgroundColor
+          : _background,
       textTheme: text.copyWith(
         headlineMedium: text.headlineMedium?.copyWith(
           fontSize: 32,
@@ -86,13 +89,13 @@ class ExpenseTheme extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: _border),
+          side: BorderSide(color: colors.outline),
         ),
       ),
       appBarTheme: theme.appBarTheme.copyWith(
         titleTextStyle: TextStyle(
           fontFamily: 'Geist',
-          color: _ink,
+          color: colors.onSurface,
           fontSize: 20,
           height: 26 / 20,
           fontWeight: FontWeight.w700,
@@ -102,6 +105,10 @@ class ExpenseTheme extends StatelessWidget {
         scrolledUnderElevation: 0,
       ),
       popupMenuTheme: theme.popupMenuTheme.copyWith(color: colors.surface),
+    );
+    return Theme(
+      data: expenseTheme,
+      child: Builder(builder: builder),
     );
   }
 }

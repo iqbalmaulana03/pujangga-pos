@@ -252,7 +252,7 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                                   children: [
                                     Icon(
                                       Icons.receipt_long_outlined,
-                                      size: 36,
+                                      size: 40,
                                       color: colors.onSurfaceVariant,
                                     ),
                                     Text(

@@ -41,11 +41,9 @@ class ExpenseActionBar extends StatelessWidget {
               onPressed: onPressed,
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 48),
-                textStyle:
-                    (dark
-                            ? theme.textTheme.titleMedium
-                            : theme.textTheme.labelLarge)
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                textStyle: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

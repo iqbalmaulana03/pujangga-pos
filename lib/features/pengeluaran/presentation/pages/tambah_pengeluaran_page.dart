@@ -241,7 +241,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
     const fieldPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
     final border = OutlineInputBorder(
       borderRadius: const BorderRadius.all(Radius.circular(12)),
-      borderSide: BorderSide(color: colors.outlineVariant),
+      borderSide: BorderSide(color: colors.outline),
     );
     final fieldTheme = theme.inputDecorationTheme.copyWith(
       filled: true,
@@ -298,7 +298,9 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
           color: cardColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: colors.outlineVariant),
+            side: BorderSide(
+              color: dark && isSalary ? colors.outlineVariant : colors.outline,
+            ),
           ),
           child: Theme(
             data: theme.copyWith(inputDecorationTheme: fieldTheme),
@@ -424,8 +426,15 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                                 decoration: amountDecoration.copyWith(
                                   suffixIcon: const Icon(Icons.lock_outline),
                                   fillColor: dark
-                                      ? inputColor
+                                      ? colors.surfaceContainerHigh
                                       : colors.surfaceContainerLow,
+                                  enabledBorder: dark
+                                      ? border.copyWith(
+                                          borderSide: BorderSide(
+                                            color: colors.outlineVariant,
+                                          ),
+                                        )
+                                      : null,
                                 ),
                                 child: Text(
                                   formattedSalary ?? '—',
@@ -433,7 +442,11 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                                       ? amountText.copyWith(
                                           color: colors.onSurfaceVariant,
                                         )
-                                      : amountText,
+                                      : amountText.copyWith(
+                                          color: dark
+                                              ? ExpenseTheme.darkReadOnlyText
+                                              : null,
+                                        ),
                                 ),
                               ),
                             ),

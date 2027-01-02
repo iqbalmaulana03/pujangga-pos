@@ -255,7 +255,7 @@ Gunakan empat frame [prototipe Transaksi](https://stitch.withgoogle.com/projects
 | Edit dan validasi | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=8022cc94c6184701baf8a475912dd60d) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=6c85e608af4b4f86a778fbbe258a4fcf) |
 | Konfirmasi hapus | [Frame terang](https://stitch.withgoogle.com/projects/3855424189443229582?screen=d13e0ff5435a42a4ba79cb87517c95a3) | [Frame gelap](https://stitch.withgoogle.com/projects/3855424189443229582?screen=9ce4c6452e384f01a43cb9cc8227828d) |
 
-Kedua frame daftar terang memakai tata letak yang sama dengan contoh data berbeda. Pengeluaran memakai palet biru dan tipografi Geist dari frame terang. Rincian komisi tertaut memakai pola hanya baca dari rincian gaji, dengan transaksi penjualan sebagai sumber. Form memakai kategori dan mata uang aktif yang didukung Flutter.
+Kedua frame daftar terang memakai tata letak yang sama dengan contoh data berbeda. Pengeluaran mengikuti palet masing-masing tema dan tipografi Geist dari Stitch. Mode gelap memakai filter aktif `#263C63`, permukaan hanya baca `#303B48`, serta peredup hitam 60% pada konfirmasi hapus. Rincian komisi tertaut memakai pola hanya baca dari rincian gaji, dengan transaksi penjualan sebagai sumber. Form memakai kategori dan mata uang aktif yang didukung Flutter.
 
 Frame sebelumnya merujuk implementasi sebelum #247.
 

@@ -330,14 +330,48 @@ void main() {
           isNull,
           reason: '$state ${brightness.name}',
         );
+        final title = state == 'konfirmasi-hapus'
+            ? find.text('Hapus pengeluaran?')
+            : find.byType(AppBar);
+        final theme = Theme.of(tester.element(title));
+        expect(theme.textTheme.bodyMedium?.fontFamily, 'Geist');
         if (brightness == Brightness.light) {
-          final title = state == 'konfirmasi-hapus'
-              ? find.text('Hapus pengeluaran?')
-              : find.byType(AppBar);
-          final theme = Theme.of(tester.element(title));
           expect(theme.scaffoldBackgroundColor, const Color(0xFFFAF9F5));
           expect(theme.colorScheme.primary, const Color(0xFF2157D5));
-          expect(theme.textTheme.bodyMedium?.fontFamily, 'Geist');
+        } else {
+          expect(theme.scaffoldBackgroundColor, const Color(0xFF10161E));
+          expect(theme.colorScheme.primary, const Color(0xFF9BB9FF));
+          expect(theme.colorScheme.outline, const Color(0xFF6B8095));
+          expect(theme.textTheme.headlineMedium?.fontSize, 32);
+          if (state == 'daftar' || state == 'periode-kosong') {
+            final selected = tester
+                .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+                .singleWhere((chip) => chip.selected);
+            expect(selected.selectedColor, const Color(0xFF263C63));
+            expect(selected.labelStyle?.color, const Color(0xFFBED1FF));
+          }
+          if (state == 'tambah-gaji') {
+            final field = tester
+                .widgetList<InputDecorator>(find.byType(InputDecorator))
+                .singleWhere(
+                  (decorator) => switch (decorator.decoration.suffixIcon) {
+                    Icon(icon: Icons.lock_outline) => true,
+                    _ => false,
+                  },
+                );
+            expect(field.decoration.fillColor, const Color(0xFF303B48));
+          }
+        }
+        if (state == 'konfirmasi-hapus') {
+          final barrier = tester.widget<AnimatedModalBarrier>(
+            find.byType(AnimatedModalBarrier),
+          );
+          expect(
+            barrier.color.value,
+            brightness == Brightness.dark
+                ? const Color(0x99000000)
+                : const Color(0x661B1C1A),
+          );
         }
         await _capture(tester, boundary, '$state-${brightness.name}');
       }

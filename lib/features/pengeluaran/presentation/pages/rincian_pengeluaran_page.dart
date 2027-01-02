@@ -48,19 +48,20 @@ class _RincianPengeluaranPageState
     final category = expense['category'] as String;
     final date = _expenseDate(expense);
     final notes = expense['notes'] as String?;
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: false,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x661B1C1A),
-      useSafeArea: true,
-      builder: (_) => ExpenseTheme(
-        builder: (_) => _DeleteConfirmation(
-          category: category,
-          amount: amount,
-          date: date,
-          notes: notes,
+    final localizations = MaterialLocalizations.of(context);
+    final confirmed = await Navigator.of(context).push(
+      _DeleteConfirmationRoute(
+        barrierLabel: localizations.scrimLabel,
+        barrierOnTapHint: localizations.scrimOnTapHint(
+          localizations.bottomSheetLabel,
+        ),
+        builder: (_) => ExpenseTheme(
+          builder: (_) => _DeleteConfirmation(
+            category: category,
+            amount: amount,
+            date: date,
+            notes: notes,
+          ),
         ),
       ),
     );
@@ -196,6 +197,10 @@ class _ExpenseSummary extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final manual = isManualExpense(row);
+    final dark = theme.brightness == Brightness.dark;
+    final badgeText = dark
+        ? ExpenseTheme.darkReadOnlyText
+        : colors.onSurfaceVariant;
     final salary = row['source_type'] == 'monthly_salary';
     final commission = row['source_type'] == 'commission';
     final snapshot = expenseSalarySnapshot(row);
@@ -237,7 +242,9 @@ class _ExpenseSummary extends StatelessWidget {
                       ),
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: colors.surfaceContainerHighest,
+                          color: dark
+                              ? colors.surfaceContainerHigh
+                              : colors.surfaceContainerHighest,
                           border: Border.all(color: colors.outline),
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -251,10 +258,16 @@ class _ExpenseSummary extends StatelessWidget {
                             spacing: 4,
                             children: [
                               if (!manual)
-                                const Icon(Icons.lock_outline, size: 14),
+                                Icon(
+                                  Icons.lock_outline,
+                                  size: 14,
+                                  color: badgeText,
+                                ),
                               Text(
                                 manual ? 'Dicatat manual' : 'Hanya baca',
-                                style: theme.textTheme.labelMedium,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: badgeText,
+                                ),
                               ),
                             ],
                           ),
@@ -333,6 +346,41 @@ class _DetailField extends StatelessWidget {
   );
 }
 
+class _DeleteConfirmationRoute extends ModalBottomSheetRoute<bool> {
+  _DeleteConfirmationRoute({
+    required super.builder,
+    required super.barrierLabel,
+    required super.barrierOnTapHint,
+  }) : super(
+         isScrollControlled: true,
+         showDragHandle: false,
+         backgroundColor: Colors.transparent,
+         useSafeArea: true,
+       );
+
+  // Resolve the scrim from the live theme while the confirmation stays open.
+  @override
+  Widget buildModalBarrier() => Builder(
+    builder: (context) {
+      final scrim = Theme.of(context).brightness == Brightness.dark
+          ? const Color(0x99000000)
+          : const Color(0x661B1C1A);
+      return AnimatedModalBarrier(
+        color: animation!.drive(
+          ColorTween(
+            begin: scrim.withValues(alpha: 0),
+            end: scrim,
+          ).chain(CurveTween(curve: barrierCurve)),
+        ),
+        dismissible: barrierDismissible,
+        semanticsLabel: barrierLabel,
+        barrierSemanticsDismissible: semanticsDismissible,
+        semanticsOnTapHint: barrierOnTapHint,
+      );
+    },
+  );
+}
+
 class _DeleteConfirmation extends StatelessWidget {
   const _DeleteConfirmation({
     required this.category,
@@ -364,7 +412,7 @@ class _DeleteConfirmation extends StatelessWidget {
       color: colors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        side: BorderSide(color: colors.outlineVariant),
+        side: BorderSide(color: colors.outline),
       ),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
@@ -381,7 +429,7 @@ class _DeleteConfirmation extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: colors.outlineVariant,
+                    color: colors.outline,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -395,7 +443,7 @@ class _DeleteConfirmation extends StatelessWidget {
               Card.outlined(
                 color: light
                     ? theme.scaffoldBackgroundColor
-                    : colors.surfaceContainerHigh,
+                    : colors.surfaceContainerHighest,
                 margin: EdgeInsets.zero,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -423,7 +471,7 @@ class _DeleteConfirmation extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 48),
                         foregroundColor: colors.onSurface,
-                        side: BorderSide(color: colors.outlineVariant),
+                        side: BorderSide(color: colors.outline),
                         shape: buttonShape,
                       ),
                       onPressed: () => _close(context, false),

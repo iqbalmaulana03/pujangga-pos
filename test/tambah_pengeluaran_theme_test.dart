@@ -189,7 +189,9 @@ void main() {
       );
       expect(
         tester.widget<Text>(amount).style!.color,
-        theme.colorScheme.onSurface,
+        brightness == Brightness.dark
+            ? const Color(0xFFCFD9E5)
+            : theme.colorScheme.onSurface,
       );
       expect(
         tester.getSemantics(readOnlyAmount).getSemanticsData().value,
