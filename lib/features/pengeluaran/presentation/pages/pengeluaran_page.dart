@@ -8,6 +8,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/widgets/pujangga_date_range_picker.dart';
 import '../../data/repositories/expense_repository.dart';
 import '../widgets/expense_action_bar.dart';
+import '../widgets/expense_theme.dart';
 
 class PengeluaranPage extends ConsumerStatefulWidget {
   const PengeluaranPage({this.today = false, this.start, this.end, super.key});
@@ -68,7 +69,9 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ExpenseTheme(builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
@@ -98,10 +101,10 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            padding: EdgeInsets.fromLTRB(16, dark ? 8 : 4, 16, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
+              spacing: 8,
               children: [
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -116,12 +119,14 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                           (1, 'Bulan ini'),
                           (2, 'Pilih tanggal'),
                         ])
-                          ConstrainedBox(
-                            constraints: BoxConstraints(minWidth: chipWidth),
+                          SizedBox(
+                            width: scaledText <= 16 && chipWidth >= 100
+                                ? chipWidth
+                                : null,
                             child: ChoiceChip(
                               label: SizedBox(
                                 width: scaledText <= 16 && chipWidth >= 100
-                                    ? chipWidth - 26
+                                    ? double.infinity
                                     : null,
                                 child: Text(label, textAlign: TextAlign.center),
                               ),
@@ -136,13 +141,12 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                               selectedColor: dark
                                   ? colors.primaryContainer
                                   : colors.primary,
-                              labelStyle: TextStyle(
-                                fontSize: 13,
+                              labelStyle: theme.textTheme.labelMedium?.copyWith(
                                 color: _period == index
                                     ? (dark
                                           ? colors.onPrimaryContainer
                                           : colors.onPrimary)
-                                    : colors.onSurface,
+                                    : colors.onSurfaceVariant,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -158,8 +162,7 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                 ),
                 Text(
                   dateLabel,
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
                 ),
@@ -208,11 +211,11 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                             padding: const EdgeInsets.all(16),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 6,
+                              spacing: 4,
                               children: [
                                 Text(
                                   'Total Pengeluaran',
-                                  style: TextStyle(
+                                  style: theme.textTheme.labelMedium?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
                                 ),
@@ -221,7 +224,7 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                                   style: theme.textTheme.headlineMedium
                                       ?.copyWith(
                                         color: colors.onSurface,
-                                        fontWeight: FontWeight.w800,
+                                        fontWeight: FontWeight.w700,
                                         fontFeatures: const [
                                           FontFeature.tabularFigures(),
                                         ],
@@ -229,7 +232,7 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                                 ),
                                 Text(
                                   '${rows.length} pengeluaran tercatat',
-                                  style: TextStyle(
+                                  style: theme.textTheme.bodySmall?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
                                 ),
@@ -266,9 +269,7 @@ class _PengeluaranPageState extends ConsumerState<PengeluaranPage> {
                                 padding: const EdgeInsets.only(bottom: 12),
                                 child: Text(
                                   'Riwayat Pengeluaran',
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                  style: theme.textTheme.titleMedium,
                                 ),
                               );
                       }
@@ -298,7 +299,9 @@ class _ExpenseRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final secondary = TextStyle(color: colors.onSurfaceVariant, fontSize: 13);
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
     final salary = row['source_type'] == 'monthly_salary';
     final snapshot = expenseSalarySnapshot(row);
     final details =
@@ -316,71 +319,77 @@ class _ExpenseRow extends StatelessWidget {
             : () => context.push('${AppRoutes.expenses}/$id'),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      row['category'] as String,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    if (salary)
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: colors.secondaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              spacing: 6,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        row['category'] as String,
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      if (salary)
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.secondaryContainer,
+                            borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(
-                            'Gaji tercatat',
-                            style: TextStyle(
-                              color: colors.onSecondaryContainer,
-                              fontSize: 11,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              'Gaji tercatat',
+                              style: TextStyle(
+                                color: colors.onSecondaryContainer,
+                                fontSize: 11,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    if (details != null && details.isNotEmpty)
+                      if (details != null && details.isNotEmpty)
+                        Text(
+                          details,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       Text(
-                        details,
+                        dateFormat.format(
+                          DateTime.parse(row['expense_date'] as String),
+                        ),
                         style: secondary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    Text(
-                      dateFormat.format(
-                        DateTime.parse(row['expense_date'] as String),
-                      ),
-                      style: secondary,
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  CurrencyFormatter.format(row['amount'] as num),
-                  textAlign: TextAlign.end,
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    ],
                   ),
                 ),
-              ),
-              Icon(
-                Icons.chevron_right,
-                size: 20,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * .44,
+                  ),
+                  child: Text(
+                    CurrencyFormatter.format(row['amount'] as num),
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: colors.onSurface,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

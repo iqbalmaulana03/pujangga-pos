@@ -236,6 +236,7 @@ void main() {
 
   test('nominal manual mengikuti unit terkecil mata uang aktif', () {
     expect(CurrencyFormatter.parsePositiveInput('125000'), 125000);
+    expect(CurrencyFormatter.parsePositiveInput('125.000'), 125000);
     for (final value in [
       '0',
       '-20',
@@ -254,6 +255,7 @@ void main() {
       CurrencyFormatter.configure(currencyCode: currency, currencySymbol: r'$');
       expect(CurrencyFormatter.parsePositiveInput('12.50'), 12.5);
       expect(CurrencyFormatter.parsePositiveInput('12,50'), 12.5);
+      expect(CurrencyFormatter.parsePositiveInput('1,234.50'), 1234.5);
       expect(CurrencyFormatter.parsePositiveInput('12.501'), isNull);
     }
   });
@@ -268,13 +270,13 @@ void main() {
       await _tap(tester, find.text('Edit Pengeluaran'));
       final amount = find.byType(TextFormField).first;
       final note = find.byType(TextFormField).last;
-      expect(tester.widget<TextFormField>(amount).controller!.text, '125000');
+      expect(tester.widget<TextFormField>(amount).controller!.text, '125.000');
       expect(tester.widget<TextFormField>(note).controller!.text, _notes);
       await tester.enterText(amount, '150000');
       await tester.enterText(note, 'Listrik dan air');
       await _tap(tester, find.text('Simpan Perubahan'));
       expect(find.text('Gagal menyimpan'), findsOneWidget);
-      expect(tester.widget<TextFormField>(amount).controller!.text, '150000');
+      expect(tester.widget<TextFormField>(amount).controller!.text, '150.000');
       expect(
         tester.widget<TextFormField>(note).controller!.text,
         'Listrik dan air',
@@ -328,6 +330,15 @@ void main() {
           isNull,
           reason: '$state ${brightness.name}',
         );
+        if (brightness == Brightness.light) {
+          final title = state == 'konfirmasi-hapus'
+              ? find.text('Hapus pengeluaran?')
+              : find.byType(AppBar);
+          final theme = Theme.of(tester.element(title));
+          expect(theme.scaffoldBackgroundColor, const Color(0xFFFAF9F5));
+          expect(theme.colorScheme.primary, const Color(0xFF2157D5));
+          expect(theme.textTheme.bodyMedium?.fontFamily, 'Geist');
+        }
         await _capture(tester, boundary, '$state-${brightness.name}');
       }
     }
@@ -340,10 +351,24 @@ void main() {
     );
     await bothThemes('periode-kosong');
     await _tap(tester, find.text('Tambah Pengeluaran'));
+    await _tap(tester, find.byIcon(Icons.calendar_today_outlined));
+    final calendar = find.byType(CalendarDatePicker);
+    final localizations = MaterialLocalizations.of(tester.element(calendar));
+    tester.widget<CalendarDatePicker>(calendar).onDateChanged(_date);
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text(localizations.okButtonLabel));
     await tester.enterText(find.byType(TextFormField).first, '125000');
     await tester.enterText(find.byType(TextFormField).last, _notes);
     FocusManager.instance.primaryFocus?.unfocus();
     await bothThemes('tambah-manual');
+    expect(
+      tester
+          .widget<TextFormField>(find.byType(TextFormField).first)
+          .controller!
+          .text,
+      '125.000',
+    );
+    await tester.enterText(find.byType(TextFormField).last, '');
     await _tap(tester, find.byType(DropdownButtonFormField<String>));
     await _tap(tester, find.text('Gaji Karyawan').last);
     await _tap(tester, find.byType(DropdownButtonFormField<int>));

@@ -5,25 +5,32 @@ class ExpenseActionBar extends StatelessWidget {
     required this.onPressed,
     required this.label,
     this.busy = false,
+    this.showDivider = true,
+    this.surfaceInLight = false,
     super.key,
   });
 
   final VoidCallback? onPressed;
   final String label;
   final bool busy;
+  final bool showDivider;
+  final bool surfaceInLight;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: theme.brightness == Brightness.dark
+          color: dark || surfaceInLight
               ? colors.surface
               : theme.scaffoldBackgroundColor,
-          border: Border(top: BorderSide(color: colors.outlineVariant)),
+          border: dark || showDivider
+              ? Border(top: BorderSide(color: colors.outlineVariant))
+              : null,
         ),
         child: SafeArea(
           top: false,
@@ -34,9 +41,11 @@ class ExpenseActionBar extends StatelessWidget {
               onPressed: onPressed,
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 48),
-                textStyle: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+                textStyle:
+                    (dark
+                            ? theme.textTheme.titleMedium
+                            : theme.textTheme.labelLarge)
+                        ?.copyWith(fontWeight: FontWeight.w700),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

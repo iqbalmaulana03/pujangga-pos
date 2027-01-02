@@ -12,9 +12,17 @@ class CurrencyFormatter {
   static int get _decimalDigits => _digitsFor(_currencyCode);
   static String get symbol => _currencySymbol;
 
-  /// Parses an ungrouped, positive decimal form value in the active currency.
+  /// Parses a positive decimal in the active currency, with optional grouping.
   static double? parsePositiveInput(String value) {
-    final match = RegExp(r'^(\d+)(?:[.,](\d+))?$').firstMatch(value.trim());
+    var input = value.trim();
+    if (_decimalDigits == 0 &&
+        RegExp(r'^\d{1,3}(?:\.\d{3})+$').hasMatch(input)) {
+      input = input.replaceAll('.', '');
+    } else if (_decimalDigits > 0 &&
+        RegExp(r'^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$').hasMatch(input)) {
+      input = input.replaceAll(',', '');
+    }
+    final match = RegExp(r'^(\d+)(?:[.,](\d+))?$').firstMatch(input);
     if (match == null) return null;
     final fraction = match[2] ?? '';
     if (fraction.length > _decimalDigits) return null;

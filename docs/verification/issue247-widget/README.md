@@ -2,6 +2,8 @@
 
 Render Flutter berukuran 360 × 800 dp, dengan PNG pada skala 2×. Data contoh sama untuk kedua tema. Verifikasi pada perangkat Android masih tertunda.
 
+Render mode terang dibandingkan dengan sembilan [frame Stitch Pengeluaran](../../../STITCH-FINAL-SCREENS.md#alur-pengeluaran-operasional). Satu render daftar mewakili kedua frame daftar karena tata letaknya sama. Isi daftar mengikuti kategori dan data aplikasi.
+
 | Keadaan | Terang | Gelap |
 | --- | --- | --- |
 | Daftar | [PNG terang](daftar-light.png) | [PNG gelap](daftar-dark.png) |

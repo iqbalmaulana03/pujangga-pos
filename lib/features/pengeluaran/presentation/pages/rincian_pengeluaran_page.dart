@@ -7,6 +7,7 @@ import '../../../../core/utils/currency_formatter.dart';
 import '../../data/repositories/expense_repository.dart';
 import '../controllers/tambah_pengeluaran_controller.dart';
 import '../widgets/expense_action_bar.dart';
+import '../widgets/expense_theme.dart';
 import 'tambah_pengeluaran_page.dart';
 
 class RincianPengeluaranPage extends ConsumerStatefulWidget {
@@ -50,13 +51,17 @@ class _RincianPengeluaranPageState
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color(0x661B1C1A),
       useSafeArea: true,
-      builder: (_) => _DeleteConfirmation(
-        category: category,
-        amount: amount,
-        date: date,
-        notes: notes,
+      builder: (_) => ExpenseTheme(
+        builder: (_) => _DeleteConfirmation(
+          category: category,
+          amount: amount,
+          date: date,
+          notes: notes,
+        ),
       ),
     );
     _confirmingDelete = false;
@@ -89,7 +94,9 @@ class _RincianPengeluaranPageState
   ).format(DateTime.parse(expense['expense_date'] as String));
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ExpenseTheme(builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) {
     final provider = widget.id == null
         ? null
         : expenseDetailProvider(widget.id!);
@@ -168,6 +175,7 @@ class _RincianPengeluaranPageState
         ),
         bottomNavigationBar: manual
             ? ExpenseActionBar(
+                showDivider: false,
                 onPressed: canChange ? () => _edit(expense) : null,
                 label: 'Edit Pengeluaran',
               )
@@ -223,7 +231,7 @@ class _ExpenseSummary extends StatelessWidget {
                           ),
                           Text(
                             row['category'] as String,
-                            style: theme.textTheme.titleLarge,
+                            style: theme.textTheme.titleMedium,
                           ),
                         ],
                       ),
@@ -260,9 +268,10 @@ class _ExpenseSummary extends StatelessWidget {
                   style: theme.textTheme.headlineMedium?.copyWith(
                     color: colors.onSurface,
                     fontWeight: FontWeight.bold,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const Divider(),
+                Divider(height: 13, color: colors.outlineVariant),
                 if (employee != null)
                   _DetailField(label: 'Karyawan', value: employee),
                 if (month != null)
@@ -304,6 +313,7 @@ class _DetailField extends StatelessWidget {
     spacing: 12,
     children: [
       Expanded(
+        flex: 3,
         child: Text(
           label,
           style: TextStyle(
@@ -312,7 +322,7 @@ class _DetailField extends StatelessWidget {
         ),
       ),
       Expanded(
-        flex: 2,
+        flex: 5,
         child: Text(
           value,
           textAlign: TextAlign.end,
@@ -346,70 +356,103 @@ class _DeleteConfirmation extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            Text(
-              'Hapus pengeluaran?',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Card.outlined(
-              margin: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  spacing: 6,
-                  children: [
-                    _DetailField(label: category, value: amount),
-                    _DetailField(
-                      label: notes?.isNotEmpty == true ? notes! : 'Tanggal',
-                      value: date,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Text(
-              'Pengeluaran ini akan dihapus dan total pada laporan akan diperbarui.',
-              style: TextStyle(color: colors.onSurfaceVariant),
-            ),
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _close(context, false),
-                    child: const Text('Batal'),
+    final light = theme.brightness == Brightness.light;
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+    );
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.error,
-                      foregroundColor: colors.onError,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 12,
+              ),
+              Text(
+                'Hapus pengeluaran?',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Card.outlined(
+                color: light
+                    ? theme.scaffoldBackgroundColor
+                    : colors.surfaceContainerHigh,
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    spacing: 6,
+                    children: [
+                      _DetailField(label: category, value: amount),
+                      _DetailField(
+                        label: notes?.isNotEmpty == true ? notes! : 'Tanggal',
+                        value: date,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Text(
+                'Pengeluaran ini akan dihapus dan total pada laporan akan diperbarui.',
+                style: TextStyle(color: colors.onSurfaceVariant),
+              ),
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        foregroundColor: colors.onSurface,
+                        side: BorderSide(color: colors.outlineVariant),
+                        shape: buttonShape,
+                      ),
+                      onPressed: () => _close(context, false),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.error,
+                        foregroundColor: colors.onError,
+                        minimumSize: const Size(0, 48),
+                        shape: buttonShape,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 12,
+                        ),
+                      ),
+                      onPressed: () => _close(context, true),
+                      child: const Text(
+                        'Hapus pengeluaran',
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                    onPressed: () => _close(context, true),
-                    child: const Text(
-                      'Hapus pengeluaran',
-                      textAlign: TextAlign.center,
-                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

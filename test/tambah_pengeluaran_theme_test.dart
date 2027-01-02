@@ -185,7 +185,7 @@ void main() {
             .fillColor,
         brightness == Brightness.dark
             ? AppTheme.dark().colorScheme.surfaceContainerHighest
-            : AppTheme.light().colorScheme.surfaceContainerLow,
+            : Colors.white,
       );
       expect(
         tester.widget<Text>(amount).style!.color,
@@ -358,7 +358,7 @@ void main() {
         tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
         theme.scaffoldBackgroundColor,
       );
-      expect(tester.widget<TextFormField>(_amount).controller!.text, '25000');
+      expect(tester.widget<TextFormField>(_amount).controller!.text, '25.000');
       expect(
         tester.widget<TextFormField>(_notes).controller!.text,
         'Beli kemasan',
@@ -529,7 +529,7 @@ void main() {
       repository.response.completeError(StateError('Penyimpanan gagal'));
       await tester.pumpAndSettle();
       expect(find.text('Penyimpanan gagal'), findsOneWidget);
-      expect(tester.widget<TextFormField>(_amount).controller!.text, '12500');
+      expect(tester.widget<TextFormField>(_amount).controller!.text, '12.500');
       expect(
         tester.widget<TextFormField>(_notes).controller!.text,
         '  Beli kemasan  ',

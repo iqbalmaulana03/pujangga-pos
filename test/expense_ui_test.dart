@@ -156,7 +156,7 @@ void main() {
           .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, text))
           .selected;
 
-      expect(textColor('Rp3.010.000'), AppTheme.light().colorScheme.onSurface);
+      expect(textColor('Rp3.010.000'), const Color(0xFF1B1C1A));
       expect(isSelected('Bulan ini'), isTrue);
       platform.platformBrightnessTestValue = Brightness.dark;
       await tester.pumpAndSettle();
@@ -217,7 +217,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(isSelected('Pilih tanggal'), isTrue);
       expect(requestedRanges.last, (customStart, tomorrow));
-      expect(textColor('Rp3.010.000'), AppTheme.light().colorScheme.onSurface);
+      expect(textColor('Rp3.010.000'), const Color(0xFF1B1C1A));
 
       await tester.tap(find.text('Bulan ini'));
       await tester.pumpAndSettle();
