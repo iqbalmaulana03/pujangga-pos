@@ -16,6 +16,7 @@ import '../../features/transaksi/presentation/pages/transaksi_berhasil_page.dart
 import '../../features/transaksi/presentation/pages/transaksi_page.dart';
 import '../../features/pengeluaran/presentation/pages/tambah_pengeluaran_page.dart';
 import '../../features/pengeluaran/presentation/pages/pengeluaran_page.dart';
+import '../../features/pengeluaran/presentation/pages/rincian_pengeluaran_page.dart';
 import '../../features/karyawan/presentation/pages/karyawan_page.dart';
 import '../../shared/widgets/main_navigation_shell.dart';
 
@@ -194,6 +195,17 @@ GoRouter buildAppRouter({required bool hasBusinessProfile}) {
             today: state.uri.queryParameters['period'] == 'today',
             start: DateTime.tryParse(state.uri.queryParameters['start'] ?? ''),
             end: DateTime.tryParse(state.uri.queryParameters['end'] ?? ''),
+          ),
+          direction: SlideDirection.rightToLeft,
+        ),
+      ),
+      GoRoute(
+        path: '${AppRoutes.expenses}/:expenseId',
+        pageBuilder: (context, state) => buildPageWithTransition<void>(
+          context: context,
+          state: state,
+          child: RincianPengeluaranPage(
+            id: int.tryParse(state.pathParameters['expenseId'] ?? ''),
           ),
           direction: SlideDirection.rightToLeft,
         ),

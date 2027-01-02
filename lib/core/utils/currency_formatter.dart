@@ -11,6 +11,27 @@ class CurrencyFormatter {
   static int _digitsFor(String currencyCode) => currencyCode == 'IDR' ? 0 : 2;
   static int get _decimalDigits => _digitsFor(_currencyCode);
   static String get symbol => _currencySymbol;
+
+  /// Parses an ungrouped, positive decimal form value in the active currency.
+  static double? parsePositiveInput(String value) {
+    final match = RegExp(r'^(\d+)(?:[.,](\d+))?$').firstMatch(value.trim());
+    if (match == null) return null;
+    final fraction = match[2] ?? '';
+    if (fraction.length > _decimalDigits) return null;
+    final units = BigInt.parse(
+      '${match[1]}${fraction.padRight(_decimalDigits, '0')}',
+    );
+    if (units <= BigInt.zero) return null;
+    try {
+      return ScaledArithmetic.valueOf(
+        ScaledArithmetic.checked(units),
+        _decimalDigits,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+
   static String get _locale => switch (_currencyCode) {
     'USD' => 'en_US',
     'SGD' => 'en_SG',

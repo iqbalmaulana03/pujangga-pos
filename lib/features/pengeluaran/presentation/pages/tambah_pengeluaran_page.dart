@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/services/dataset_generation.dart';
 import '../../../../core/utils/currency_formatter.dart';
 import '../../../karyawan/presentation/controllers/employee_controller.dart';
-import '../../data/repositories/expense_repository.dart'
-    show employeeSalaryForMonthProvider;
+import '../../data/repositories/expense_repository.dart';
 import '../controllers/tambah_pengeluaran_controller.dart';
+import '../widgets/expense_action_bar.dart';
 import '../widgets/expense_date_picker.dart';
 
 class TambahPengeluaranPage extends ConsumerStatefulWidget {
-  const TambahPengeluaranPage({super.key});
+  const TambahPengeluaranPage({this.expense, super.key});
+
+  final Map<String, Object?>? expense;
 
   @override
   ConsumerState<TambahPengeluaranPage> createState() =>
@@ -20,8 +22,6 @@ class TambahPengeluaranPage extends ConsumerStatefulWidget {
 }
 
 class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
-  static const _salaryCategory = 'Gaji Karyawan';
-
   final _formKey = GlobalKey<FormState>();
   final _nominalController = TextEditingController();
   final _catatanController = TextEditingController();
@@ -30,12 +30,27 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
   String _selectedKategori = 'Operasional';
   int? _employeeId;
 
-  static const _kategoriOptions = [
-    'Operasional',
-    'Bahan Baku',
-    _salaryCategory,
-    'Lain-lain',
-  ];
+  late final int _datasetGeneration;
+  int? get _expenseId => widget.expense?['id'] as int?;
+  bool get _isEditing => _expenseId != null;
+  bool get _isSalary =>
+      !_isEditing && _selectedKategori == salaryExpenseCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    _datasetGeneration = ref.read(datasetGenerationProvider);
+    final expense = widget.expense;
+    if (expense == null) return;
+    _selectedDate = DateTime.parse(expense['expense_date'] as String);
+    _selectedKategori = expense['category'] as String;
+    final amount = expense['amount'] as num;
+    final formatted = CurrencyFormatter.formatForInput(amount);
+    _nominalController.text = double.tryParse(formatted) == amount
+        ? formatted
+        : amount.toString();
+    _catatanController.text = expense['notes'] as String? ?? '';
+  }
 
   @override
   void dispose() {
@@ -54,8 +69,14 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       return;
     }
 
-    final isSalary = _selectedKategori == _salaryCategory;
-    final nominal = isSalary ? salary : _parseNominal(_nominalController.text);
+    if (_isEditing &&
+        ref.read(datasetGenerationProvider) != _datasetGeneration) {
+      return;
+    }
+    final isSalary = _isSalary;
+    final nominal = isSalary
+        ? salary
+        : CurrencyFormatter.parsePositiveInput(_nominalController.text);
     if (nominal == null ||
         (isSalary &&
             (employeeId == null ||
@@ -74,6 +95,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
           tanggal: date,
           catatan: catatan.isEmpty ? null : catatan,
           employeeId: isSalary ? employeeId : null,
+          expenseId: _expenseId,
         );
 
     if (!mounted) return;
@@ -92,15 +114,15 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       return;
     }
     messenger.showSnackBar(
-      const SnackBar(content: Text('Pengeluaran berhasil disimpan')),
+      SnackBar(
+        content: Text(
+          _isEditing
+              ? 'Perubahan pengeluaran berhasil disimpan'
+              : 'Pengeluaran berhasil disimpan',
+        ),
+      ),
     );
-    context.pop();
-  }
-
-  double? _parseNominal(String? value) {
-    final normalized = value?.trim().replaceAll(',', '.') ?? '';
-    final nominal = double.tryParse(normalized);
-    return nominal != null && nominal.isFinite && nominal > 0 ? nominal : null;
+    Navigator.of(context).pop();
   }
 
   Future<void> _selectDate() async {
@@ -127,7 +149,16 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
         ? colors.surfaceContainerHighest
         : colors.surfaceContainerLow;
     final isLoading = ref.watch(tambahPengeluaranControllerProvider).isLoading;
-    final isSalary = _selectedKategori == _salaryCategory;
+    final isSalary = _isSalary;
+    final datasetChanged =
+        _isEditing &&
+        ref.watch(datasetGenerationProvider) != _datasetGeneration;
+    final categories = {
+      if (_isEditing) widget.expense!['category'] as String,
+      ...manualExpenseCategories.take(2),
+      if (!_isEditing) salaryExpenseCategory,
+      manualExpenseCategories.last,
+    };
     final date = _selectedDate;
     final employees = isSalary ? ref.watch(activeEmployeesProvider) : null;
     final salaried =
@@ -171,7 +202,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       color: colors.onSurfaceVariant,
     );
     final amountText = fieldText.copyWith(
-      fontSize: 32,
+      fontSize: 18,
       fontWeight: FontWeight.w700,
     );
     final currencyPrefix = Padding(
@@ -182,14 +213,14 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       ),
     );
     final amountDecoration = InputDecoration(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       prefixIcon: currencyPrefix,
       prefixIconConstraints: const BoxConstraints(),
     );
     const fieldPadding = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
-    final border = UnderlineInputBorder(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-      borderSide: BorderSide(color: colors.outlineVariant),
+    final border = OutlineInputBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: colors.outline),
     );
     final fieldTheme = theme.inputDecorationTheme.copyWith(
       filled: true,
@@ -216,7 +247,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       children: [
         Text(title, style: label),
         const SizedBox(height: 4),
-        field,
+        Semantics(label: title, child: field),
       ],
     );
 
@@ -229,37 +260,34 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
       ],
     );
 
-    return Scaffold(
-      backgroundColor: dark ? theme.scaffoldBackgroundColor : surface,
+    final scaffold = Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('Tambah Pengeluaran'),
-        toolbarHeight: 48,
-        titleSpacing: 0,
-        titleTextStyle: heading.copyWith(color: colors.primary),
-        foregroundColor: colors.primary,
-        backgroundColor: surface,
-        shape: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        title: Text(_isEditing ? 'Edit Pengeluaran' : 'Tambah Pengeluaran'),
+        titleTextStyle: heading.copyWith(
+          color: colors.onSurface,
+          fontWeight: FontWeight.w700,
+        ),
+        foregroundColor: colors.onSurface,
+        backgroundColor: dark ? surface : theme.scaffoldBackgroundColor,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Material(
-          type: isSalary ? MaterialType.transparency : MaterialType.canvas,
-          color: isSalary ? null : cardColor,
-          shape: isSalary
-              ? null
-              : RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
+          color: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: colors.outline),
+          ),
           child: Theme(
             data: theme.copyWith(inputDecorationTheme: fieldTheme),
             child: Padding(
-              padding: isSalary ? EdgeInsets.zero : const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 24,
+                  spacing: 18,
                   children: [
                     labeled(
                       'Tanggal',
@@ -269,16 +297,11 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                           onTap: isLoading ? null : _selectDate,
                           child: InputDecorator(
                             baseStyle: fieldText,
-                            decoration: InputDecoration(
-                              prefixIcon: isSalary
-                                  ? null
-                                  : const Icon(Icons.calendar_today_outlined),
-                              suffixIcon: isSalary
-                                  ? const Icon(Icons.calendar_today_outlined)
-                                  : null,
+                            decoration: const InputDecoration(
+                              suffixIcon: Icon(Icons.calendar_today_outlined),
                             ),
                             child: Text(
-                              DateFormat('dd MMM yyyy').format(date),
+                              DateFormat('dd MMM yyyy', 'id_ID').format(date),
                               style: fieldText,
                             ),
                           ),
@@ -294,11 +317,9 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                         icon: const Icon(Icons.expand_more),
                         iconEnabledColor: colors.outline,
                         style: fieldText,
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.category_outlined),
-                        ),
+                        decoration: const InputDecoration(),
                         items: [
-                          for (final category in _kategoriOptions)
+                          for (final category in categories)
                             DropdownMenuItem(
                               value: category,
                               child: Text(category),
@@ -311,7 +332,6 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                                 setState(() {
                                   _selectedKategori = category;
                                   _employeeId = null;
-                                  _nominalController.clear();
                                 });
                               },
                       ),
@@ -348,9 +368,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                                 iconEnabledColor: colors.outline,
                                 iconDisabledColor: colors.outline,
                                 style: fieldText,
-                                decoration: const InputDecoration(
-                                  prefixIcon: Icon(Icons.person_outline),
-                                ),
+                                decoration: const InputDecoration(),
                                 onChanged: isLoading
                                     ? null
                                     : (id) => setState(() => _employeeId = id),
@@ -369,7 +387,7 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                       ),
                     if (isSalary)
                       labeled(
-                        'Nominal',
+                        'Nominal gaji',
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -382,10 +400,11 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                               readOnly: true,
                               excludeSemantics: true,
                               child: InputDecorator(
-                                decoration: amountDecoration,
+                                decoration: amountDecoration.copyWith(
+                                  suffixIcon: const Icon(Icons.lock_outline),
+                                ),
                                 child: Text(
                                   formattedSalary ?? '—',
-                                  textAlign: TextAlign.end,
                                   style: salary == null
                                       ? amountText.copyWith(
                                           color: colors.onSurfaceVariant,
@@ -410,6 +429,14 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                                   'Gaji untuk periode ini belum tersedia.',
                                   style: label,
                                 ),
+                              )
+                            else if (salary != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  'Mengikuti gaji karyawan untuk ${DateFormat('MMMM yyyy', 'id_ID').format(date)}.',
+                                  style: label,
+                                ),
                               ),
                           ],
                         ),
@@ -424,7 +451,6 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                             decimal: true,
                           ),
                           textInputAction: TextInputAction.next,
-                          textAlign: TextAlign.end,
                           style: amountText,
                           scrollPadding: const EdgeInsets.all(32),
                           decoration: amountDecoration.copyWith(
@@ -437,7 +463,18 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                             if (value == null || value.trim().isEmpty) {
                               return 'Nominal tidak boleh kosong';
                             }
-                            return _parseNominal(value) == null
+                            final decimal = double.tryParse(
+                              value.trim().replaceAll(',', '.'),
+                            );
+                            if (decimal != null &&
+                                decimal.isFinite &&
+                                decimal <= 0) {
+                              return 'Nominal harus lebih besar dari nol';
+                            }
+                            return CurrencyFormatter.parsePositiveInput(
+                                      value,
+                                    ) ==
+                                    null
                                 ? 'Nominal tidak valid'
                                 : null;
                           },
@@ -445,21 +482,22 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
                         ),
                       ),
                     labeled(
-                      'Catatan',
+                      'Catatan (opsional)',
                       TextFormField(
                         controller: _catatanController,
                         readOnly: isLoading,
                         maxLines: 3,
                         style: fieldText,
-                        decoration: InputDecoration(
-                          hintText: 'Tambah catatan (opsional)',
-                          prefixIcon: const Padding(
-                            padding: EdgeInsets.only(bottom: 48),
-                            child: Icon(Icons.notes),
-                          ),
+                        decoration: const InputDecoration(
+                          hintText: 'Tambahkan catatan pengeluaran…',
                         ),
                       ),
                     ),
+                    if (datasetChanged)
+                      Text(
+                        'Data usaha telah berubah. Buka kembali rincian pengeluaran.',
+                        style: label.copyWith(color: colors.error),
+                      ),
                   ],
                 ),
               ),
@@ -467,50 +505,14 @@ class _TambahPengeluaranPageState extends ConsumerState<TambahPengeluaranPage> {
           ),
         ),
       ),
-      bottomNavigationBar: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: surface,
-            border: Border(top: BorderSide(color: colors.outlineVariant)),
-          ),
-          child: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.all(16),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: isLoading || (isSalary && salary == null)
-                    ? null
-                    : () => _onSave(
-                        date: date,
-                        salary: salary,
-                        employeeId: employeeId,
-                      ),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  textStyle: heading,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: isLoading
-                    ? SizedBox.square(
-                        dimension: 24,
-                        child: CircularProgressIndicator(
-                          color: colors.primary,
-                          strokeWidth: 2,
-                          semanticsLabel: 'Menyimpan pengeluaran',
-                        ),
-                      )
-                    : const Text('Simpan Pengeluaran'),
-              ),
-            ),
-          ),
-        ),
+      bottomNavigationBar: ExpenseActionBar(
+        onPressed: isLoading || datasetChanged || (isSalary && salary == null)
+            ? null
+            : () => _onSave(date: date, salary: salary, employeeId: employeeId),
+        busy: isLoading,
+        label: _isEditing ? 'Simpan Perubahan' : 'Simpan Pengeluaran',
       ),
     );
+    return PopScope(canPop: !isLoading, child: scaffold);
   }
 }

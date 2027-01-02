@@ -35,6 +35,115 @@ void main() {
   });
 
   test(
+    'manual CRUD updates period totals without changing linked costs',
+    () async {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = DateTime(today.year, today.month, today.day + 1);
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      final stamp = today.toIso8601String();
+      final db = await database.database();
+      final linkedIds = <int>[];
+      for (final source in ['monthly_salary', 'commission']) {
+        linkedIds.add(
+          await db.insert('expenses', {
+            'amount': 100,
+            'category': source == 'commission'
+                ? 'Komisi Karyawan'
+                : 'Gaji Karyawan',
+            'expense_date': stamp,
+            'created_at': stamp,
+            'updated_at': stamp,
+            'source_type': source,
+            'source_id': 1,
+            if (source == 'monthly_salary') 'period_key': '2026-08',
+          }),
+        );
+      }
+      final expenses = ExpenseRepository(database: database);
+      final reports = ReportRepositoryImpl(
+        localDataSource: ReportLocalDataSource(database: database),
+      );
+
+      Future<void> expectTotals(double total, int count) async {
+        final entries = await expenses.getExpenses(today, tomorrow);
+        expect(entries, hasLength(count));
+        expect(
+          entries.fold<num>(0, (sum, row) => sum + (row['amount'] as num)),
+          total,
+        );
+        expect(
+          (await reports.getDashboardSummary(reference: today))
+              .totalExpensesToday,
+          total,
+        );
+        expect(
+          (await reports.getSalesReportSnapshot(
+            period: ReportPeriod.harian,
+            reference: today,
+          )).totalExpenses,
+          total,
+        );
+      }
+
+      await expenses.addExpense(
+        amount: 50,
+        category: 'Operasional',
+        date: today,
+      );
+      final records = await expenses.getExpenses(today, tomorrow);
+      final id = records.singleWhere(isManualExpense)['id'] as int;
+      await expectTotals(250, 3);
+      for (final linkedId in linkedIds) {
+        final previous = await expenses.getExpense(linkedId);
+        await expectLater(
+          expenses.updateManualExpense(
+            id: linkedId,
+            amount: 5,
+            category: 'Operasional',
+            date: today,
+          ),
+          throwsStateError,
+        );
+        await expectLater(
+          expenses.deleteManualExpense(linkedId),
+          throwsStateError,
+        );
+        expect(await expenses.getExpense(linkedId), previous);
+      }
+      await expenses.updateManualExpense(
+        id: id,
+        amount: 75,
+        category: 'Bahan Baku',
+        date: today,
+        notes: 'Belanja',
+      );
+      await expectTotals(275, 3);
+      expect(await expenses.getExpense(id), containsPair('notes', 'Belanja'));
+      expect(
+        await expenses.getExpense(id),
+        containsPair(
+          'created_at',
+          records.firstWhere(isManualExpense)['created_at'],
+        ),
+      );
+      await expenses.updateManualExpense(
+        id: id,
+        amount: 75,
+        category: 'Bahan Baku',
+        date: yesterday,
+      );
+      await expectTotals(200, 2);
+      expect((await expenses.getExpenses(yesterday, today)).single['id'], id);
+      await expenses.deleteManualExpense(id);
+      expect(await expenses.getExpense(id), isNull);
+      expect(await expenses.getExpenses(yesterday, today), isEmpty);
+      await expectLater(expenses.deleteManualExpense(id), throwsStateError);
+      await expectTotals(200, 2);
+    },
+  );
+
+  test(
     'home and daily report include salaries, commission and operations exactly once, excluding tax from profit',
     () async {
       final db = await database.database();
